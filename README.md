@@ -27,6 +27,20 @@
   (GNOME extension).
 - **Paste Stack** — queue items, then paste them one after another with a single shortcut.
 - **Keyboard-first** — `↑↓` + `Enter`, `Ctrl/⌘+1…9` to paste directly, `Delete`, `Tab` between tabs.
+
+### Menu shortcuts (GNOME extension)
+
+| Key | Action |
+|---|---|
+| `Enter` / `Ctrl+1…9` | Paste the focused / numbered item |
+| `Ctrl+A` | Select every visible item (again to unselect) |
+| `Space`, `Ctrl+click`, `Shift+↑↓` | Select items one by one / extend the selection |
+| `Delete`, `Backspace`, `Ctrl+D` | Delete the selection, or the focused item |
+| `Ctrl+S` / `Ctrl+T` / `Ctrl+E` | Keep (star) / pin to the active board / add to the paste stack |
+| `Ctrl+C` | Copy the focused item without pasting |
+| `Ctrl+Tab`, `Ctrl+PgUp/PgDn` | Switch tab |
+| `Ctrl+F` | Back to search (typing a letter in the list does the same) |
+| `Esc` | Clear the selection, then close the menu |
 - **Private by design** — no network access at all, a pause mode, and copies from password
   managers are ignored.
 

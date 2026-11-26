@@ -161,3 +161,29 @@ test('dayBucket: Aujourd’hui / Hier / Plus ancien', () => {
     assert.equal(dayBucket(new Date(2026, 10, 25, 23, 0).getTime(), now), 'Hier');
     assert.equal(dayBucket(new Date(2026, 10, 20).getTime(), now), 'Plus ancien');
 });
+
+test('multi-selection: bulk delete, unpin, unstack and star', () => {
+    let s = M.emptyState();
+    for (const h of ['1', '2', '3'])
+        s = M.addItem(s, {...item(h), id: `i${h}`}, 10);
+    const before = s;
+    s = M.removeItems(s, ['i1', 'i3']);
+    assert.deepEqual(s.items.map(i => i.id), ['i2']);
+    assert.equal(before.items.length, 3, "l'état d'origine n'est pas modifié");
+
+    s = M.setStarred(before, ['i1', 'i2'], true);
+    assert.deepEqual(s.items.filter(i => i.starred).map(i => i.id).sort(), ['i1', 'i2']);
+    s = M.setStarred(s, ['i1'], false);
+    assert.deepEqual(s.items.filter(i => i.starred).map(i => i.id), ['i2']);
+
+    s = M.pinToBoard(before, M.DEFAULT_BOARD_ID, before.items[0], 'p1');
+    s = M.pinToBoard(s, M.DEFAULT_BOARD_ID, before.items[1], 'p2');
+    s = M.unpinItems(s, M.DEFAULT_BOARD_ID, ['p1', 'p2']);
+    assert.equal(s.boards[0].items.length, 0);
+
+    s = M.pushStack(before, before.items[0], 's1');
+    s = M.pushStack(s, before.items[1], 's2');
+    s = M.pushStack(s, before.items[2], 's3');
+    s = M.removeStackItems(s, ['s1', 's3']);
+    assert.deepEqual(s.stack.map(i => i.id), ['s2']);
+});

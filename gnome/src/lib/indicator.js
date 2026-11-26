@@ -15,6 +15,7 @@ import {search, dayBucket} from './core/search.js';
 const MAX_ROWS = 60;
 const SEARCH_DEBOUNCE_MS = 60;
 const FLASH_MS = 1600;
+const ICON = 18;
 const DIGITS = [Clutter.KEY_1, Clutter.KEY_2, Clutter.KEY_3, Clutter.KEY_4, Clutter.KEY_5,
     Clutter.KEY_6, Clutter.KEY_7, Clutter.KEY_8, Clutter.KEY_9];
 const KIND_ICONS = {
@@ -24,7 +25,13 @@ const KIND_ICONS = {
     image: 'image-x-generic-symbolic',
     file: 'folder-documents-symbolic',
 };
+const HINT_IDLE = [
+    '↵ coller  ·  Ctrl+1…9 coller la ligne  ·  Ctrl+Tab onglet  ·  Ctrl+F rechercher',
+    'Ctrl+A tout sélectionner  ·  Espace ou Ctrl+clic sélectionner  ·  Maj+↑↓ étendre',
+    'Suppr effacer  ·  Ctrl+S garder  ·  Ctrl+T épingler  ·  Ctrl+E pile  ·  Ctrl+C copier',
+].join('\n');
 const KIND_LABELS = {text: 'Texte', link: 'Lien', code: 'Code', image: 'Image', file: 'Fichiers'};
+const TABS = ['history', 'boards', 'stack'];
 const FILTERS = [
     ['all', 'Tout'], ['text', 'Texte'], ['link', 'Liens'],
     ['image', 'Images'], ['file', 'Fichiers'], ['code', 'Code'],
@@ -52,7 +59,7 @@ function ago(ts) {
 const iconButton = (icon, tip, onClick) => {
     const b = new St.Button({
         style_class: 'clipdeck-icon-btn', can_focus: true, accessible_name: tip,
-        child: new St.Icon({icon_name: icon, icon_size: 14}),
+        child: new St.Icon({icon_name: icon, icon_size: ICON}),
     });
     b.connect('clicked', () => onClick());
     return b;
@@ -74,6 +81,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
         this._app = app;
         this._tab = 'history';
         this._filter = 'all';
+        this._selected = new Set();
 
         this._gicon = Gio.icon_new_for_string(`${app.path}/icons/clipdeck-symbolic.svg`);
         this._icon = new St.Icon({gicon: this._gicon, style_class: 'system-status-icon'});
@@ -84,7 +92,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
         this.menu.box.add_child(root);
 
         const header = new St.BoxLayout({style_class: 'clipdeck-header'});
-        header.add_child(new St.Icon({gicon: this._gicon, icon_size: 22, style_class: 'clipdeck-logo'}));
+        header.add_child(new St.Icon({gicon: this._gicon, icon_size: 28, style_class: 'clipdeck-logo'}));
         const titles = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         titles.add_child(new St.Label({text: 'Clipdeck', style_class: 'clipdeck-title'}));
         this._subtitle = new St.Label({text: '', style_class: 'clipdeck-subtitle'});
@@ -99,14 +107,17 @@ class ClipdeckIndicator extends PanelMenu.Button {
             can_focus: true, style_class: 'clipdeck-search',
             primary_icon: new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'clipdeck-search-icon'}),
         });
-        this._search.clutter_text.connect('text-changed', () => this._queueRefresh());
+        this._search.clutter_text.connect('text-changed', () => {
+            this._selected.clear();
+            this._queueRefresh();
+        });
         this._search.clutter_text.connect('activate', () => this._activateFirst());
         this._search.clutter_text.connect('key-press-event', (_a, ev) => {
             if (ev.get_key_symbol() === Clutter.KEY_Down) {
                 this._rows[0]?.grab_key_focus();
                 return Clutter.EVENT_STOP;
             }
-            return this._onShortcut(ev);
+            return this._onKey(ev, null);
         });
         root.add_child(this._search);
 
@@ -124,13 +135,27 @@ class ClipdeckIndicator extends PanelMenu.Button {
         root.add_child(this._scroll);
 
         this._keys = new St.Label({style_class: 'clipdeck-keys', x_align: Clutter.ActorAlign.CENTER});
+        this._keys.clutter_text.line_wrap = true;
+        this._keys.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        this._keys.clutter_text.line_alignment = Pango.Alignment.CENTER;
         root.add_child(this._keys);
         this._footer = new St.BoxLayout({style_class: 'clipdeck-footer'});
         root.add_child(this._footer);
 
+        // Le PopupMenuManager ferme le menu sur Échap en phase de capture ;
+        // ce gestionnaire, connecté avant lui, annule d'abord la sélection.
+        this.menu.actor.connect('captured-event', (_a, ev) => {
+            if (ev.type() !== Clutter.EventType.KEY_PRESS || ev.get_key_symbol() !== Clutter.KEY_Escape
+                || this._selected.size === 0)
+                return Clutter.EVENT_PROPAGATE;
+            this._selected.clear();
+            this._paintSelection();
+            return Clutter.EVENT_STOP;
+        });
         this.menu.connect('open-state-changed', (_m, open) => {
             if (!open) {
                 this._confirmClear = false;
+                this._selected.clear();
                 return;
             }
             this.refresh();
@@ -188,11 +213,131 @@ class ClipdeckIndicator extends PanelMenu.Button {
             : `${state.items.length} éléments${ocr ? ` · ${ocr} images lues` : ''} · 100 % local`;
     }
 
-    _onShortcut(ev) {
-        const ctrl = ev.get_state() & Clutter.ModifierType.CONTROL_MASK;
-        const n = DIGITS.indexOf(ev.get_key_symbol());
+    /** Actions possibles selon l'onglet ; chacune reçoit une liste d'éléments. */
+    _ops() {
+        const app = this._app;
+        const ids = items => items.map(i => i.id);
+        if (this._tab === 'history') {
+            return {
+                remove: items => app.removeItems(ids(items)),
+                star: items => app.toggleStar(items),
+                pin: items => app.pin(items),
+                stack: items => app.pushStack(items),
+            };
+        }
+        if (this._tab === 'boards') {
+            const board = app.activeBoard();
+            return {remove: items => app.unpin(board.id, ids(items)), stack: items => app.pushStack(items)};
+        }
+        return {remove: items => app.removeFromStack(ids(items))};
+    }
+
+    /** La sélection si elle existe, sinon l'élément qui a le focus. */
+    _targets(item) {
+        const selected = (this._shown ?? []).filter(i => this._selected.has(i.id));
+        if (selected.length)
+            return selected;
+        return item ? [item] : [];
+    }
+
+    _run(op, item) {
+        const fn = this._ops()[op];
+        const items = this._targets(item);
+        if (!fn || items.length === 0)
+            return Clutter.EVENT_PROPAGATE;
+        const index = item ? this._shown.indexOf(item) : 0;
+        if (op === 'remove')
+            this._selected.clear();
+        fn(items);
+        this._refocus(index);
+        return Clutter.EVENT_STOP;
+    }
+
+    /** Après un rafraîchissement, remet le focus sur la ligne de même rang. */
+    _refocus(index) {
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            if (this.menu.isOpen)
+                (this._rows[index] ?? this._rows[index - 1] ?? this._search).grab_key_focus();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _toggleSelected(item) {
+        if (this._selected.has(item.id))
+            this._selected.delete(item.id);
+        else
+            this._selected.add(item.id);
+        this._paintSelection();
+    }
+
+    _selectAll() {
+        if (!this._shown?.length)
+            return Clutter.EVENT_PROPAGATE;
+        const all = this._shown.every(i => this._selected.has(i.id));
+        this._selected = all ? new Set() : new Set(this._shown.map(i => i.id));
+        this._paintSelection();
+        if (this._search.has_key_focus())
+            this._rows[0]?.grab_key_focus();
+        return Clutter.EVENT_STOP;
+    }
+
+    _paintSelection() {
+        this._rows.forEach((main, i) => {
+            if (this._selected.has(this._shown[i]?.id))
+                main.add_style_class_name('selected');
+            else
+                main.remove_style_class_name('selected');
+        });
+        this._updateKeys();
+    }
+
+    _cycleTab(step) {
+        const i = TABS.indexOf(this._tab);
+        this._setTab(TABS[(i + step + TABS.length) % TABS.length]);
+        return Clutter.EVENT_STOP;
+    }
+
+    /**
+     * Raccourcis communs au champ de recherche (item = null) et aux lignes.
+     * Dans la recherche, les touches d'édition (⌫, Suppr, Ctrl+C…) restent au texte
+     * tant que rien n'est sélectionné.
+     */
+    _onKey(ev, item) {
+        const key = ev.get_key_symbol();
+        const mods = ev.get_state();
+        const ctrl = mods & Clutter.ModifierType.CONTROL_MASK;
+        const n = DIGITS.indexOf(key);
         if (ctrl && n >= 0 && this._shown?.[n]) {
             this._activate(this._shown[n]);
+            return Clutter.EVENT_STOP;
+        }
+        if (ctrl && (key === Clutter.KEY_Tab || key === Clutter.KEY_ISO_Left_Tab))
+            return this._cycleTab(mods & Clutter.ModifierType.SHIFT_MASK ? -1 : 1);
+        if (ctrl && key === Clutter.KEY_Page_Down)
+            return this._cycleTab(1);
+        if (ctrl && key === Clutter.KEY_Page_Up)
+            return this._cycleTab(-1);
+        if (ctrl && (key === Clutter.KEY_f || key === Clutter.KEY_F)) {
+            this._search.grab_key_focus();
+            return Clutter.EVENT_STOP;
+        }
+        if (ctrl && (key === Clutter.KEY_a || key === Clutter.KEY_A))
+            return this._selectAll();
+        const acting = item || this._selected.size;
+        if (!acting)
+            return Clutter.EVENT_PROPAGATE;
+        // ⌫ et Suppr seulement depuis la liste : dans la recherche, ils éditent le texte.
+        const eraseKey = key === Clutter.KEY_Delete || key === Clutter.KEY_BackSpace;
+        if ((eraseKey && item) || (ctrl && key === Clutter.KEY_d))
+            return this._run('remove', item);
+        if (ctrl && key === Clutter.KEY_s)
+            return this._run('star', item);
+        if (ctrl && key === Clutter.KEY_t)
+            return this._run('pin', item);
+        if (ctrl && key === Clutter.KEY_e)
+            return this._run('stack', item);
+        if (ctrl && key === Clutter.KEY_c && item) {
+            this._app.copy(item);
             return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;
@@ -222,14 +367,37 @@ class ClipdeckIndicator extends PanelMenu.Button {
         else
             this._renderStack(state);
         this._renderFooter();
-        this._keys.text = this._shown?.length
-            ? '↵ coller  ·  Ctrl+1…9  ·  ↑↓  ·  Suppr'
-            : '';
+        const shown = new Set((this._shown ?? []).map(i => i.id));
+        this._selected = new Set([...this._selected].filter(id => shown.has(id)));
+        this._paintSelection();
+    }
+
+    _updateKeys() {
+        const n = this._selected.size;
+        if (n) {
+            const ops = this._ops();
+            const parts = [`${n} sélectionné${n > 1 ? 's' : ''}`, 'Suppr supprimer'];
+            if (ops.star)
+                parts.push('Ctrl+S garder');
+            if (ops.pin)
+                parts.push('Ctrl+T épingler');
+            if (ops.stack)
+                parts.push('Ctrl+E empiler');
+            parts.push('Échap annuler');
+            this._keys.text = parts.join('  ·  ');
+            this._keys.add_style_class_name('active');
+        } else {
+            this._keys.text = this._shown?.length ? HINT_IDLE : '';
+            this._keys.remove_style_class_name('active');
+        }
     }
 
     _setTab(tab) {
         this._tab = tab;
+        this._selected.clear();
         this.refresh();
+        // Les lignes viennent d'être détruites : sans cela le focus est perdu.
+        this._search.grab_key_focus();
     }
 
     _renderTabs(state) {
@@ -272,14 +440,14 @@ class ClipdeckIndicator extends PanelMenu.Button {
                 bucket = b;
                 this._section(b);
             }
-            this._row(item, () => this._app.paste(item), [
+            this._row(item, [
                 iconButton(item.starred ? 'starred-symbolic' : 'non-starred-symbolic',
-                    'Garder (jamais effacé)', () => this._app.toggleStar(item.id)),
-                iconButton('view-pin-symbolic', `Épingler dans « ${this._app.activeBoard().name} »`,
-                    () => this._app.pin(item)),
-                iconButton('list-add-symbolic', 'Ajouter à la pile', () => this._app.pushStack(item)),
-                iconButton('edit-delete-symbolic', 'Supprimer', () => this._app.removeItem(item.id)),
-            ], {onDelete: () => this._app.removeItem(item.id)});
+                    'Garder, jamais effacé (Ctrl+S)', () => this._run('star', item)),
+                iconButton('view-pin-symbolic', `Épingler dans « ${this._app.activeBoard().name} » (Ctrl+T)`,
+                    () => this._run('pin', item)),
+                iconButton('list-add-symbolic', 'Ajouter à la pile (Ctrl+E)', () => this._run('stack', item)),
+                iconButton('edit-delete-symbolic', 'Supprimer (Suppr)', () => this._run('remove', item)),
+            ]);
         }
     }
 
@@ -289,7 +457,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
         boards.add_child(new St.Label({text: 'TABLEAUX', style_class: 'clipdeck-section'}));
         for (const board of state.boards) {
             const content = new St.BoxLayout({style_class: 'clipdeck-board-row-content', x_expand: true});
-            content.add_child(new St.Icon({icon_name: 'view-pin-symbolic', icon_size: 14}));
+            content.add_child(new St.Icon({icon_name: 'view-pin-symbolic', icon_size: ICON}));
             content.add_child(new St.Label({text: board.name, x_expand: true}));
             content.add_child(new St.Label({text: String(board.items.length), style_class: 'clipdeck-board-count'}));
             const b = new St.Button({
@@ -328,10 +496,10 @@ class ClipdeckIndicator extends PanelMenu.Button {
         if (found.length === 0)
             this._empty('view-pin-symbolic', 'Tableau vide', 'Épinglez un élément depuis l’historique, ou écrivez un snippet ci-dessus.');
         for (const item of found) {
-            this._row(item, () => this._app.paste(item, {template: true}), [
-                iconButton('list-add-symbolic', 'Ajouter à la pile', () => this._app.pushStack(item)),
-                iconButton('edit-delete-symbolic', 'Retirer du tableau', () => this._app.unpin(active.id, item.id)),
-            ], {onDelete: () => this._app.unpin(active.id, item.id)});
+            this._row(item, [
+                iconButton('list-add-symbolic', 'Ajouter à la pile (Ctrl+E)', () => this._run('stack', item)),
+                iconButton('edit-delete-symbolic', 'Retirer du tableau (Suppr)', () => this._run('remove', item)),
+            ]);
         }
     }
 
@@ -347,9 +515,9 @@ class ClipdeckIndicator extends PanelMenu.Button {
                 `Ajoutez des éléments avec « + », puis ${this._app.stackShortcut()} les colle un par un, dans l’ordre.`);
         }
         state.stack.forEach(item => {
-            this._row(item, () => this._app.pasteFromStack(item.id), [
-                iconButton('edit-delete-symbolic', 'Retirer de la pile', () => this._app.removeFromStack(item.id)),
-            ], {onDelete: () => this._app.removeFromStack(item.id)});
+            this._row(item, [
+                iconButton('edit-delete-symbolic', 'Retirer de la pile (Suppr)', () => this._run('remove', item)),
+            ]);
         });
     }
 
@@ -381,7 +549,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
 
     _empty(icon, title, text) {
         const box = new St.BoxLayout({vertical: true, style_class: 'clipdeck-empty', x_expand: true});
-        box.add_child(new St.Icon({icon_name: icon, icon_size: 32, style_class: 'clipdeck-empty-icon',
+        box.add_child(new St.Icon({icon_name: icon, icon_size: 48, style_class: 'clipdeck-empty-icon',
             x_align: Clutter.ActorAlign.CENTER}));
         box.add_child(new St.Label({text: title, style_class: 'clipdeck-empty-title', x_align: Clutter.ActorAlign.CENTER}));
         const label = new St.Label({text, style_class: 'clipdeck-empty-text', x_align: Clutter.ActorAlign.CENTER});
@@ -403,26 +571,40 @@ class ClipdeckIndicator extends PanelMenu.Button {
             this._app.paste(item, {template: this._tab === 'boards'});
     }
 
-    _onRowKey(main, ev, onDelete) {
+    _onRowKey(main, item, ev) {
         const key = ev.get_key_symbol();
+        const mods = ev.get_state();
         const i = this._rows.indexOf(main);
         if (key === Clutter.KEY_Down || key === Clutter.KEY_Up) {
             const next = key === Clutter.KEY_Down ? this._rows[i + 1] : this._rows[i - 1];
+            if (mods & Clutter.ModifierType.SHIFT_MASK && next) {
+                this._selected.add(item.id);
+                this._selected.add(this._shown[this._rows.indexOf(next)].id);
+                this._paintSelection();
+            }
             (next ?? (key === Clutter.KEY_Up ? this._search : main)).grab_key_focus();
             return Clutter.EVENT_STOP;
         }
-        if (key === Clutter.KEY_Delete && onDelete) {
-            onDelete();
-            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-                (this._rows[i] ?? this._rows[i - 1] ?? this._search).grab_key_focus();
-                return GLib.SOURCE_REMOVE;
-            });
+        if (key === Clutter.KEY_space) {
+            this._toggleSelected(item);
             return Clutter.EVENT_STOP;
         }
-        return this._onShortcut(ev);
+        const handled = this._onKey(ev, item);
+        if (handled === Clutter.EVENT_STOP)
+            return handled;
+        // Taper une lettre depuis la liste reprend la recherche.
+        const ch = ev.get_key_unicode();
+        const typing = ch && ch >= ' ' && ch !== '\x7f'
+            && !(mods & (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK));
+        if (typing) {
+            this._search.grab_key_focus();
+            this._search.clutter_text.insert_text(ch, -1);
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
     }
 
-    _row(item, onActivate, buttons, {onDelete} = {}) {
+    _row(item, buttons) {
         const index = this._rows.length;
         const row = new St.BoxLayout({style_class: 'clipdeck-row', track_hover: true, reactive: true});
         const actions = new St.BoxLayout({style_class: 'clipdeck-row-actions', y_align: Clutter.ActorAlign.CENTER});
@@ -430,12 +612,12 @@ class ClipdeckIndicator extends PanelMenu.Button {
         if (item.kind === 'image' && item.imagePath) {
             content.add_child(new St.Icon({
                 gicon: Gio.FileIcon.new(Gio.File.new_for_path(item.imagePath)),
-                icon_size: 36, style_class: 'clipdeck-thumb', y_align: Clutter.ActorAlign.CENTER,
+                icon_size: 48, style_class: 'clipdeck-thumb', y_align: Clutter.ActorAlign.CENTER,
             }));
         } else {
             content.add_child(new St.Bin({
                 style_class: `clipdeck-badge kind-${item.kind}`, y_align: Clutter.ActorAlign.CENTER,
-                child: new St.Icon({icon_name: KIND_ICONS[item.kind] ?? KIND_ICONS.text, icon_size: 14}),
+                child: new St.Icon({icon_name: KIND_ICONS[item.kind] ?? KIND_ICONS.text, icon_size: 20}),
             }));
         }
         const texts = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
@@ -454,7 +636,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
         content.add_child(texts);
         if (index < DIGITS.length) {
             content.add_child(new St.Label({
-                text: `${index + 1}`, style_class: 'clipdeck-num', y_align: Clutter.ActorAlign.CENTER,
+                text: `Ctrl+${index + 1}`, style_class: 'clipdeck-num', y_align: Clutter.ActorAlign.CENTER,
             }));
         }
         const main = new St.Button({
@@ -462,10 +644,13 @@ class ClipdeckIndicator extends PanelMenu.Button {
             style_class: 'clipdeck-row-main',
         });
         main.connect('clicked', () => {
-            this.menu.close();
-            onActivate();
+            const mods = global.get_pointer()[2];
+            if (mods & Clutter.ModifierType.CONTROL_MASK)
+                this._toggleSelected(item);
+            else
+                this._activate(item);
         });
-        main.connect('key-press-event', (_a, ev) => this._onRowKey(main, ev, onDelete));
+        main.connect('key-press-event', (_a, ev) => this._onRowKey(main, item, ev));
         // Loi de Hick : une seule action visible (coller) ; les autres au survol ou au focus.
         const reveal = () => {
             const on = row.hover || main.has_key_focus() || buttons.some(b => b.has_key_focus());

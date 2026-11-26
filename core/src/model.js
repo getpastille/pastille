@@ -31,7 +31,17 @@ export function addItem(state, item, maxSize) {
 }
 
 export function removeItem(state, id) {
-    return {...state, items: state.items.filter(i => i.id !== id)};
+    return removeItems(state, [id]);
+}
+
+export function removeItems(state, ids) {
+    const drop = new Set(ids);
+    return {...state, items: state.items.filter(i => !drop.has(i.id))};
+}
+
+export function setStarred(state, ids, starred) {
+    const on = new Set(ids);
+    return {...state, items: state.items.map(i => on.has(i.id) ? {...i, starred} : i)};
 }
 
 export function clearHistory(state) {
@@ -72,10 +82,15 @@ export function pinToBoard(state, boardId, item, newId) {
 }
 
 export function unpinFromBoard(state, boardId, itemId) {
+    return unpinItems(state, boardId, [itemId]);
+}
+
+export function unpinItems(state, boardId, itemIds) {
+    const drop = new Set(itemIds);
     return {
         ...state,
         boards: state.boards.map(b => b.id === boardId
-            ? {...b, items: b.items.filter(i => i.id !== itemId)}
+            ? {...b, items: b.items.filter(i => !drop.has(i.id))}
             : b),
     };
 }
@@ -85,7 +100,12 @@ export function pushStack(state, item, newId) {
 }
 
 export function removeFromStack(state, id) {
-    return {...state, stack: state.stack.filter(i => i.id !== id)};
+    return removeStackItems(state, [id]);
+}
+
+export function removeStackItems(state, ids) {
+    const drop = new Set(ids);
+    return {...state, stack: state.stack.filter(i => !drop.has(i.id))};
 }
 
 export function clearStack(state) {

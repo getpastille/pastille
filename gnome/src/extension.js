@@ -26,6 +26,9 @@ function prettyAccel(accel) {
     return [...mods, accel.replace(/<\w+>/g, '').toUpperCase()].join('+');
 }
 
+const count = list => list.length === 1 ? '1 élément' : `${list.length} éléments`;
+const plural = list => list.length > 1 ? 's' : '';
+
 export default class ClipdeckExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
@@ -151,13 +154,21 @@ export default class ClipdeckExtension extends Extension {
         this._indicator.refresh();
     }
 
-    toggleStar(id) {
-        this._update(M.toggleStar(this.state, id));
+    /** Étoile tout si au moins un élément ne l'a pas, sinon l'enlève partout. */
+    toggleStar(items) {
+        const starred = items.some(i => !i.starred);
+        this._update(M.setStarred(this.state, items.map(i => i.id), starred));
+        this._feedback(starred ? `Gardé${plural(items)}` : `Plus gardé${plural(items)}`);
     }
 
-    removeItem(id) {
-        this._update(M.removeItem(this.state, id));
-        this._feedback('Supprimé');
+    removeItems(ids) {
+        this._update(M.removeItems(this.state, ids));
+        this._feedback(`${count(ids)} supprimé${plural(ids)}`);
+    }
+
+    copy(item) {
+        writeClipboard(item, p => this._storage.readImage(p));
+        this._feedback('Copié dans le presse-papier');
     }
 
     clearHistory() {
@@ -165,14 +176,15 @@ export default class ClipdeckExtension extends Extension {
         this._feedback('Historique vidé (éléments ★ gardés)');
     }
 
-    pin(item) {
+    pin(items) {
         const board = this.activeBoard();
-        this._update(M.pinToBoard(this.state, board.id, item, newId()));
-        this._feedback(`Épinglé dans « ${board.name} »`);
+        this._update(items.reduce((s, item) => M.pinToBoard(s, board.id, item, newId()), this.state));
+        this._feedback(`${count(items)} épinglé${plural(items)} dans « ${board.name} »`);
     }
 
-    unpin(boardId, itemId) {
-        this._update(M.unpinFromBoard(this.state, boardId, itemId));
+    unpin(boardId, itemIds) {
+        this._update(M.unpinItems(this.state, boardId, itemIds));
+        this._feedback(`${count(itemIds)} retiré${plural(itemIds)} du tableau`);
     }
 
     addBoard(name) {
@@ -193,8 +205,8 @@ export default class ClipdeckExtension extends Extension {
         this._update(M.pinToBoard(this.state, this.activeBoard().id, item, item.id));
     }
 
-    pushStack(item) {
-        this._update(M.pushStack(this.state, item, newId()));
+    pushStack(items) {
+        this._update(items.reduce((s, item) => M.pushStack(s, item, newId()), this.state));
         this._feedback(`Ajouté à la pile (${this.state.stack.length})`);
     }
 
@@ -203,8 +215,8 @@ export default class ClipdeckExtension extends Extension {
             Main.notify('Clipdeck', text);
     }
 
-    removeFromStack(id) {
-        this._update(M.removeFromStack(this.state, id));
+    removeFromStack(ids) {
+        this._update(M.removeStackItems(this.state, ids));
     }
 
     clearStack() {
