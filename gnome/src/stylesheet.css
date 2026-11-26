@@ -1,0 +1,148 @@
+/* Clipdeck : panneau sombre façon « palette », accent bleu-violet. */
+
+.clipdeck-menu { padding: 0; }
+.clipdeck-root { width: 380px; spacing: 10px; padding: 14px 12px 10px; }
+
+/* En-tête */
+.clipdeck-header { spacing: 10px; padding: 0 2px; }
+.clipdeck-logo {
+  color: #ffffff;
+  padding: 7px;
+  border-radius: 10px;
+  background-gradient-direction: diagonal;
+  background-gradient-start: #6d5dfc;
+  background-gradient-end: #3aa0ff;
+}
+.clipdeck-title { font-weight: 800; font-size: 1.1em; }
+.clipdeck-subtitle { font-size: 0.8em; color: rgba(200, 200, 215, 0.7); }
+.clipdeck-kbd {
+  font-family: monospace;
+  font-size: 0.8em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: rgba(220, 220, 235, 0.85);
+}
+
+/* Recherche */
+.clipdeck-search {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.07);
+  caret-color: #8f86ff;
+}
+.clipdeck-search:focus {
+  border: 1px solid #7b6dff;
+  box-shadow: inset 0 0 0 1px #7b6dff;
+  background-color: rgba(123, 109, 255, 0.10);
+}
+.clipdeck-search-icon { icon-size: 16px; padding-right: 6px; color: rgba(220, 220, 235, 0.6); }
+
+/* Onglets segmentés */
+.clipdeck-tabs {
+  spacing: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+.clipdeck-tab {
+  padding: 6px 0;
+  border-radius: 8px;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: rgba(220, 220, 235, 0.7);
+}
+.clipdeck-tab:hover, .clipdeck-tab:focus { background-color: rgba(255, 255, 255, 0.07); color: #ffffff; }
+.clipdeck-tab.active { background-color: rgba(255, 255, 255, 0.14); color: #ffffff; }
+
+/* Filtres / barre d'outils */
+.clipdeck-toolbar, .clipdeck-footer, .clipdeck-board-actions { spacing: 6px; }
+.clipdeck-board-actions { padding-bottom: 6px; }
+.clipdeck-chip {
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: 0.8em;
+  color: rgba(220, 220, 235, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.clipdeck-chip:hover, .clipdeck-chip:focus { background-color: rgba(255, 255, 255, 0.08); color: #ffffff; }
+.clipdeck-chip.active {
+  color: #ffffff;
+  border: 1px solid transparent;
+  background-gradient-direction: horizontal;
+  background-gradient-start: #6d5dfc;
+  background-gradient-end: #4a8dff;
+}
+
+/* Liste */
+.clipdeck-scroll { max-height: 620px; }
+.clipdeck-list { spacing: 4px; }
+.clipdeck-row { spacing: 2px; border-radius: 12px; }
+.clipdeck-row:hover { background-color: rgba(255, 255, 255, 0.05); }
+.clipdeck-row-main { padding: 7px 8px; border-radius: 12px; }
+.clipdeck-row-main:focus { background-color: rgba(123, 109, 255, 0.18); }
+.clipdeck-row-content { spacing: 12px; }
+.clipdeck-preview { font-size: 0.95em; color: #f0f0f5; }
+.clipdeck-preview.mono { font-family: monospace; font-size: 0.88em; }
+.clipdeck-meta { font-size: 0.75em; color: rgba(200, 200, 215, 0.55); padding-top: 2px; }
+.clipdeck-hint { font-size: 0.85em; color: rgba(200, 200, 215, 0.7); }
+
+.clipdeck-badge { width: 30px; height: 30px; border-radius: 9px; color: #ffffff; }
+.clipdeck-badge.kind-text  { background-color: rgba(150, 150, 170, 0.35); }
+.clipdeck-badge.kind-link  { background-color: #2f7cf6; }
+.clipdeck-badge.kind-code  { background-color: #8b5cf6; }
+.clipdeck-badge.kind-file  { background-color: #e58a1f; }
+.clipdeck-badge.kind-image { background-color: #1fa67a; }
+.clipdeck-thumb { border-radius: 8px; }
+
+.clipdeck-row-actions { spacing: 0; padding-right: 4px; }
+.clipdeck-icon-btn { padding: 5px; border-radius: 8px; color: rgba(220, 220, 235, 0.5); }
+.clipdeck-icon-btn:hover, .clipdeck-icon-btn:focus { background-color: rgba(255, 255, 255, 0.10); color: #ffffff; }
+
+.clipdeck-mini-entry {
+  min-width: 0;
+  font-size: 0.88em;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.clipdeck-mini-entry:focus { border: 1px solid #7b6dff; box-shadow: inset 0 0 0 1px #7b6dff; }
+
+.clipdeck-empty { padding: 36px 24px; spacing: 6px; }
+.clipdeck-empty-icon { color: rgba(160, 150, 255, 0.55); padding-bottom: 6px; }
+.clipdeck-empty-title { font-weight: 700; color: #f0f0f5; }
+.clipdeck-empty-text { font-size: 0.85em; color: rgba(200, 200, 215, 0.6); }
+
+/* Pied */
+.clipdeck-footer { padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+
+/* Icône du panneau en pause */
+.clipdeck-paused { color: #f0a020; }
+
+/* Liste verticale des tableaux */
+.clipdeck-boards { spacing: 2px; padding-bottom: 8px; }
+.clipdeck-board-row { padding: 7px 10px; border-radius: 10px; color: rgba(220, 220, 235, 0.8); }
+.clipdeck-board-row:hover, .clipdeck-board-row:focus { background-color: rgba(255, 255, 255, 0.07); color: #ffffff; }
+.clipdeck-board-row.active { background-color: rgba(123, 109, 255, 0.22); color: #ffffff; }
+.clipdeck-board-row-content { spacing: 10px; }
+.clipdeck-board-count { font-size: 0.8em; color: rgba(200, 200, 215, 0.6); }
+.clipdeck-section { font-size: 0.75em; font-weight: 700; color: rgba(200, 200, 215, 0.55); padding: 4px 4px 2px; }
+
+/* Retour immédiat, raccourcis, confirmation */
+.clipdeck-subtitle.flash { color: #6ee7a8; font-weight: 700; }
+.clipdeck-num {
+  font-family: monospace;
+  font-size: 0.72em;
+  min-width: 18px;
+  padding: 1px 0;
+  text-align: center;
+  border-radius: 5px;
+  color: rgba(200, 200, 215, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.clipdeck-row-main:focus .clipdeck-num { color: #ffffff; border-color: #7b6dff; }
+.clipdeck-keys { font-size: 0.72em; color: rgba(200, 200, 215, 0.45); padding-top: 2px; }
+.clipdeck-chip.danger { color: #ffffff; border: 1px solid transparent; background-color: #d9455f; }

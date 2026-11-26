@@ -1,0 +1,13 @@
+{
+  "uuid": "clipdeck@perloudo.github.io",
+  "name": "Clipdeck",
+  "description": "Clipboard history with search (including text inside images, on-device OCR), shareable snippet boards and a paste stack for sequential pasting. Everything stays on your machine.",
+  "shell-version": [
+    "46",
+    "47",
+    "48"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.clipdeck",
+  "version-name": "0.1.0",
+  "url": "https://github.com/perloudo/clipdeck"
+}

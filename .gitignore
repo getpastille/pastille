@@ -1,0 +1,9 @@
+node_modules/
+dist/
+gnome/dist/
+app/dist/
+app/src-tauri/target/
+app/src-tauri/gen/
+*.compiled
+graphify-out/
+.DS_Store
