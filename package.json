@@ -3,11 +3,18 @@
   "private": true,
   "license": "GPL-2.0-or-later",
   "type": "module",
-  "workspaces": ["core", "app"],
+  "workspaces": [
+    "core",
+    "app"
+  ],
   "scripts": {
     "test": "node --test core/test/*.test.js app/test/*.test.ts",
     "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts",
     "gnome:build": "gnome/build.sh",
-    "gnome:install": "gnome/install.sh"
+    "gnome:install": "gnome/install.sh",
+    "e2e": "npm run e2e --workspace app"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0"
   }
 }

@@ -1,0 +1,72 @@
+import {expect, test} from '@playwright/test';
+
+import {copy, recorded, rows, settings, start} from './helpers';
+
+test('⌘A selects all, ⌫ deletes them, ⌘Z brings them back', async ({page}) => {
+    await start(page);
+    await copy(page, {text: 'a1'}, {text: 'a2'}, {text: 'a3'});
+    await page.keyboard.press('ControlOrMeta+a');
+    await expect(page.locator('.row[aria-selected="true"]')).toHaveCount(3);
+    await page.keyboard.press('Backspace');
+    await expect(rows(page)).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(rows(page)).toHaveCount(3);
+});
+
+test('⇧↓ extends the selection; Escape unselects, then closes', async ({page}) => {
+    await start(page);
+    await copy(page, {text: 'b1'}, {text: 'b2'}, {text: 'b3'});
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(page.locator('.row[aria-selected="true"]')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.row[aria-selected="true"]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await recorded(page)).hidden).toBe(1);
+});
+
+test('⌘K lists every action with its shortcut, filters as you type, and runs one', async ({page}) => {
+    await start(page);
+    await copy(page, {text: 'keep me'});
+    await page.keyboard.press('ControlOrMeta+k');
+    const menu = page.getByRole('dialog', {name: 'Actions'});
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('option', {name: /Paste/}).first()).toBeVisible();
+    await expect(menu).toContainText(/(⌘|Ctrl\+)Y/);
+    await page.keyboard.type('keep');
+    await expect(menu.getByRole('option')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveCount(0);
+    await expect(rows(page).first().locator('.detail')).toContainText('Kept');
+});
+
+test('⌘, opens the settings; French switches the whole interface and is kept', async ({page}) => {
+    await start(page);
+    await page.keyboard.press('ControlOrMeta+,');
+    const dialog = page.getByRole('dialog', {name: 'Settings'});
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Language').selectOption('fr');
+    await expect(page.getByRole('tab', {name: 'Historique'})).toBeVisible();
+    await expect.poll(async () => (await settings(page)).lang).toBe('fr');
+});
+
+test('the opening shortcut can be changed in the settings', async ({page}) => {
+    await start(page);
+    await page.keyboard.press('ControlOrMeta+,');
+    await page.getByLabel('Open Pastille').selectOption('Cmd+Shift+V');
+    await expect.poll(async () => (await settings(page)).openShortcut).toBe('Cmd+Shift+V');
+});
+
+test('the settings show how fast the palette opens', async ({page}) => {
+    await start(page);
+    await page.evaluate(() => window.pastille.open());
+    await page.keyboard.press('ControlOrMeta+,');
+    await expect(page.getByRole('dialog', {name: 'Settings'})).toContainText(/Opens in \d+ ms/);
+});
+
+test('Tab moves between History, Boards and Stack', async ({page}) => {
+    await start(page);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('tab', {name: 'Boards'})).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('tab', {name: /Stack/})).toHaveAttribute('aria-selected', 'true');
+});

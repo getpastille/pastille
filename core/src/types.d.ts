@@ -11,6 +11,26 @@ export interface Item {
     ocrText?: string;
     uris?: string[];
     starred?: boolean;
+    /** The app in front when the copy was made. */
+    app?: SourceApp;
+    html?: string;
+    rtf?: string;
+    /** Absolute paths of files copied in the Finder. */
+    files?: string[];
+}
+
+export interface SourceApp {
+    name: string;
+    bundle: string;
+}
+
+/** What is written to the clipboard for a paste or a copy. */
+export interface PasteContent {
+    text: string;
+    html?: string;
+    rtf?: string;
+    files?: string[];
+    imagePath?: string;
 }
 
 export interface Board {

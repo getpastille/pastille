@@ -44,6 +44,17 @@ export function setStarred(state, ids, starred) {
     return {...state, items: state.items.map(i => on.has(i.id) ? {...i, starred} : i)};
 }
 
+/** Replaces an item's text; the edit is plain text, so its formatting goes. */
+export function editItem(state, id, text, hash) {
+    const items = state.items.map(i => {
+        if (i.id !== id)
+            return i;
+        const {html: _html, rtf: _rtf, ...rest} = i;
+        return {...rest, text, hash};
+    });
+    return {...state, items};
+}
+
 export function clearHistory(state) {
     return {...state, items: state.items.filter(i => i.starred)};
 }

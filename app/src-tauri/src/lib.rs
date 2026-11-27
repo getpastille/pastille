@@ -1,46 +1,49 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Clipdeck desktop app: a palette window opened by a global shortcut, clipboard watching,
-//! simulated paste, launch at login, and a menu bar icon.
+//! Pastille desktop app: a palette opened by a global shortcut or the menu bar icon, clipboard
+//! watching with privacy filters, simulated paste, opening at login, pastille:// links.
 
 mod clipboard;
-mod store;
-
-use std::sync::Mutex;
-use std::thread;
-use std::time::{Duration, Instant};
-
-use enigo::{Direction, Enigo, Key, Keyboard, Settings};
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Rect, State, WebviewWindow, WindowEvent, Wry};
-use tauri_plugin_autostart::MacosLauncher;
+mod login;
 #[cfg(target_os = "macos")]
-use tauri_plugin_autostart::ManagerExt;
+mod macos;
+mod settings;
+mod store;
+mod tray;
+mod window;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, RwLock};
+use std::thread;
+use std::time::Duration;
+
+use enigo::{Direction, Enigo, Key, Keyboard};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+use clipboard::{CaptureRules, PasteContent};
+use settings::Settings;
 use store::Store;
 
-/// Opening shortcut: Cmd+P on macOS, Ctrl+P elsewhere (it takes over Print in the other apps).
-#[cfg(target_os = "macos")]
-const OPEN_SHORTCUT: &str = "Cmd+P";
-#[cfg(not(target_os = "macos"))]
-const OPEN_SHORTCUT: &str = "Ctrl+P";
 const PASTE_NEXT_SHORTCUT: &str = "CommandOrControl+Shift+B";
-
-/// When the palette hid on losing the focus: a click on the menu bar icon first takes the focus
-/// away, and must not reopen at once what it has just closed.
-static BLUR_HIDDEN_AT: Mutex<Option<Instant>> = Mutex::new(None);
-const REOPEN_GUARD: Duration = Duration::from_millis(300);
-const TRAY_GAP: f64 = 6.0;
+/// Time for the previous app to take the focus back before it receives Cmd+V.
+const PASTE_DELAY: Duration = Duration::from_millis(150);
+const IMAGE_REFUSED: &str = "image path refused";
+/// Error the interface recognises to explain the Accessibility permission.
+const NEEDS_ACCESSIBILITY: &str = "accessibility";
 
 struct AppState {
     store: Mutex<Store>,
+    dir: PathBuf,
+    settings: Mutex<Settings>,
+    rules: Arc<RwLock<CaptureRules>>,
 }
 
-/// Menu bar menu entries, renamed when the interface changes language.
-struct TrayItems {
-    open: MenuItem<Wry>,
-    quit: MenuItem<Wry>,
+impl AppState {
+    fn settings(&self) -> Settings {
+        self.settings.lock().map(|s| s.clone()).unwrap_or_default()
+    }
 }
 
 #[tauri::command]
@@ -56,6 +59,41 @@ fn save_state(state: State<AppState>, json: String, images: Vec<String>) -> Resu
 }
 
 #[tauri::command]
+fn load_settings(state: State<AppState>) -> Settings {
+    state.settings()
+}
+
+/// Saves the settings and applies at once what acts outside the interface.
+#[tauri::command]
+fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> Result<Settings, String> {
+    let next = settings.validated();
+    let previous = state.settings();
+    settings::save(&state.dir, &next)?;
+    if next.open_shortcut != previous.open_shortcut {
+        if let Err(e) = register_open(&app, &next.open_shortcut, Some(&previous.open_shortcut)) {
+            eprintln!("pastille: shortcut {}: {e}", next.open_shortcut);
+        }
+    }
+    apply_capture(&state, &next);
+    if let Err(e) = login::apply(next.open_at_login) {
+        eprintln!("pastille: open at login: {e}");
+    }
+    *state.settings.lock().map_err(|e| e.to_string())? = next.clone();
+    Ok(next)
+}
+
+fn apply_capture(state: &AppState, settings: &Settings) {
+    if let Ok(mut rules) = state.rules.write() {
+        *rules = CaptureRules { paused: settings.paused, excluded: settings.excluded_bundles() };
+    }
+}
+
+#[tauri::command]
+fn shortcuts(state: State<AppState>) -> (String, String) {
+    (state.settings().open_shortcut, PASTE_NEXT_SHORTCUT.into())
+}
+
+#[tauri::command]
 fn ocr(state: State<AppState>, path: String, langs: String) -> Result<String, String> {
     let owned = state.store.lock().map_err(|e| e.to_string())?.owns_image(&path);
     if !owned {
@@ -64,60 +102,63 @@ fn ocr(state: State<AppState>, path: String, langs: String) -> Result<String, St
     Ok(store::ocr(&path, &langs))
 }
 
-#[tauri::command]
-fn shortcuts() -> (String, String) {
-    (OPEN_SHORTCUT.into(), PASTE_NEXT_SHORTCUT.into())
-}
-
-#[tauri::command]
-fn set_tray_labels(items: State<TrayItems>, open: String, quit: String) -> Result<(), String> {
-    items.open.set_text(open).map_err(|e| e.to_string())?;
-    items.quit.set_text(quit).map_err(|e| e.to_string())
-}
-
-/// Time for the previous app to take the focus back before it receives Cmd+V.
-const PASTE_DELAY: Duration = Duration::from_millis(150);
-
-const IMAGE_REFUSED: &str = "image path refused";
-
-fn check_image(state: &State<AppState>, image_path: &Option<String>) -> Result<(), String> {
-    match image_path {
+fn check_image(state: &State<AppState>, clip: &PasteContent) -> Result<(), String> {
+    match &clip.image_path {
         Some(p) if !state.store.lock().map_err(|e| e.to_string())?.owns_image(p) => Err(IMAGE_REFUSED.into()),
         _ => Ok(()),
     }
 }
 
+#[tauri::command]
+fn accessibility_status() -> bool {
+    #[cfg(target_os = "macos")]
+    return macos::accessibility_trusted();
+    #[cfg(not(target_os = "macos"))]
+    true
+}
+
+#[tauri::command]
+fn open_accessibility_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return macos::open_accessibility_settings();
+    #[cfg(not(target_os = "macos"))]
+    Ok(())
+}
+
 /// Puts the item on the clipboard and nothing else.
 #[tauri::command]
-fn copy(state: State<AppState>, text: Option<String>, image_path: Option<String>) -> Result<(), String> {
-    check_image(&state, &image_path)?;
-    clipboard::write(text, image_path)
+fn copy(state: State<AppState>, clip: PasteContent) -> Result<(), String> {
+    check_image(&state, &clip)?;
+    clipboard::write(&clip)
 }
 
 /// Writes the item, gives the focus back to the previous app, then sends Cmd/Ctrl+V.
 #[tauri::command]
-fn paste(app: AppHandle, state: State<AppState>, text: Option<String>, image_path: Option<String>) -> Result<(), String> {
-    check_image(&state, &image_path)?;
-    clipboard::write(text, image_path)?;
-    hide(&app);
+fn paste(app: AppHandle, state: State<AppState>, clip: PasteContent) -> Result<(), String> {
+    check_image(&state, &clip)?;
+    if !accessibility_status() {
+        return Err(NEEDS_ACCESSIBILITY.into());
+    }
+    clipboard::write(&clip)?;
+    window::hide(&app);
     // The keys go out from the main thread: on macOS, reading the keyboard layout anywhere
     // else aborts the process (HIToolbox asserts the main queue).
     thread::spawn(move || {
         thread::sleep(PASTE_DELAY);
         let sent = app.run_on_main_thread(|| {
             if let Err(e) = send_paste_keys() {
-                eprintln!("clipdeck: simulated paste failed (Accessibility permission?): {e}");
+                eprintln!("pastille: simulated paste failed: {e}");
             }
         });
         if let Err(e) = sent {
-            eprintln!("clipdeck: simulated paste not scheduled: {e}");
+            eprintln!("pastille: simulated paste not scheduled: {e}");
         }
     });
     Ok(())
 }
 
 fn send_paste_keys() -> Result<(), String> {
-    let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
+    let mut enigo = Enigo::new(&enigo::Settings::default()).map_err(|e| e.to_string())?;
     let modifier = if cfg!(target_os = "macos") { Key::Meta } else { Key::Control };
     enigo.key(modifier, Direction::Press).map_err(|e| e.to_string())?;
     enigo.key(Key::Unicode('v'), Direction::Click).map_err(|e| e.to_string())?;
@@ -126,153 +167,171 @@ fn send_paste_keys() -> Result<(), String> {
 
 #[tauri::command]
 fn hide_window(app: AppHandle) {
-    hide(&app);
+    window::hide(&app);
 }
 
-fn hide(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.hide();
+#[tauri::command]
+fn tray_labels(app: AppHandle, labels: HashMap<String, String>) -> Result<(), String> {
+    tray::set_labels(&app, &labels)
+}
+
+#[tauri::command]
+fn tray_state(app: AppHandle, stack: usize, pasted: Option<bool>) -> Result<(), String> {
+    tray::set_state(&app, stack, pasted.unwrap_or(false))
+}
+
+/// The interface reports an opening slower than 400 ms (Doherty threshold).
+#[tauri::command]
+fn report_open(ms: u64) {
+    eprintln!("pastille: slow opening, {ms} ms");
+}
+
+/// Registers the opening shortcut, replacing the previous one.
+fn register_open(app: &AppHandle, accel: &str, previous: Option<&str>) -> Result<(), String> {
+    let shortcuts = app.global_shortcut();
+    if let Some(old) = previous.and_then(|p| p.parse::<Shortcut>().ok()) {
+        let _ = shortcuts.unregister(old);
     }
-    // macOS: gives the focus back to the previous app, which receives the paste.
-    #[cfg(target_os = "macos")]
-    let _ = app.hide();
-}
-
-fn show(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.center();
-        reveal(app, &w);
-    }
-}
-
-fn reveal(app: &AppHandle, w: &WebviewWindow) {
-    let _ = w.show();
-    let _ = w.set_focus();
-    let _ = app.emit("opened", ());
-}
-
-fn just_hidden_by_blur() -> bool {
-    BLUR_HIDDEN_AT.lock().ok().and_then(|t| *t).is_some_and(|t| t.elapsed() < REOPEN_GUARD)
-}
-
-/// Drops the palette down under the menu bar icon, inside the screen.
-fn show_under_tray(app: &AppHandle, icon: Rect) {
-    let Some(w) = app.get_webview_window("main") else { return };
-    if w.is_visible().unwrap_or(false) {
-        hide(app);
-        return;
-    }
-    if just_hidden_by_blur() {
-        return;
-    }
-    let scale = w.scale_factor().unwrap_or(1.0);
-    let pos = icon.position.to_physical::<f64>(scale);
-    let size = icon.size.to_physical::<f64>(scale);
-    let win = w.outer_size().unwrap_or_default();
-    let mut x = pos.x + size.width / 2.0 - f64::from(win.width) / 2.0;
-    let y = pos.y + size.height + TRAY_GAP * scale;
-    if let Ok(Some(m)) = app.monitor_from_point(pos.x, pos.y) {
-        let left = f64::from(m.position().x);
-        let right = left + f64::from(m.size().width) - f64::from(win.width);
-        x = x.clamp(left, right.max(left));
-    }
-    let _ = w.set_position(PhysicalPosition::new(x, y));
-    reveal(app, &w);
-}
-
-fn toggle(app: &AppHandle) {
-    let visible = app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false);
-    if visible { hide(app) } else { show(app) }
-}
-
-fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", format!("Open Clipdeck ({OPEN_SHORTCUT})"), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
-    let mut tray = TrayIconBuilder::new()
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .tooltip("Clipdeck")
-        .on_menu_event(|app, ev| match ev.id().as_ref() {
-            "open" => show(app),
-            "quit" => app.exit(0),
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
-                show_under_tray(tray.app_handle(), rect);
+    let open: Shortcut = accel.parse().map_err(|e| format!("{e:?}"))?;
+    shortcuts
+        .on_shortcut(open, |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                window::toggle(app);
             }
-        });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
-    tray.build(app)?;
-    app.manage(TrayItems { open, quit });
-    Ok(())
+        })
+        .map_err(|e| e.to_string())
 }
 
-fn setup_shortcuts(app: &AppHandle) -> Result<(), String> {
-    let open: Shortcut = OPEN_SHORTCUT.parse().map_err(|e| format!("{e:?}"))?;
+fn register_paste_next(app: &AppHandle) -> Result<(), String> {
     let next: Shortcut = PASTE_NEXT_SHORTCUT.parse().map_err(|e| format!("{e:?}"))?;
     app.global_shortcut()
-        .on_shortcuts([open, next], move |app, shortcut, event| {
-            if event.state != ShortcutState::Pressed {
-                return;
-            }
-            if *shortcut == open {
-                toggle(app);
-            } else {
+        .on_shortcut(next, |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
                 let _ = app.emit("paste-next", ());
             }
         })
         .map_err(|e| e.to_string())
 }
 
+/// pastille://open shows the palette; pastille://search?q=… shows it on that search.
+fn open_link(app: &AppHandle, url: &str) {
+    let Some(rest) = url.strip_prefix("pastille://") else { return };
+    window::show(app);
+    if let Some(query) = rest.strip_prefix("search").and_then(|r| r.split_once("q=")).map(|(_, q)| q) {
+        let q = percent_decode(query.split('&').next().unwrap_or(""));
+        let _ = app.emit("search", serde_json::json!({ "q": q }));
+    }
+}
+
+fn percent_decode(s: &str) -> String {
+    let bytes = s.replace('+', " ").into_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (bytes[i], hex) {
+            (b'%', Some(b)) => {
+                out.push(b);
+                i += 3;
+            }
+            (b, _) => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+    let dir = app.path().app_data_dir()?;
+    let store = Store::open(dir.clone(), store::history_key())?;
+    let current = settings::load(&dir);
+    let rules = Arc::new(RwLock::new(CaptureRules { paused: current.paused, excluded: current.excluded_bundles() }));
+    clipboard::spawn_watcher(app.handle().clone(), store.images_dir.clone(), rules.clone());
+    if let Err(e) = login::apply(current.open_at_login) {
+        eprintln!("pastille: open at login: {e}");
+    }
+    let shortcut = current.open_shortcut.clone();
+    app.manage(AppState { store: Mutex::new(store), dir, settings: Mutex::new(current), rules });
+
+    tray::setup(app.handle())?;
+    if let Err(e) = register_open(app.handle(), &shortcut, None) {
+        eprintln!("pastille: shortcut {shortcut}: {e}");
+    }
+    register_paste_next(app.handle())?;
+
+    let handle = app.handle().clone();
+    app.deep_link().on_open_url(move |event| {
+        for url in event.urls() {
+            open_link(&handle, url.as_str());
+        }
+    });
+
+    // Opened by hand: show the palette; launched at login (--hidden): stay quiet.
+    if !std::env::args().any(|a| a == "--hidden") {
+        window::show(app.handle());
+    }
+    Ok(())
+}
+
 pub fn run() {
+    if std::env::args().any(|a| a == "--register-login") {
+        match login::apply(true) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("pastille: open at login: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show(app)))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
-        .setup(|app| {
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-
-            let store = Store::open(app.path().app_data_dir()?)?;
-            clipboard::spawn_watcher(app.handle().clone(), store.images_dir.clone());
-            app.manage(AppState { store: Mutex::new(store) });
-
-            setup_tray(app.handle())?;
-            setup_shortcuts(app.handle())?;
-
-            // macOS: launch at login is on by default. On Linux the GNOME extension does it
-            // already, so the app does not register itself, to avoid a duplicate.
-            #[cfg(target_os = "macos")]
-            {
-                let autostart = app.autolaunch();
-                if !autostart.is_enabled().unwrap_or(false) {
-                    if let Err(e) = autostart.enable() {
-                        eprintln!("clipdeck: launch at login failed: {e}");
-                    }
-                }
-            }
-
-            // Opened by hand: show the palette; launched at login (--hidden): stay quiet.
-            if !std::env::args().any(|a| a == "--hidden") {
-                show(app.handle());
-            }
-            Ok(())
-        })
+        .setup(start)
         .on_window_event(|window, event| {
             if let WindowEvent::Focused(false) = event {
+                if !window::should_hide_on_blur() {
+                    return;
+                }
                 if window.is_visible().unwrap_or(false) {
-                    if let Ok(mut t) = BLUR_HIDDEN_AT.lock() {
-                        *t = Some(Instant::now());
-                    }
+                    window::note_blur_hide();
                 }
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![load_state, save_state, ocr, copy, paste, hide_window, shortcuts, set_tray_labels])
+        .invoke_handler(tauri::generate_handler![
+            load_state,
+            save_state,
+            load_settings,
+            save_settings,
+            shortcuts,
+            ocr,
+            accessibility_status,
+            open_accessibility_settings,
+            copy,
+            paste,
+            hide_window,
+            tray_labels,
+            tray_state,
+            report_open
+        ])
         .run(tauri::generate_context!())
-        .expect("clipdeck: could not start");
+        .expect("pastille: could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::percent_decode;
+
+    #[test]
+    fn links_decode_their_search() {
+        assert_eq!(percent_decode("facture%20mars"), "facture mars");
+        assert_eq!(percent_decode("caf%C3%A9+cr%C3%A8me"), "café crème");
+        assert_eq!(percent_decode("100%"), "100%");
+    }
 }

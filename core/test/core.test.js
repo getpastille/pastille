@@ -194,3 +194,11 @@ test('dayKey: today / yesterday / older', () => {
     assert.equal(dayKey(new Date(2026, 10, 25, 23, 0).getTime(), now), 'yesterday');
     assert.equal(dayKey(new Date(2026, 10, 20).getTime(), now), 'older');
 });
+
+test('editItem replaces the text and drops the formatting', () => {
+    const state = {...M.emptyState(), items: [{id: 'a', kind: 'text', text: 'old', hash: 'h1', createdAt: 1, html: '<b>old</b>', rtf: 'r'}, {id: 'b', kind: 'text', text: 'b', hash: 'h2', createdAt: 0}]};
+    const next = M.editItem(state, 'a', 'new', 'h3');
+    assert.deepEqual(next.items[0], {id: 'a', kind: 'text', text: 'new', hash: 'h3', createdAt: 1});
+    assert.equal(next.items[1], state.items[1]);
+    assert.equal(state.items[0].text, 'old');
+});

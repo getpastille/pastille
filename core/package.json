@@ -1,13 +1,18 @@
 {
   "name": "@clipdeck/core",
   "version": "0.1.0",
-  "description": "Platform-independent Clipdeck logic: history model, classification, fuzzy search, snippet templates.",
+  "description": "Platform-independent Pastille logic: history model, classification, fuzzy search, templates, paste tidying, retention.",
   "license": "GPL-2.0-or-later",
   "type": "module",
   "exports": {
     "./model": "./src/model.js",
     "./classify": "./src/classify.js",
     "./search": "./src/search.js",
-    "./template": "./src/template.js"
+    "./template": "./src/template.js",
+    "./tidy": "./src/tidy.js",
+    "./secrets": "./src/secrets.js",
+    "./recognize": "./src/recognize.js",
+    "./bursts": "./src/bursts.js",
+    "./retention": "./src/retention.js"
   }
 }

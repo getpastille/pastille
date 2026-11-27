@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Mini-aide DOM : textContent uniquement (un texte copié ne peut pas injecter de HTML).
+// Small DOM helper: text goes through text nodes only, so a copied text can never inject HTML.
 
 type Child = Node | string | null | undefined | false;
 
@@ -22,7 +22,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
     return el;
 }
 
-/** Icônes en SVG inline (pas de police d'icônes à charger). */
+/** Inline SVG icons: no icon font to load. */
 const PATHS: Record<string, string> = {
     text: 'M4 6h16M4 12h16M4 18h10',
     link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
@@ -35,6 +35,9 @@ const PATHS: Record<string, string> = {
     plus: 'M12 5v14M5 12h14',
     trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
     stack: 'M4 7h16M4 12h16M4 17h16',
+    chevron: 'M9 6l6 6-6 6',
+    check: 'M5 12l5 5L20 7',
+    command: 'M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z',
 };
 
 export function icon(name: string, size = 16): SVGSVGElement {

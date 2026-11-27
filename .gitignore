@@ -7,3 +7,5 @@ app/src-tauri/gen/
 *.compiled
 graphify-out/
 .DS_Store
+app/test-results/
+app/playwright-report/

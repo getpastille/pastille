@@ -1,147 +1,76 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Entry point: events from the Rust side (clipboard, opening, stack) and the keyboard.
+// Entry point: events from the Rust side, the keyboard, and drawing.
 
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 
-import {readLang, words, writeLang, TIPS, type Lang} from './i18n';
-import {command, type Command} from './keys';
-import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from './selection';
-import {Store} from './store';
-import {render, pretty, MAC, MOD, type Actions, type ViewState} from './view';
-import type {Clip, Item, Tab} from './types';
+import {Palette, MAC} from './controller';
+import {words} from './i18n';
+import {command, type Overlay} from './keys';
+import {actionRows, boardRows} from './overlays';
+import {render} from './view';
+import type {Clip} from './types';
 
-const FLASH_MS = 1600;
-const TABS: Tab[] = ['history', 'boards', 'stack'];
+const RETENTION_EVERY_MS = 5 * 60_000;
 
-const store = new Store();
 const root = document.getElementById('panel') as HTMLElement;
-const v: ViewState = {
-    tab: 'history', filter: 'all', query: '', selected: 0, marks: NO_MARKS, help: false,
-    lang: readLang(), tip: Date.now() % TIPS.length, confirmClear: false, flash: null, shortcuts: ['', ''],
-};
-let shown: Item[] = [];
-let flashTimer = 0;
+const p = new Palette(() => draw());
+let drawnOverlay: Overlay | null = null;
+let scheduled = false;
 
-const w = () => words(v.lang);
-
-const flash = (text: string) => {
-    v.flash = text;
-    clearTimeout(flashTimer);
-    flashTimer = window.setTimeout(() => { v.flash = null; draw(); }, FLASH_MS);
-    draw();
+/** The element to focus when an overlay opens. */
+const OVERLAY_FOCUS: Record<Overlay, string> = {
+    actions: 'ov-input', boards: 'ov-input', edit: 'ov-text', preview: 'q', settings: 'set-lang', access: 'ov-primary',
 };
 
-const reset = () => { v.selected = 0; v.marks = NO_MARKS; v.confirmClear = false; };
-
-function removeAll(items: Item[]): void {
-    if (!items.length) return;
-    const ids = items.map(i => i.id);
-    if (v.tab === 'history') store.removeItems(ids);
-    else if (v.tab === 'stack') store.removeFromStack(ids);
-    else store.unpin(store.activeBoard.id, ids);
-    v.marks = NO_MARKS;
-    flash(w()('flash.deleted', {n: ids.length, mod: MOD}));
+/** Redraws everything; the focus and the caret survive because each field keeps its id. */
+function draw(): void {
+    const active = document.activeElement as HTMLInputElement | null;
+    const activeId = active?.id || null;
+    const caret = active && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+    p.refresh();
+    document.documentElement.lang = p.settings.lang;
+    render(root, p);
+    const overlayChanged = p.v.overlay !== drawnOverlay;
+    drawnOverlay = p.v.overlay;
+    const target = overlayChanged
+        ? document.getElementById(p.v.overlay ? OVERLAY_FOCUS[p.v.overlay] : 'q')
+        : (activeId && document.getElementById(activeId)) || document.getElementById(p.v.overlay ? OVERLAY_FOCUS[p.v.overlay] : 'q');
+    if (target instanceof HTMLElement) {
+        target.focus();
+        if (!overlayChanged && caret && caret[0] !== null && target instanceof HTMLInputElement && target.type !== 'checkbox')
+            target.setSelectionRange(caret[0], caret[1]);
+    }
+    document.getElementById(`row-${p.v.focus}`)?.scrollIntoView({block: 'nearest'});
+    root.querySelector('.choice.chosen')?.scrollIntoView({block: 'nearest'});
 }
 
-const act: Actions = {
-    template: false,
-    onQuery: e => { v.query = (e.target as HTMLInputElement).value; v.selected = 0; draw(true); },
-    setTab: t => { v.tab = t; v.help = false; reset(); draw(); },
-    setFilter: f => { v.filter = f; v.selected = 0; draw(); },
-    select: i => { v.selected = i; draw(); },
-    mark: (i, how) => {
-        const ids = shown.map(item => item.id);
-        v.marks = how === 'extend' ? extend(v.marks, ids, v.selected, i) : toggle(v.marks, ids[i], i);
-        v.selected = i;
+/** Coalesces bursts of changes (a load, several events) into one drawing per frame. */
+function schedule(): void {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => { scheduled = false; draw(); });
+}
+
+function listKeys(e: KeyboardEvent, rows: Array<{run: () => void}>): void {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        p.v.overlayIndex = Math.max(0, Math.min(rows.length - 1, p.v.overlayIndex + step));
         draw();
-    },
-    activate: item => {
-        const run = v.tab === 'stack' ? store.pasteFromStack(item.id) : store.paste(item, act.template);
-        run.catch(e => flash(w()('flash.pasteFailed', {error: String(e)})));
-    },
-    pin: items => {
-        store.pin(items);
-        const board = store.activeBoard.name;
-        flash(items.length > 1 ? w()('flash.pinnedMany', {n: items.length, board}) : w()('flash.pinned', {board}));
-    },
-    pushStack: items => { store.pushStack(items); flash(w()('flash.stacked', {n: store.state.stack.length})); },
-    remove: removeAll,
-    clear: () => {
-        if (v.confirmClear) { store.clearHistory(); v.confirmClear = false; flash(w()('flash.cleared')); }
-        else { v.confirmClear = true; draw(); }
-    },
-    toggleHelp: () => { v.help = !v.help; draw(); },
-    setLang: lang => { v.lang = lang; writeLang(lang); syncTray(lang); draw(); },
-};
-
-function syncTray(lang: Lang): void {
-    const t = words(lang);
-    invoke('set_tray_labels', {open: t('tray.open', {key: pretty(v.shortcuts[0])}), quit: t('tray.quit')})
-        .catch(e => console.error('clipdeck: tray labels', e));
-}
-
-/** Redraws; keeps the focus and the caret of the search field. */
-function draw(keepCaret = false): void {
-    const input = document.getElementById('q') as HTMLInputElement | null;
-    const caret = keepCaret && input ? input.selectionStart : null;
-    const hadFocus = document.activeElement === input || !document.activeElement || document.activeElement === document.body;
-    ({shown} = render(root, store, v, act));
-    const marks = keepShown(v.marks, shown.map(i => i.id));
-    v.selected = Math.min(v.selected, Math.max(0, shown.length - 1));
-    if (marks !== v.marks) {
-        v.marks = marks;
-        ({shown} = render(root, store, v, act));
-    }
-    const next = document.getElementById('q') as HTMLInputElement;
-    if (hadFocus) {
-        next.focus();
-        if (caret !== null) next.setSelectionRange(caret, caret);
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        rows[p.v.overlayIndex]?.run();
     }
 }
 
-function keep(items: Item[]): void {
-    if (v.tab !== 'history' || !items.length) return;
-    const starred = !items.every(i => i.starred);
-    store.setStarred(items.map(i => i.id), starred);
-    flash(w()(starred ? 'flash.kept' : 'flash.unkept', {n: items.length}));
-}
-
-function run(c: Command): void {
-    const focused = shown[v.selected];
-    const chosen = () => targets(v.marks, shown, v.selected);
-    switch (c.kind) {
-    case 'close': invoke('hide_window'); break;
-    case 'unmark': v.marks = NO_MARKS; draw(); break;
-    case 'closeHelp': case 'help': act.toggleHelp(); break;
-    case 'move':
-        v.selected = Math.max(0, Math.min(shown.length - 1, v.selected + c.step));
-        draw(); break;
-    case 'extend': {
-        const to = Math.max(0, Math.min(shown.length - 1, v.selected + c.step));
-        v.marks = extend(v.marks, shown.map(i => i.id), v.selected, to);
-        v.selected = to;
-        draw(); break;
-    }
-    case 'paste': if (focused) act.activate(focused); break;
-    case 'pasteNth': if (shown[c.index]) act.activate(shown[c.index]); break;
-    case 'selectAll': v.marks = selectAll(v.marks, shown.map(i => i.id)); draw(); break;
-    case 'delete': removeAll(chosen()); break;
-    case 'undo': if (store.undo()) flash(w()('flash.restored')); break;
-    case 'keep': keep(chosen()); break;
-    case 'stack': if (chosen().length && v.tab !== 'stack') act.pushStack(chosen()); break;
-    case 'pin': if (chosen().length && v.tab === 'history') act.pin(chosen()); break;
-    case 'copy':
-        if (focused) store.copy(focused).then(() => flash(w()('flash.copied')))
-            .catch(e => flash(w()('flash.pasteFailed', {error: String(e)})));
-        break;
-    case 'tab': act.setTab(TABS[(TABS.indexOf(v.tab) + c.step + TABS.length) % TABS.length]); break;
-    case 'focusSearch': {
-        const input = document.getElementById('q') as HTMLInputElement;
-        input.focus();
-        input.select();
-        break;
-    }
+function overlayKeys(e: KeyboardEvent): void {
+    const mod = MAC ? e.metaKey : e.ctrlKey;
+    if (p.v.overlay === 'actions') listKeys(e, actionRows(p));
+    else if (p.v.overlay === 'boards') listKeys(e, boardRows(p));
+    else if (p.v.overlay === 'edit' && mod && e.key === 'Enter') {
+        e.preventDefault();
+        p.saveEdit(p.v.overlayQuery);
     }
 }
 
@@ -149,36 +78,53 @@ function onKey(e: KeyboardEvent): void {
     const target = e.target as HTMLElement | null;
     const input = document.getElementById('q') as HTMLInputElement | null;
     const c = command(
-        {key: e.key, meta: e.metaKey, ctrl: e.ctrlKey, shift: e.shiftKey},
+        {key: e.key, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey},
         {
             mac: MAC,
-            typingElsewhere: Boolean(target?.classList?.contains('mini')),
-            queryEmpty: !v.query,
+            typingElsewhere: target?.id === 'snippet',
+            queryEmpty: !p.v.query,
             queryTextSelected: Boolean(input && target === input && input.selectionStart !== input.selectionEnd),
-            hasMarks: v.marks.ids.size > 0,
-            helpOpen: v.help,
-            canUndo: store.canUndo,
+            hasMarks: p.v.marks.ids.size > 0,
+            overlay: p.v.overlay,
+            canUndo: p.store.canUndo,
         });
-    if (!c) return;
-    e.preventDefault();
-    run(c);
+    if (c) {
+        e.preventDefault();
+        p.run(c);
+    } else if (p.v.overlay) {
+        overlayKeys(e);
+    }
 }
 
 async function main(): Promise<void> {
-    v.shortcuts = await invoke<[string, string]>('shortcuts');
-    syncTray(v.lang);
-    store.onChange(() => draw());
-    await store.load();
+    await p.loadSettings();
+    p.v.shortcuts = await invoke<[string, string]>('shortcuts');
+    p.store.onChange(() => { p.trayState(); schedule(); });
+    await p.store.load();
+    p.applyRetention();
+    p.syncTray();
+    p.trayState();
+    window.setInterval(() => p.applyRetention(), RETENTION_EVERY_MS);
     document.addEventListener('keydown', onKey);
-    await listen<Clip>('clip', e => store.addClip(e.payload));
-    await listen('opened', () => { reset(); v.help = false; v.tip += 1; draw(); });
+    await listen<Clip>('clip', e => p.store.addClip(e.payload));
+    await listen<{at: number}>('opened', e => p.opened(e.payload?.at ?? Date.now()));
+    await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
+    await listen<{q: string}>('search', e => p.showSearch(e.payload.q));
+    await listen('open-settings', () => p.open('settings'));
+    await listen('toggle-pause', () => p.togglePause());
+    await listen('shortcuts-changed', async () => {
+        p.v.shortcuts = await invoke<[string, string]>('shortcuts');
+        draw();
+    });
     await listen('paste-next', async () => {
-        if (!(await store.pasteFromStack()))
-            console.info('clipdeck: the stack is empty');
+        if (!(await p.store.pasteFromStack({cleanLinks: p.settings.cleanLinks, rejoinPdf: p.settings.rejoinPdf})))
+            console.info('pastille: the stack is empty');
+        else
+            p.trayState(true);
     });
     draw();
 }
 
 main().catch(e => {
-    root.textContent = words(readLang())('error.start', {error: String(e)});
+    root.textContent = words(p.settings.lang)('error.start', {error: String(e)});
 });
