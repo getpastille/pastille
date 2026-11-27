@@ -13,6 +13,10 @@ import type {Item, Settings, SourceApp, Tab} from './types';
 
 export const MAC = typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac');
 export const MOD = MAC ? '⌘' : 'Ctrl+';
+
+/** The other side of a capture to paste instead of the default. */
+export type PasteForm = 'image' | 'text';
+
 const TABS: Tab[] = ['history', 'boards', 'stack'];
 const FLASH_MS = 1800;
 const OPEN_SAMPLES = 20;
@@ -40,6 +44,8 @@ export interface ViewState {
     ignored: {day: string, secret: number, excluded: number};
     openTimes: number[];
     shortcuts: [string, string];
+    /** The capture shortcut is held by another app and could not be registered. */
+    captureTaken: boolean;
 }
 
 const today = () => new Date().toDateString();
@@ -51,7 +57,7 @@ export class Palette {
         tab: 'history', kind: 'all', query: '', focus: 0, marks: NO_MARKS, unfolded: new Set(),
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, boardOnly: false,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
-        openTimes: [], shortcuts: ['', ''],
+        openTimes: [], shortcuts: ['', ''], captureTaken: false,
     };
     sections: Section[] = [];
     entries: Entry[] = [];
@@ -104,6 +110,7 @@ export class Palette {
 
     async loadSettings(): Promise<void> {
         this.settings = normalizeSettings(await invoke('load_settings'));
+        this.v.captureTaken = await invoke<boolean>('capture_taken').catch(() => false);
     }
 
     async saveSettings(next: Settings): Promise<void> {
@@ -112,6 +119,7 @@ export class Palette {
         try {
             this.settings = normalizeSettings(await invoke('save_settings', {settings: next}));
             this.v.shortcuts = await invoke<[string, string]>('shortcuts');
+            this.v.captureTaken = await invoke<boolean>('capture_taken');
         } catch (e) {
             console.error('pastille: settings not saved', e);
         }
@@ -127,8 +135,8 @@ export class Palette {
     syncTray(): void {
         const w = this.w;
         const labels = {
-            open: w('tray.open'), pause: this.settings.paused ? w('tray.resume') : w('tray.pause'),
-            settings: w('tray.settings'), quit: w('tray.quit'),
+            open: w('tray.open'), captureText: w('tray.captureText'), captureImage: w('tray.captureImage'),
+            pause: this.settings.paused ? w('tray.resume') : w('tray.pause'), settings: w('tray.settings'), quit: w('tray.quit'),
         };
         invoke('tray_labels', {labels}).catch(e => console.error('pastille: tray labels', e));
     }
@@ -254,19 +262,22 @@ export class Palette {
 
     // ── Operations ──────────────────────────────────────────────────────────
 
-    private pasteOptions(original: boolean) {
-        return {original, template: this.v.tab === 'boards', cleanLinks: this.settings.cleanLinks, rejoinPdf: this.settings.rejoinPdf};
+    private pasteOptions(original: boolean, form?: PasteForm) {
+        return {
+            original, template: this.v.tab === 'boards', cleanLinks: this.settings.cleanLinks, rejoinPdf: this.settings.rejoinPdf,
+            asImage: form === 'image', asText: form === 'text',
+        };
     }
 
-    async paste(item: Item | undefined, original = false): Promise<void> {
+    async paste(item: Item | undefined, original = false, form?: PasteForm): Promise<void> {
         if (!item) return;
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(item, original);
         try {
             if (this.v.tab === 'stack')
-                await this.store.pasteFromStack(this.pasteOptions(original), item.id);
+                await this.store.pasteFromStack(this.pasteOptions(original, form), item.id);
             else
-                await this.store.paste(item, this.pasteOptions(original));
+                await this.store.paste(item, this.pasteOptions(original, form));
             this.trayState(true);
         } catch (e) {
             if (String(e).includes('accessibility')) return this.askAccess(item, original);
@@ -274,10 +285,22 @@ export class Palette {
         }
     }
 
-    pasteFocused(original: boolean): Promise<void> {
+    /** `form` pastes the other side of a capture: its image, or the text read in an image. */
+    pasteFocused(original: boolean, form?: PasteForm): Promise<void> {
         const entry = this.focused;
-        if (entry?.type === 'group') return this.paste(entry.items[0], original);
-        return this.paste(itemsOf(entry)[0], original);
+        if (entry?.type === 'group') return this.paste(entry.items[0], original, form);
+        return this.paste(itemsOf(entry)[0], original, form);
+    }
+
+    /** A capture needs the Screen Recording permission: say why, then open the right pane. */
+    askScreenRecording(): void {
+        Object.assign(this.v, {overlay: 'screen', subject: null});
+        this.redraw();
+    }
+
+    openScreenRecordingSettings(): void {
+        invoke('open_screen_recording_settings').catch(e => console.error('pastille: settings', e));
+        this.closeOverlay();
     }
 
     private askAccess(item: Item, original: boolean): void {

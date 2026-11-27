@@ -17,6 +17,8 @@ export interface Item {
     rtf?: string;
     /** Absolute paths of files copied in the Finder. */
     files?: string[];
+    /** Read from a screen area by Pastille; `imagePath` keeps the area. */
+    capture?: boolean;
 }
 
 export interface SourceApp {

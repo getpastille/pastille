@@ -6,6 +6,7 @@ export interface Seed {
     state?: Partial<State>;
     settings?: Partial<Settings>;
     trusted?: boolean;
+    captureTaken?: boolean;
 }
 
 /** Opens the palette with an optional saved state and settings, as the Rust side would hand them over. */

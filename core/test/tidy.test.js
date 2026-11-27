@@ -96,3 +96,29 @@ test('prune drops items past the chosen age and secrets past an hour, never kept
     assert.deepEqual(ids(prune(state, {now, keepDays: 0, hideSecrets: false})), ['new', 'old', 'kept', 'secret', 'fresh-secret']);
     assert.equal(prune(state, {now: now + 0, keepDays: 30, hideSecrets: false}), state);
 });
+
+test('a capture keeps its text and its image: ↵ rejoins, ⌥↵ keeps the lines, the image on demand', () => {
+    const capture = {
+        id: 'c', kind: 'text', text: 'Le montant total\ns\'élève à 42 €.', hash: 'h', createdAt: 1,
+        imagePath: '/data/images/h.png', capture: true, app: {name: 'Capture', bundle: 'io.github.perloudo.clipdeck.capture'},
+    };
+    assert.deepEqual(prepareForPaste(capture), {text: 'Le montant total s\'élève à 42 €.'});
+    assert.deepEqual(prepareForPaste(capture, {rejoinPdf: false}), {text: capture.text});
+    assert.deepEqual(prepareForPaste(capture, {original: true}), {text: capture.text});
+    assert.deepEqual(prepareForPaste(capture, {asImage: true}), {text: '', imagePath: '/data/images/h.png'});
+});
+
+test('the text read in an image can be pasted instead of the image', () => {
+    const image = {id: 'i', kind: 'image', text: '', hash: 'i', createdAt: 1, imagePath: '/data/images/i.png', ocrText: 'Q3\n4,2 M€'};
+    assert.deepEqual(prepareForPaste(image), {text: '', imagePath: '/data/images/i.png'});
+    assert.deepEqual(prepareForPaste(image, {asText: true}), {text: 'Q3\n4,2 M€'});
+    assert.deepEqual(prepareForPaste({...image, ocrText: undefined}, {asText: true}), {text: '', imagePath: '/data/images/i.png'});
+});
+
+test('captures in a row fold into one burst', () => {
+    const app = {name: 'Capture', bundle: 'io.github.perloudo.clipdeck.capture'};
+    const items = [3, 2, 1].map(n => ({id: `c${n}`, createdAt: n * 30_000, app, capture: true}));
+    const groups = groupBursts(items);
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].type, 'group');
+});

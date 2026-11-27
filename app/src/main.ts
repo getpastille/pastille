@@ -20,7 +20,7 @@ let scheduled = false;
 
 /** The element to focus when an overlay opens. */
 const OVERLAY_FOCUS: Record<Overlay, string> = {
-    actions: 'ov-input', boards: 'ov-input', edit: 'ov-text', preview: 'q', settings: 'set-lang', access: 'ov-primary',
+    actions: 'ov-input', boards: 'ov-input', edit: 'ov-text', preview: 'q', settings: 'set-lang', access: 'ov-primary', screen: 'ov-primary',
 };
 
 /** Redraws everything; the focus and the caret survive because each field keeps its id. */
@@ -111,6 +111,7 @@ async function main(): Promise<void> {
     await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
     await listen<{q: string}>('search', e => p.showSearch(e.payload.q));
     await listen('open-settings', () => p.open('settings'));
+    await listen('needs-screen-recording', () => p.askScreenRecording());
     await listen('toggle-pause', () => p.togglePause());
     await listen('shortcuts-changed', async () => {
         p.v.shortcuts = await invoke<[string, string]>('shortcuts');

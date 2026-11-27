@@ -47,13 +47,22 @@ export function rejoinLines(text) {
     return text.split(/\n[ \t]*\n/).map(joinParagraph).join('\n\n');
 }
 
+/** Text read on screen arrives cut into lines, like text copied from a PDF. */
+const cutIntoLines = item => item.capture || PDF_READERS.includes(item.app?.bundle);
+
 /**
  * What goes on the clipboard for an item.
  * @param {object} item
- * @param {{original?: boolean, cleanLinks?: boolean, rejoinPdf?: boolean}} options
+ * @param {{original?: boolean, cleanLinks?: boolean, rejoinPdf?: boolean, asImage?: boolean, asText?: boolean}} options
  *   `original`: the text exactly as copied, without formatting or fixes.
+ *   `asImage`: the image a capture was read from, instead of its text.
+ *   `asText`: the text read in an image, instead of the image.
  */
-export function prepareForPaste(item, {original = false, cleanLinks = true, rejoinPdf = true} = {}) {
+export function prepareForPaste(item, {original = false, cleanLinks = true, rejoinPdf = true, asImage = false, asText = false} = {}) {
+    if (asImage && item.imagePath)
+        return {text: '', imagePath: item.imagePath};
+    if (asText && item.kind === 'image' && item.ocrText)
+        return {text: item.ocrText};
     const out = {text: item.text ?? ''};
     if (item.kind === 'image' && item.imagePath)
         out.imagePath = item.imagePath;
@@ -61,7 +70,7 @@ export function prepareForPaste(item, {original = false, cleanLinks = true, rejo
         return out;
     if (item.kind === 'link' && cleanLinks)
         out.text = cleanUrl(out.text);
-    if (item.kind === 'text' && rejoinPdf && PDF_READERS.includes(item.app?.bundle))
+    if (item.kind === 'text' && rejoinPdf && cutIntoLines(item))
         out.text = rejoinLines(out.text);
     if (item.html)
         out.html = item.html;

@@ -21,6 +21,10 @@ export function availableActions(p: Palette): Action[] {
     const list: Array<Action | false | undefined> = [
         has && {id: 'paste', label: w('action.paste'), keys: '↵', run: () => p.pasteFocused(false)},
         has && {id: 'original', label: w('action.pasteOriginal'), keys: '⌥↵', run: () => p.pasteFocused(true)},
+        has && targets.length === 1 && Boolean(one.capture && one.imagePath) &&
+            {id: 'pasteImage', label: w('action.pasteImage'), keys: '', run: () => p.pasteFocused(false, 'image')},
+        has && targets.length === 1 && one.kind === 'image' && Boolean(one.ocrText) &&
+            {id: 'pasteText', label: w('action.pasteText'), keys: '', run: () => p.pasteFocused(false, 'text')},
         has && p.v.tab !== 'stack' && {id: 'stack', label: w('action.stack'), keys: '⇧↵', run: () => p.stack(targets)},
         has && {id: 'preview', label: w('action.preview'), keys: `${MOD}Y`, run: () => p.open('preview')},
         has && targets.length === 1 && one.kind !== 'image' && one.kind !== 'file' &&

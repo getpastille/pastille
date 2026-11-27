@@ -21,6 +21,10 @@ export interface PasteOptions {
     template?: boolean;
     cleanLinks?: boolean;
     rejoinPdf?: boolean;
+    /** Paste the image a capture was read from. */
+    asImage?: boolean;
+    /** Paste the text read in an image. */
+    asText?: boolean;
 }
 
 export interface Retention {
@@ -106,7 +110,7 @@ export class Store {
         const item: Item = {...clip, kind, id: crypto.randomUUID(), createdAt: Date.now()};
         const known = this.state.items.some(i => i.hash === item.hash);
         this.update(M.addItem(this.state, item, HISTORY_SIZE));
-        if (item.kind === 'image' && item.imagePath && !known)
+        if (item.kind === 'image' && item.imagePath && !known && !item.capture)
             this.runOcr(this.state.items[0]);
     }
 

@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub const OPEN_SHORTCUTS: [&str; 4] = ["Cmd+P", "Cmd+Shift+V", "Cmd+Alt+V", "Cmd+Ctrl+V"];
+/// Shortcuts offered for capturing text. None is ⌘C or a macOS capture (⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘4).
+pub const CAPTURE_SHORTCUTS: [&str; 4] = ["Cmd+Shift+2", "Cmd+Shift+1", "Cmd+Alt+2", "Cmd+Ctrl+2"];
 const KEEP_DAYS: [u32; 5] = [0, 1, 7, 30, 90];
 const LANGS: [&str; 2] = ["en", "fr"];
 
@@ -23,6 +25,7 @@ pub struct SourceApp {
 pub struct Settings {
     pub lang: String,
     pub open_shortcut: String,
+    pub capture_shortcut: String,
     pub keep_days: u32,
     pub clean_links: bool,
     pub rejoin_pdf: bool,
@@ -37,6 +40,7 @@ impl Default for Settings {
         Self {
             lang: "en".into(),
             open_shortcut: default_shortcut().into(),
+            capture_shortcut: default_capture_shortcut().into(),
             keep_days: 0,
             clean_links: true,
             rejoin_pdf: true,
@@ -52,6 +56,10 @@ fn default_shortcut() -> &'static str {
     if cfg!(target_os = "macos") { "Cmd+P" } else { "Ctrl+P" }
 }
 
+fn default_capture_shortcut() -> &'static str {
+    if cfg!(target_os = "macos") { "Cmd+Shift+2" } else { "Ctrl+Shift+2" }
+}
+
 impl Settings {
     /// Replaces each out-of-range value by its default and drops duplicate excluded apps.
     pub fn validated(self) -> Self {
@@ -59,9 +67,12 @@ impl Settings {
         let mut seen = HashSet::new();
         let excluded_apps = self.excluded_apps.into_iter().filter(|a| seen.insert(a.bundle.clone())).collect();
         let shortcut_ok = OPEN_SHORTCUTS.contains(&self.open_shortcut.as_str()) || self.open_shortcut == default_shortcut();
+        let capture_ok = CAPTURE_SHORTCUTS.contains(&self.capture_shortcut.as_str())
+            || self.capture_shortcut == default_capture_shortcut();
         Self {
             lang: if LANGS.contains(&self.lang.as_str()) { self.lang } else { defaults.lang },
             open_shortcut: if shortcut_ok { self.open_shortcut } else { defaults.open_shortcut },
+            capture_shortcut: if capture_ok { self.capture_shortcut } else { defaults.capture_shortcut },
             keep_days: if KEEP_DAYS.contains(&self.keep_days) { self.keep_days } else { defaults.keep_days },
             excluded_apps,
             ..self
@@ -138,5 +149,29 @@ mod tests {
         assert_eq!(s.open_shortcut, default_shortcut());
         assert_eq!(s.keep_days, 0);
         assert_eq!(s.excluded_apps, vec![app]);
+    }
+
+    #[test]
+    fn paste_opens_on_cmd_p_and_capture_has_a_shortcut_of_its_own() {
+        let s = Settings::default();
+        assert_eq!(s.open_shortcut, default_shortcut());
+        assert_eq!(s.capture_shortcut, default_capture_shortcut());
+        assert_ne!(s.open_shortcut, s.capture_shortcut);
+        if cfg!(target_os = "macos") {
+            assert_eq!(s.open_shortcut, "Cmd+P");
+            assert_eq!(s.capture_shortcut, "Cmd+Shift+2");
+        }
+    }
+
+    #[test]
+    fn capture_never_takes_copy_or_the_system_captures() {
+        for taken in ["Cmd+C", "Cmd+Shift+3", "Cmd+Shift+4", "Cmd+Shift+5", "Cmd+Ctrl+Shift+4", "Cmd+P"] {
+            assert!(!CAPTURE_SHORTCUTS.contains(&taken), "{taken} must not be offered");
+            let s = Settings { capture_shortcut: taken.into(), ..Settings::default() }.validated();
+            assert_eq!(s.capture_shortcut, default_capture_shortcut(), "{taken} falls back");
+        }
+        let chosen = Settings { capture_shortcut: CAPTURE_SHORTCUTS[1].into(), ..Settings::default() }.validated();
+        assert_eq!(chosen.capture_shortcut, CAPTURE_SHORTCUTS[1]);
+        assert!(CAPTURE_SHORTCUTS.iter().all(|c| !OPEN_SHORTCUTS.contains(c)));
     }
 }

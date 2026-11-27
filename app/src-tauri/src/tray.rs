@@ -7,20 +7,24 @@ use std::thread;
 use std::time::Duration;
 
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
-use crate::window;
+use crate::{capture, window};
 
 pub const TRAY_ID: &str = "main";
 const CHECK_MS: u64 = 700;
 static GLYPH: &[u8] = include_bytes!("../icons/tray.png");
 static CHECK: &[u8] = include_bytes!("../icons/tray-check.png");
+/// The macOS capture of an area to the clipboard, shown beside « Capture an image ».
+const SYSTEM_IMAGE_CAPTURE: &str = "Cmd+Ctrl+Shift+4";
 
 /// Menu entries, renamed when the interface changes language.
 pub struct TrayItems {
     open: MenuItem<Wry>,
+    capture_text: MenuItem<Wry>,
+    capture_image: MenuItem<Wry>,
     pause: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -30,12 +34,15 @@ fn glyph(bytes: &'static [u8]) -> tauri::Result<Image<'static>> {
     Image::from_bytes(bytes)
 }
 
-pub fn setup(app: &AppHandle) -> tauri::Result<()> {
+pub fn setup(app: &AppHandle, capture_shortcut: &str) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Pastille", true, None::<&str>)?;
+    let capture_text = MenuItem::with_id(app, "capture-text", "Capture text", true, Some(capture_shortcut))?;
+    let capture_image = MenuItem::with_id(app, "capture-image", "Capture an image", true, Some(SYSTEM_IMAGE_CAPTURE))?;
+    let separator = PredefinedMenuItem::separator(app)?;
     let pause = MenuItem::with_id(app, "pause", "Pause recording", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Pastille", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &pause, &settings, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &capture_text, &capture_image, &separator, &pause, &settings, &quit])?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(glyph(GLYPH)?)
         .icon_as_template(true)
@@ -44,6 +51,8 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("Pastille")
         .on_menu_event(|app, ev| match ev.id().as_ref() {
             "open" => window::show(app),
+            "capture-text" => crate::start_text_capture(app),
+            "capture-image" => capture::capture_image(app),
             "pause" => {
                 let _ = app.emit("toggle-pause", ());
             }
@@ -60,7 +69,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
-    app.manage(TrayItems { open, pause, settings, quit });
+    app.manage(TrayItems { open, capture_text, capture_image, pause, settings, quit });
     Ok(())
 }
 
@@ -70,12 +79,25 @@ fn tray(app: &AppHandle) -> Option<TrayIcon> {
 
 pub fn set_labels(app: &AppHandle, labels: &HashMap<String, String>) -> Result<(), String> {
     let items = app.state::<TrayItems>();
-    for (key, item) in [("open", &items.open), ("pause", &items.pause), ("settings", &items.settings), ("quit", &items.quit)] {
+    let entries = [
+        ("open", &items.open),
+        ("captureText", &items.capture_text),
+        ("captureImage", &items.capture_image),
+        ("pause", &items.pause),
+        ("settings", &items.settings),
+        ("quit", &items.quit),
+    ];
+    for (key, item) in entries {
         if let Some(text) = labels.get(key) {
             item.set_text(text).map_err(|e| e.to_string())?;
         }
     }
     Ok(())
+}
+
+/// Shows the capture shortcut chosen in the settings beside « Capture text ».
+pub fn set_capture_shortcut(app: &AppHandle, accel: &str) -> Result<(), String> {
+    app.state::<TrayItems>().capture_text.set_accelerator(Some(accel)).map_err(|e| e.to_string())
 }
 
 /// Shows how many copies wait in the stack, and a check for a moment after a paste.

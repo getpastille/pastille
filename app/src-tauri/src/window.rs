@@ -7,6 +7,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Rect, WebviewWindow};
 
+/// The palette's window label; the capture bubble is another window.
+pub const MAIN: &str = "main";
+
 /// When the palette hid on losing the focus: a click on the menu bar icon first takes the focus
 /// away, and must not reopen at once what it has just closed.
 static BLUR_HIDDEN_AT: Mutex<Option<Instant>> = Mutex::new(None);
@@ -34,7 +37,7 @@ fn reveal(app: &AppHandle, w: &WebviewWindow) {
 
 /// Opens the palette where a click on the icon opens it; centred when the icon cannot be located.
 pub fn show(app: &AppHandle) {
-    let Some(w) = app.get_webview_window("main") else { return };
+    let Some(w) = app.get_webview_window(MAIN) else { return };
     match app.tray_by_id(crate::tray::TRAY_ID).and_then(|t| t.rect().ok().flatten()) {
         Some(icon) => place_under(app, &w, icon),
         None => {
@@ -45,7 +48,7 @@ pub fn show(app: &AppHandle) {
 }
 
 pub fn hide(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_webview_window(MAIN) {
         let _ = w.hide();
     }
     // macOS: gives the focus back to the previous app, which receives the paste.
@@ -54,7 +57,7 @@ pub fn hide(app: &AppHandle) {
 }
 
 pub fn toggle(app: &AppHandle) {
-    let visible = app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false);
+    let visible = app.get_webview_window(MAIN).and_then(|w| w.is_visible().ok()).unwrap_or(false);
     if visible { hide(app) } else { show(app) }
 }
 
@@ -75,7 +78,7 @@ fn just_hidden_by_blur() -> bool {
 
 /// Drops the palette down under the menu bar icon, inside the screen.
 pub fn show_under_tray(app: &AppHandle, icon: Rect) {
-    let Some(w) = app.get_webview_window("main") else { return };
+    let Some(w) = app.get_webview_window(MAIN) else { return };
     if w.is_visible().unwrap_or(false) {
         hide(app);
         return;

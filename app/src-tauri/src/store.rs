@@ -125,15 +125,33 @@ pub fn history_key() -> Option<[u8; 32]> {
     None
 }
 
-/// Local OCR through tesseract when installed (brew/apt); an empty string otherwise.
+const TESSERACT: &str = "tesseract";
+
+/// The text of an image, line by line: Apple Vision on macOS, tesseract elsewhere or when Vision
+/// finds nothing; an empty string when no engine reads it.
 pub fn ocr(path: &str, langs: &str) -> String {
-    Command::new("tesseract")
+    ocr_with(path, langs, TESSERACT)
+}
+
+fn ocr_with(path: &str, langs: &str, tesseract: &str) -> String {
+    #[cfg(target_os = "macos")]
+    match crate::vision::recognize(path) {
+        Ok(text) if !text.trim().is_empty() => return text,
+        Ok(_) => {}
+        Err(e) => eprintln!("pastille: Vision could not read {path}: {e}"),
+    }
+    Command::new(tesseract)
         .args([path, "stdout", "-l", langs, "--psm", "3"])
         .output()
         .ok()
         .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().collect::<Vec<_>>().join(" "))
+        .map(|o| tidy_lines(&String::from_utf8_lossy(&o.stdout)))
         .unwrap_or_default()
+}
+
+/// Each line trimmed, blank lines dropped.
+fn tidy_lines(text: &str) -> String {
+    text.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]
@@ -187,6 +205,20 @@ mod tests {
         assert_eq!(other.load(), "");
         assert!(dir.join("state.json.unreadable").exists());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn on_mac_the_text_of_an_image_is_read_by_vision_and_keeps_its_lines() {
+        let shot = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/screenshot-search.png");
+        let text = ocr_with(shot, "fra+eng", "/nonexistent/tesseract");
+        assert!(text.contains("Historique"), "{text}");
+        assert!(text.lines().count() > 5, "{text}");
+    }
+
+    #[test]
+    fn without_any_engine_the_text_is_empty() {
+        assert_eq!(ocr_with("/nonexistent/image.png", "eng", "/nonexistent/tesseract"), "");
     }
 
     #[test]

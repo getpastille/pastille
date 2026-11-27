@@ -43,11 +43,14 @@ pub struct Clip {
     pub files: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<SourceApp>,
+    /// Read from a screen area by Pastille, which has already put it on the clipboard.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub capture: bool,
 }
 
 impl Clip {
-    fn new(kind: &'static str, text: String, hash: String) -> Self {
-        Self { kind, text, hash, image_path: None, html: None, rtf: None, files: Vec::new(), app: None }
+    pub fn new(kind: &'static str, text: String, hash: String) -> Self {
+        Self { kind, text, hash, image_path: None, html: None, rtf: None, files: Vec::new(), app: None, capture: false }
     }
 }
 

@@ -27,11 +27,23 @@ Pastille was first published as Clipdeck. The repository and the GNOME extension
 ### Find
 
 The history holds text, links, code, images and files copied in the Finder. Search ignores accents,
-accepts one typo per word and matches text inside screenshots when `tesseract` is installed. Type
-`app:safari` to see only what came from Safari.
+accepts one typo per word and matches text inside images: on macOS, Apple Vision reads it, with
+nothing to install; elsewhere, `tesseract` does when it is installed. Type `app:safari` to see only
+what came from Safari.
 
 Each row shows what the copy is: a colour shows its swatch, a link its domain, a set of files their
 names. Three or more copies made within two minutes in the same app fold into a single row.
+
+### Capture
+
+`⌘⇧2` lets you select an area of the screen and copies its text. The capture lands on top of the
+history with the image it was read from, and the copy you made before stays right below it. `↵`
+pastes the text with its lines joined into paragraphs, `⌥↵` pastes the lines as read, and `⌘K` →
+Paste the image pastes the area itself. When the area holds no text, the image is copied instead.
+A bubble next to the pointer says what was copied. To copy an area as an image, use the macOS
+shortcut `⌃⇧⌘4`: Pastille keeps it and reads its text. Both are in the menu bar menu. The first
+capture asks for the Screen Recording permission. The shortcut can be changed in the settings; it
+is never `⌘C` or a macOS capture shortcut.
 
 ### Paste
 
@@ -86,7 +98,7 @@ keychain. After you change identity, remove the old entry once:
 tccutil reset Accessibility io.github.perloudo.clipdeck
 ```
 
-For search inside images, install tesseract: `brew install tesseract`.
+Search inside images uses Apple Vision on macOS; nothing needs to be installed.
 
 ### GNOME Shell 46 or later (Ubuntu 24.04, Fedora 40, …)
 
@@ -167,7 +179,8 @@ key no longer opens the file, Pastille moves it to `state.json.unreadable` and s
 | Opening shortcut | `⌘P`, configurable | `Ctrl+P` |
 | Paste next from the stack | `⌘⇧B` | `Super+Shift+B` |
 | Starts with the session | LaunchAgent, restarted after a crash | Enabled extension |
-| OCR | `tesseract` if installed | `tesseract` if installed |
+| Capture text from the screen | `⌘⇧2`, configurable | Not available |
+| OCR | Apple Vision, `tesseract` as a fallback | `tesseract` if installed |
 
 On Wayland, ordinary apps can neither watch the clipboard nor paste into other windows; only the
 compositor can, hence an extension. On macOS a native app is the only option. Both front-ends share
@@ -219,7 +232,6 @@ Work is tracked in `backlog/` with [Backlog.md](https://github.com/MrLesk/Backlo
 
 - Signed and notarised macOS releases (requires an Apple Developer ID)
 - The English interface and the paste tidying rules in the GNOME extension
-- OCR with Apple Vision on macOS, in place of tesseract
 
 ## License
 

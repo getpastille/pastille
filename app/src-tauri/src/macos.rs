@@ -19,6 +19,7 @@ use crate::settings::SourceApp;
 static OWN_CHANGE: AtomicIsize = AtomicIsize::new(-1);
 
 const ACCESSIBILITY_PANE: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+const SCREEN_RECORDING_PANE: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
 
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
@@ -33,6 +34,17 @@ pub fn accessibility_trusted() -> bool {
 
 pub fn open_accessibility_settings() -> Result<(), String> {
     Command::new("open").arg(ACCESSIBILITY_PANE).status().map_err(|e| e.to_string()).map(|_| ())
+}
+
+/// Whether macOS lets Pastille read the screen. Asks nothing, shows nothing.
+pub fn screen_recording_allowed() -> bool {
+    objc2_core_graphics::CGPreflightScreenCaptureAccess()
+}
+
+/// Adds Pastille to the Screen Recording list (macOS asks once), then opens that pane.
+pub fn open_screen_recording_settings() -> Result<(), String> {
+    let _ = objc2_core_graphics::CGRequestScreenCaptureAccess();
+    Command::new("open").arg(SCREEN_RECORDING_PANE).status().map_err(|e| e.to_string()).map(|_| ())
 }
 
 fn front_app() -> Option<SourceApp> {

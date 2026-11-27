@@ -5,10 +5,12 @@ import {isLang} from './i18n.ts';
 import type {Settings, SourceApp} from './types';
 
 export const OPEN_SHORTCUTS = ['Cmd+P', 'Cmd+Shift+V', 'Cmd+Alt+V', 'Cmd+Ctrl+V'] as const;
+/** Kept in step with CAPTURE_SHORTCUTS in settings.rs: never ⌘C nor a macOS capture. */
+export const CAPTURE_SHORTCUTS = ['Cmd+Shift+2', 'Cmd+Shift+1', 'Cmd+Alt+2', 'Cmd+Ctrl+2'] as const;
 export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: 'Cmd+P', keepDays: 0, cleanLinks: true, rejoinPdf: true,
+    lang: 'en', openShortcut: 'Cmd+P', captureShortcut: 'Cmd+Shift+2', keepDays: 0, cleanLinks: true, rejoinPdf: true,
     hideSecrets: true, excludedApps: [], openAtLogin: true, paused: false,
 };
 
@@ -23,6 +25,8 @@ export function normalizeSettings(raw: unknown): Settings {
     return {
         lang: isLang(r.lang) ? r.lang : DEFAULT_SETTINGS.lang,
         openShortcut: typeof r.openShortcut === 'string' && r.openShortcut ? r.openShortcut : DEFAULT_SETTINGS.openShortcut,
+        captureShortcut: (CAPTURE_SHORTCUTS as readonly unknown[]).includes(r.captureShortcut)
+            ? r.captureShortcut as string : DEFAULT_SETTINGS.captureShortcut,
         keepDays: (KEEP_DAYS as readonly number[]).includes(r.keepDays as number) ? r.keepDays as number : DEFAULT_SETTINGS.keepDays,
         cleanLinks: bool('cleanLinks'),
         rejoinPdf: bool('rejoinPdf'),

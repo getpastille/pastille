@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {command, type Context, type Press} from '../src/keys.ts';
 import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from '../src/selection.ts';
 import {TIPS, isLang, plural, words} from '../src/i18n.ts';
-import {DEFAULT_SETTINGS, allowApp, excludeApp, median, normalizeSettings} from '../src/settings.ts';
+import {bubbleText} from '../src/bubble.ts';
+import {CAPTURE_SHORTCUTS, DEFAULT_SETTINGS, allowApp, excludeApp, median, normalizeSettings} from '../src/settings.ts';
 import {flatten, historySections, itemsOf, parseQuery} from '../src/entries.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
@@ -103,6 +104,16 @@ test('settings: invalid values fall back; apps are excluded once and allowed aga
     assert.equal(median([30, 10, 20]), 20);
 });
 
+test('settings: ⌘P pastes, capture has its own shortcut, never ⌘C or a system capture', () => {
+    assert.equal(DEFAULT_SETTINGS.openShortcut, 'Cmd+P');
+    assert.equal(DEFAULT_SETTINGS.captureShortcut, 'Cmd+Shift+2');
+    for (const taken of ['Cmd+C', 'Cmd+Shift+3', 'Cmd+Shift+4', 'Cmd+Shift+5', 'Cmd+P']) {
+        assert.ok(!(CAPTURE_SHORTCUTS as readonly string[]).includes(taken), taken);
+        assert.equal(normalizeSettings({captureShortcut: taken}).captureShortcut, 'Cmd+Shift+2', taken);
+    }
+    assert.equal(normalizeSettings({captureShortcut: 'Cmd+Alt+2'}).captureShortcut, 'Cmd+Alt+2');
+});
+
 test('entries: kept first, days, bursts folded, app: filter, search results flat', () => {
     const now = new Date(2026, 10, 27, 15).getTime();
     const safari = {name: 'Safari', bundle: 'com.apple.Safari'};
@@ -120,4 +131,11 @@ test('entries: kept first, days, bursts folded, app: filter, search results flat
     const safariOnly = historySections(items, {text: 'app:safari', kind: 'all', unfolded: new Set(), now});
     assert.deepEqual(flatten(safariOnly).flatMap(itemsOf).map(i => i.id), ['s3', 's2', 's1']);
     assert.deepEqual(parseQuery('app:Safari invoice'), {app: 'safari', words: 'invoice'});
+});
+
+test('the capture bubble says what was copied, in the interface language', () => {
+    assert.equal(bubbleText({kind: 'text', lines: 4, lang: 'en'}), 'Text copied · 4 lines');
+    assert.equal(bubbleText({kind: 'text', lines: 1, lang: 'fr'}), 'Texte copié · 1 ligne');
+    assert.equal(bubbleText({kind: 'image', lines: 0, lang: 'fr'}), 'Aucun texte trouvé · image copiée');
+    assert.equal(bubbleText({kind: 'image', lines: 0, lang: 'xx'}), 'No text found · image copied');
 });

@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Pastille desktop app: a palette opened by a global shortcut or the menu bar icon, clipboard
-//! watching with privacy filters, simulated paste, opening at login, pastille:// links.
+//! watching with privacy filters, simulated paste, opening at login, pastille:// links, and the
+//! capture of a screen area's text.
 
+mod capture;
 mod clipboard;
 mod login;
 #[cfg(target_os = "macos")]
 mod macos;
 mod settings;
 mod store;
+mod toast;
 mod tray;
+#[cfg(target_os = "macos")]
+mod vision;
 mod window;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::Duration;
@@ -38,6 +44,8 @@ struct AppState {
     dir: PathBuf,
     settings: Mutex<Settings>,
     rules: Arc<RwLock<CaptureRules>>,
+    /// The capture shortcut is held by another app.
+    capture_taken: AtomicBool,
 }
 
 impl AppState {
@@ -69,6 +77,13 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> 
     let next = settings.validated();
     let previous = state.settings();
     settings::save(&state.dir, &next)?;
+    if next.capture_shortcut != previous.capture_shortcut {
+        let taken = register_capture(&app, &next.capture_shortcut, Some(&previous.capture_shortcut)).is_err();
+        state.capture_taken.store(taken, Ordering::SeqCst);
+        if let Err(e) = tray::set_capture_shortcut(&app, &next.capture_shortcut) {
+            eprintln!("pastille: menu shortcut: {e}");
+        }
+    }
     if next.open_shortcut != previous.open_shortcut {
         if let Err(e) = register_open(&app, &next.open_shortcut, Some(&previous.open_shortcut)) {
             eprintln!("pastille: shortcut {}: {e}", next.open_shortcut);
@@ -91,6 +106,42 @@ fn apply_capture(state: &AppState, settings: &Settings) {
 #[tauri::command]
 fn shortcuts(state: State<AppState>) -> (String, String) {
     (state.settings().open_shortcut, PASTE_NEXT_SHORTCUT.into())
+}
+
+#[tauri::command]
+fn capture_taken(state: State<AppState>) -> bool {
+    state.capture_taken.load(Ordering::SeqCst)
+}
+
+#[tauri::command]
+fn open_screen_recording_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return macos::open_screen_recording_settings();
+    #[cfg(not(target_os = "macos"))]
+    Ok(())
+}
+
+/// Whether the screen can be read; elsewhere than macOS there is nothing to ask.
+pub(crate) fn screen_recording_allowed() -> bool {
+    #[cfg(target_os = "macos")]
+    return macos::screen_recording_allowed();
+    #[cfg(not(target_os = "macos"))]
+    true
+}
+
+/// The language the interface is shown in, for what Rust shows itself.
+pub(crate) fn interface_lang(app: &AppHandle) -> String {
+    app.try_state::<AppState>().map(|s| s.settings().lang).unwrap_or_else(|| "en".into())
+}
+
+/// Starts a text capture, from the shortcut or the menu bar.
+pub(crate) fn start_text_capture(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let images_dir = match state.store.lock() {
+        Ok(store) => store.images_dir.clone(),
+        Err(e) => return eprintln!("pastille: capture: {e}"),
+    };
+    capture::capture_text(app, images_dir);
 }
 
 #[tauri::command]
@@ -202,6 +253,25 @@ fn register_open(app: &AppHandle, accel: &str, previous: Option<&str>) -> Result
         .map_err(|e| e.to_string())
 }
 
+/// Registers the capture shortcut, replacing the previous one. Fails when another app holds it.
+fn register_capture(app: &AppHandle, accel: &str, previous: Option<&str>) -> Result<(), String> {
+    let shortcuts = app.global_shortcut();
+    if let Some(old) = previous.and_then(|p| p.parse::<Shortcut>().ok()) {
+        let _ = shortcuts.unregister(old);
+    }
+    let capture: Shortcut = accel.parse().map_err(|e| format!("{e:?}"))?;
+    shortcuts
+        .on_shortcut(capture, |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                start_text_capture(app);
+            }
+        })
+        .map_err(|e| {
+            eprintln!("pastille: capture shortcut {accel}: {e}");
+            e.to_string()
+        })
+}
+
 fn register_paste_next(app: &AppHandle) -> Result<(), String> {
     let next: Shortcut = PASTE_NEXT_SHORTCUT.parse().map_err(|e| format!("{e:?}"))?;
     app.global_shortcut()
@@ -256,9 +326,22 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("pastille: open at login: {e}");
     }
     let shortcut = current.open_shortcut.clone();
-    app.manage(AppState { store: Mutex::new(store), dir, settings: Mutex::new(current), rules });
+    let capture_shortcut = current.capture_shortcut.clone();
+    app.manage(AppState {
+        store: Mutex::new(store),
+        dir,
+        settings: Mutex::new(current),
+        rules,
+        capture_taken: AtomicBool::new(false),
+    });
 
-    tray::setup(app.handle())?;
+    tray::setup(app.handle(), &capture_shortcut)?;
+    // The bubble only confirms a capture: Pastille starts without it rather than not at all.
+    if let Err(e) = toast::setup(app.handle()) {
+        eprintln!("pastille: capture bubble unavailable: {e}");
+    }
+    let taken = register_capture(app.handle(), &capture_shortcut, None).is_err();
+    app.state::<AppState>().capture_taken.store(taken, Ordering::SeqCst);
     if let Err(e) = register_open(app.handle(), &shortcut, None) {
         eprintln!("pastille: shortcut {shortcut}: {e}");
     }
@@ -295,7 +378,7 @@ pub fn run() {
         .setup(start)
         .on_window_event(|window, event| {
             if let WindowEvent::Focused(false) = event {
-                if !window::should_hide_on_blur() {
+                if window.label() != window::MAIN || !window::should_hide_on_blur() {
                     return;
                 }
                 if window.is_visible().unwrap_or(false) {
@@ -310,6 +393,8 @@ pub fn run() {
             load_settings,
             save_settings,
             shortcuts,
+            capture_taken,
+            open_screen_recording_settings,
             ocr,
             accessibility_status,
             open_accessibility_settings,

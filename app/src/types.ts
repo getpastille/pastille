@@ -12,6 +12,8 @@ export interface Clip {
     rtf?: string;
     files?: string[];
     app?: SourceApp;
+    /** Read from a screen area by Pastille, which already wrote it to the clipboard. */
+    capture?: boolean;
 }
 
 export type Tab = 'history' | 'boards' | 'stack';
@@ -20,6 +22,8 @@ export type Tab = 'history' | 'boards' | 'stack';
 export interface Settings {
     lang: 'en' | 'fr';
     openShortcut: string;
+    /** Global shortcut that captures the text of a screen area. */
+    captureShortcut: string;
     /** 0 keeps everything. */
     keepDays: number;
     cleanLinks: boolean;

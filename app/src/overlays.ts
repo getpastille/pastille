@@ -8,7 +8,7 @@ import {availableActions, filterActions} from './actions';
 import {MOD, type Palette} from './controller';
 import {h} from './dom';
 import {LANGS, words} from './i18n';
-import {KEEP_DAYS, OPEN_SHORTCUTS, median} from './settings';
+import {CAPTURE_SHORTCUTS, KEEP_DAYS, OPEN_SHORTCUTS, median} from './settings';
 import type {Settings} from './types';
 import {pretty} from './view';
 
@@ -20,6 +20,7 @@ export function renderOverlay(p: Palette): HTMLElement | null {
     case 'edit': return editor(p);
     case 'settings': return settingsSheet(p);
     case 'access': return accessCard(p);
+    case 'screen': return screenCard(p);
     default: return null;
     }
 }
@@ -143,6 +144,9 @@ function settingsSheet(p: Palette): HTMLElement {
                 select(s.lang, LANGS.map(l => [l, words(l)('lang.name')]), lang => save({lang}))),
             field('set-open', w('settings.open'),
                 select(s.openShortcut, OPEN_SHORTCUTS.map(k => [k, pretty(k)]), openShortcut => save({openShortcut}))),
+            field('set-capture', w('settings.capture'),
+                select(s.captureShortcut, CAPTURE_SHORTCUTS.map(k => [k, pretty(k)]), captureShortcut => save({captureShortcut}))),
+            p.v.captureTaken ? h('p', {class: 'muted warn'}, w('settings.captureTaken', {key: pretty(s.captureShortcut)})) : null,
             field('set-keep', w('settings.keep'),
                 select(s.keepDays, KEEP_DAYS.map(d => [d, w(`keep.${d}`)]), keepDays => save({keepDays}))),
             toggleField(p, 'cleanLinks', w('settings.cleanLinks')),
@@ -154,6 +158,18 @@ function settingsSheet(p: Palette): HTMLElement {
             h('p', {class: 'muted speed'}, speed === null
                 ? w('settings.speedUnknown')
                 : w('settings.speed', {ms: speed, n: p.v.openTimes.length}))));
+}
+
+function screenCard(p: Palette): HTMLElement {
+    const w = p.w;
+    return sheet(w('screen.title'),
+        h('div', {class: 'access'},
+            h('span', {class: 'pastille big', 'aria-hidden': 'true'}),
+            h('strong', {}, w('screen.title')),
+            h('p', {}, w('screen.text')),
+            h('div', {class: 'buttons'},
+                h('button', {id: 'ov-primary', class: 'primary', onClick: () => p.openScreenRecordingSettings()}, w('access.open')),
+                h('button', {class: 'secondary', onClick: () => p.closeOverlay()}, w('screen.later')))));
 }
 
 function accessCard(p: Palette): HTMLElement {

@@ -12,11 +12,12 @@ interface Recorded {
     hidden: number;
     tray: Array<Record<string, unknown>>;
     openedSettings: number;
+    openedScreenSettings: number;
     slowOpens: number[];
 }
 
 const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: 'Cmd+P', keepDays: 0, cleanLinks: true, rejoinPdf: true,
+    lang: 'en', openShortcut: 'Cmd+P', captureShortcut: 'Cmd+Shift+2', keepDays: 0, cleanLinks: true, rejoinPdf: true,
     hideSecrets: true, excludedApps: [], openAtLogin: true, paused: false,
 };
 
@@ -24,6 +25,7 @@ interface Seed {
     state?: Record<string, unknown>;
     settings?: Partial<Settings>;
     trusted?: boolean;
+    captureTaken?: boolean;
 }
 
 const seed: Seed = (window as unknown as {seed?: Seed}).seed ?? {};
@@ -32,7 +34,8 @@ const fake = {
     state: seed.state ? JSON.stringify({items: [], stack: [], ...seed.state}) : '',
     settings: {...DEFAULT_SETTINGS, ...seed.settings} as Settings,
     trusted: seed.trusted ?? true,
-    recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, slowOpens: []} as Recorded,
+    captureTaken: seed.captureTaken ?? false,
+    recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, openedScreenSettings: 0, slowOpens: []} as Recorded,
 };
 
 function command(cmd: string, args: Record<string, unknown> = {}): unknown {
@@ -54,6 +57,8 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
     case 'tray_labels': return null;
     case 'report_open': fake.recorded.slowOpens.push(Number(args.ms)); return null;
     case 'ocr': return '';
+    case 'capture_taken': return fake.captureTaken;
+    case 'open_screen_recording_settings': fake.recorded.openedScreenSettings += 1; return null;
     default: throw new Error(`fake backend: unknown command ${cmd}`);
     }
 }
@@ -73,6 +78,7 @@ const harness = {
     ignored: (reason: 'secret' | 'excluded') => emit('ignored', {reason}),
     search: (q: string) => emit('search', {q}),
     setTrusted: (trusted: boolean) => { fake.trusted = trusted; },
+    needsScreenRecording: () => emit('needs-screen-recording', {}),
 };
 
 declare global {
