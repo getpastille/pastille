@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // App state: the shared core's logic, saved to a local file by the Rust side.
 
 import {invoke} from '@tauri-apps/api/core';

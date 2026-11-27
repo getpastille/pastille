@@ -2,7 +2,7 @@
 name = "clipdeck"
 version = "0.2.0"
 description = "Pastille: clipboard history, boards and a paste stack, kept on the machine"
-license = "GPL-2.0-or-later"
+license = "MIT"
 edition = "2021"
 
 [lib]

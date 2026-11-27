@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 //! Clipboard watching and writing. What must never be kept (passwords, excluded apps) is dropped
 //! here, before anything reaches the interface or the disk.
 

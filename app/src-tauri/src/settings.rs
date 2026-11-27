@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 //! Settings in <app data>/settings.json. The interface edits them; the Rust side applies the parts
 //! that act before the interface sees anything: the shortcut, paused recording, excluded apps.
 

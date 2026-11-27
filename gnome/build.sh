@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT
 # Assemble l'extension dans dist/<uuid>/ (sources GNOME + cœur partagé) et le zip publiable.
 set -euo pipefail
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 import type {Item, SourceApp} from './types';
 
 export type Entry<T> = {type: 'item'; item: T} | {type: 'group'; id: string; app: SourceApp | undefined; items: T[]};

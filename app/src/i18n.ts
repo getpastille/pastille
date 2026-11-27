@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Interface words in each language. English is the default.
 
 export const LANGS = ['en', 'fr'] as const;

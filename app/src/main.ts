@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Entry point: events from the Rust side, the keyboard, and drawing.
 
 import {invoke} from '@tauri-apps/api/core';

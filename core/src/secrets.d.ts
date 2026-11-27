@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 export function looksSecret(text: unknown): boolean;
 export function maskSecret(text: string): string;

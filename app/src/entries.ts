@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // What the list shows, in order: sections, single copies and bursts. Pure: no DOM, no IPC.
 
 import {search, dayKey} from '@clipdeck/core/search';

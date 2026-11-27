@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // What the history forgets on its own: old copies and secrets. Kept (starred) items stay.
 
 import {looksSecret} from './secrets.js';

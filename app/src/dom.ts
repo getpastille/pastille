@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Small DOM helper: text goes through text nodes only, so a copied text can never inject HTML.
 
 type Child = Node | string | null | undefined | false;

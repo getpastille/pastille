@@ -9,3 +9,4 @@ graphify-out/
 .DS_Store
 app/test-results/
 app/playwright-report/
+backlog/

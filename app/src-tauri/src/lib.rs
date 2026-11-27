@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 //! Pastille desktop app: a palette opened by a global shortcut or the menu bar icon, clipboard
 //! watching with privacy filters, simulated paste, opening at login, pastille:// links.
 

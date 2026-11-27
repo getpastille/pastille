@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // What opens over the list, one at a time: actions, boards, preview, editor, settings, permission.
 
 import {convertFileSrc} from '@tauri-apps/api/core';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 //! The palette window: dropped down under the menu bar icon, by the shortcut as by a click,
 //! and hidden as soon as it loses the focus.
 

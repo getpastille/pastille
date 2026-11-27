@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Copies made in a row from one app read as one thing: a burst.
 
 const MIN_SIZE = 3;

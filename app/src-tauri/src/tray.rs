@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 //! The menu bar icon: a template glyph that follows the theme, a check after each paste, the
 //! number of copies waiting in the stack, and a short menu.
 

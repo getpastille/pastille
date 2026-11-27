@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 export type Kind = 'text' | 'link' | 'code' | 'image' | 'file';
 
 export interface Item {

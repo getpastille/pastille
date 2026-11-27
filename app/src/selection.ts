@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Multiple selection in the list: picked ids plus the anchor a ⇧ range starts from. Never mutated.
 
 export interface Marks {

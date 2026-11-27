@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT
 # Installe Clipdeck pour l'utilisateur courant et l'active à la prochaine ouverture de session.
 set -euo pipefail
 

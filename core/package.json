@@ -2,7 +2,7 @@
   "name": "@clipdeck/core",
   "version": "0.1.0",
   "description": "Platform-independent Pastille logic: history model, classification, fuzzy search, templates, paste tidying, retention.",
-  "license": "GPL-2.0-or-later",
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./model": "./src/model.js",

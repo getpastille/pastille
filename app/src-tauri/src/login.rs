@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 //! Opening at login. On macOS a LaunchAgent opens Pastille at login and reopens it if it stops
 //! abnormally; quitting from the menu (exit 0) leaves it closed until the next login.
 

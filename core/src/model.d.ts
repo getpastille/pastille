@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 import type {Board, Item, Kind, PasteContent, SourceApp, State} from './types';
 
 export type {Board, Item, Kind, PasteContent, SourceApp, State};

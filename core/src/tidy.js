@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // What Pastille fixes on the way out: tracking in links, hard-wrapped PDF text.
 
 /** Apps whose copied text arrives cut into lines. */

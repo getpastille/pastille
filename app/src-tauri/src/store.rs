@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 //! Local storage: <app data>/state.json and images/. With a key, state.json is encrypted
 //! (ChaCha20-Poly1305); a file written in clear by an older version is read, then rewritten encrypted.
 

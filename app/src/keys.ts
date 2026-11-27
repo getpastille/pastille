@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Which command a key press means in the palette. Pure: the caller runs the command.
 
 export type Overlay = 'actions' | 'boards' | 'preview' | 'edit' | 'settings' | 'access';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 import type {Item, PasteContent} from './types';
 
 export const PDF_READERS: string[];

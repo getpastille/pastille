@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // The palette: one search field, the list, one status line. Everything else waits behind ⌘K.
 
 import {convertFileSrc} from '@tauri-apps/api/core';

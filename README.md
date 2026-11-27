@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/perloudo/pastille/actions/workflows/ci.yml"><img src="https://github.com/perloudo/pastille/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue" alt="License: GPL-2.0-or-later">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
   <img src="https://img.shields.io/badge/macOS-11%2B-lightgrey" alt="macOS 11 or later">
   <img src="https://img.shields.io/badge/GNOME-46%2B-lightgrey" alt="GNOME 46 or later">
 </p>
@@ -179,7 +179,6 @@ core/     platform-independent logic (ES modules + .d.ts), shared by both front-
 app/      Tauri 2 app: Rust (clipboard, privacy filters, paste, tray, shortcut, login item) + TypeScript UI
 gnome/    GNOME Shell extension (GJS): panel menu, clipboard watcher, virtual-keyboard paste
 scripts/  macOS install script
-backlog/  tasks and decisions (Backlog.md)
 ```
 
 ## Development
@@ -212,9 +211,6 @@ dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[
   gnome-shell --nested --wayland'
 ```
 
-Work is tracked in `backlog/` with [Backlog.md](https://github.com/MrLesk/Backlog.md):
-`backlog task list --plain`.
-
 ## Roadmap
 
 - Signed and notarised macOS releases (requires an Apple Developer ID)
@@ -223,4 +219,4 @@ Work is tracked in `backlog/` with [Backlog.md](https://github.com/MrLesk/Backlo
 
 ## License
 
-GPL-2.0-or-later. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

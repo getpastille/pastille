@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 export type {Board, Item, Kind, PasteContent, SourceApp, State} from '@clipdeck/core/model';
 import type {SourceApp} from '@clipdeck/core/model';
 

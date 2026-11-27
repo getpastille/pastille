@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Settings: defaults, the choices offered, and a check of what comes back from disk.
 
 import {isLang} from './i18n.ts';
