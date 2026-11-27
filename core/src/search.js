@@ -88,13 +88,20 @@ const DAY_MS = 86_400_000;
  * @param {number} [now]
  * @returns {'Aujourd’hui'|'Hier'|'Plus ancien'}
  */
-export function dayBucket(ts, now = Date.now()) {
+/** Jour d'un élément, comme clé neutre : 'today', 'yesterday' ou 'older'. */
+export function dayKey(ts, now = Date.now()) {
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
     const start = today.getTime();
     if (ts >= start)
-        return 'Aujourd’hui';
+        return 'today';
     if (ts >= start - DAY_MS)
-        return 'Hier';
-    return 'Plus ancien';
+        return 'yesterday';
+    return 'older';
+}
+
+const DAY_LABELS = {today: 'Aujourd’hui', yesterday: 'Hier', older: 'Plus ancien'};
+
+export function dayBucket(ts, now = Date.now()) {
+    return DAY_LABELS[dayKey(ts, now)];
 }

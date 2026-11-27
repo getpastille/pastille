@@ -5,8 +5,8 @@
   "type": "module",
   "workspaces": ["core", "app"],
   "scripts": {
-    "test": "node --test core/test/*.test.js",
-    "coverage": "node --test --experimental-test-coverage core/test/*.test.js",
+    "test": "node --test core/test/*.test.js app/test/*.test.ts",
+    "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts",
     "gnome:build": "gnome/build.sh",
     "gnome:install": "gnome/install.sh"
   }

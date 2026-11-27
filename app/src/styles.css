@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* Même langage visuel que l'extension GNOME : panneau sombre, accent violet → bleu. */
+/* Same look as the GNOME extension: dark panel, violet to blue accent. */
 :root {
   --bg: rgba(28, 27, 38, 0.97);
   --line: rgba(255, 255, 255, 0.08);
@@ -19,15 +19,15 @@ input { font: inherit; color: inherit; }
 
 .panel {
   height: 100%;
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 14px 12px 10px;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 10px 8px;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 16px;
 }
 
 .header { display: flex; align-items: center; gap: 10px; }
-.logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--grad); }
+.logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--grad); }
 .logo svg { stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; }
 .titles { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .titles strong { font-size: 15px; font-weight: 800; }
@@ -61,23 +61,24 @@ kbd { font: 11px ui-monospace, monospace; padding: 3px 8px; border-radius: 6px; 
 .row { display: flex; align-items: center; border-radius: 12px; }
 .row:hover, .row.selected { background: var(--hover); }
 .row.selected { background: rgba(123,109,255,.18); }
-.row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px 8px; text-align: left; }
-.badge { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; }
+.row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 6px; text-align: left; }
+.badge { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; }
 .badge svg { stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .kind-text { background: rgba(150,150,170,.35); }
 .kind-link { background: #2f7cf6; }
 .kind-code { background: #8b5cf6; }
 .kind-file { background: #e58a1f; }
 .kind-image { background: #1fa67a; }
-.thumb { flex: none; width: 36px; height: 36px; border-radius: 8px; object-fit: cover; }
+.thumb { flex: none; width: 30px; height: 30px; border-radius: 8px; object-fit: cover; }
 .texts { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview.mono { font: 12px ui-monospace, monospace; }
 .meta { font-size: 10.5px; color: rgba(200,200,215,.55); padding-top: 2px; }
 .num { flex: none; min-width: 18px; text-align: center; font: 10px ui-monospace, monospace; border-radius: 5px; border: 1px solid rgba(255,255,255,.1); color: rgba(200,200,215,.5); }
 .row.selected .num { color: #fff; border-color: var(--accent); }
+.row.marked { background: rgba(123,109,255,.30); box-shadow: inset 2px 0 0 var(--accent); }
 
-/* Loi de Hick : une action visible (coller) ; les autres au survol ou sur la ligne sélectionnée. */
+/* Hick's law: one visible action (paste); the others on hover or on the focused row. */
 .actions { display: flex; padding-right: 4px; opacity: 0; transition: opacity .12s; }
 .row:hover .actions, .row.selected .actions { opacity: 1; }
 .icon-btn { display: grid; place-items: center; padding: 6px; border-radius: 8px; color: rgba(220,220,235,.55); }
@@ -101,5 +102,12 @@ kbd { font: 11px ui-monospace, monospace; padding: 3px 8px; border-radius: 6px; 
 .empty strong { display: block; margin-bottom: 4px; }
 .empty p { margin: 0; font-size: 12px; color: var(--muted); }
 
-.keys { text-align: center; font-size: 10.5px; color: rgba(200,200,215,.45); min-height: 14px; }
-.footer { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.keys { text-align: center; font-size: 10.5px; color: rgba(200,200,215,.55); min-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keys.marked { color: #c9c2ff; }
+.help { display: flex; flex-direction: column; gap: 1px; padding-bottom: 6px; }
+.help-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px; font-size: 12px; border-radius: 8px; }
+.help-row:hover { background: var(--hover); }
+.help-row kbd { flex: none; }
+.spacer { flex: 1; }
+.langs { display: flex; gap: 2px; }
+.footer { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }

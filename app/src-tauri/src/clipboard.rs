@@ -61,7 +61,7 @@ fn read_clip(cb: &mut Clipboard, images_dir: &Path) -> Option<Clip> {
             image_path: Some(path.to_string_lossy().into_owned()),
         }),
         Err(e) => {
-            eprintln!("clipdeck: image ignorée: {e}");
+            eprintln!("clipdeck: image skipped: {e}");
             None
         }
     }

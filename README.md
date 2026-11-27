@@ -49,7 +49,7 @@
 | | Linux (GNOME 46+) | macOS 11+ (and Linux X11) |
 |---|---|---|
 | Package | GNOME Shell extension (`gnome/`) | Desktop app, Tauri 2 (`app/`) |
-| Open | `Ctrl+P` | `⌘⇧V` |
+| Open | `Ctrl+P` | `⌘P` (it takes over Print while Clipdeck runs) |
 | Paste next from stack | `Super+Shift+B` | `⌘⇧B` |
 | Starts with the session | yes (enabled extension) | yes (login item, can be turned off) |
 | OCR | `tesseract` if installed | `tesseract` if installed (`brew install tesseract`) |
@@ -76,11 +76,37 @@ Build from source (signed releases are not published yet):
 
 ```bash
 npm ci
-npm run tauri build --workspace app      # → app/src-tauri/target/release/bundle/dmg/
+APPLE_SIGNING_IDENTITY="<your code-signing identity>" npm run tauri build --workspace app
+cp -R app/src-tauri/target/release/bundle/macos/Clipdeck.app /Applications/
 ```
 
 On first paste, macOS asks for **Accessibility** permission (System Settings → Privacy &
 Security → Accessibility) — Clipdeck needs it to send `⌘V` to the previous app.
+
+macOS ties that permission to the app's signature. Without `APPLE_SIGNING_IDENTITY` the build is
+signed ad hoc, so each rebuild looks like a new app and the permission must be granted again. Any
+stable identity works, a self-signed code-signing certificate in the login keychain included. After
+changing identity, clear the stale entry once: `tccutil reset Accessibility io.github.perloudo.clipdeck`.
+
+The app lives in the menu bar only (no Dock icon). Click the icon to drop the palette down under it;
+right-click for the menu. The interface is in English by default; EN / FR at the bottom switches it.
+
+### App shortcuts (macOS)
+
+| Key | Action |
+|---|---|
+| `⌘P` | Open Clipdeck, from any app |
+| `↵` / `⌘1…9` | Paste the focused / numbered item |
+| `⌘A` | Select every visible item (again to unselect) |
+| `⇧↑↓`, `⇧`-click, `⌘`-click | Extend the selection / pick items one by one |
+| `⌫`, `Delete` | Delete the selection, or the focused item (`⌫` edits the search while it has text) |
+| `⌘Z` | Undo the last deletion |
+| `⌘S` / `⌘T` / `⌘E` | Keep (star) / pin to the active board / add to the paste stack |
+| `⌘C` | Copy the focused item without pasting |
+| `Tab`, `⇧Tab` | Switch tab |
+| `⌘F` | Back to search |
+| `⌘/` | Show every shortcut |
+| `Esc` | Clear the selection, then close |
 
 ## Development
 
@@ -111,7 +137,7 @@ app/     Tauri 2 app: Rust (clipboard watcher, paste, tray, global shortcut, aut
 
 ## Roadmap
 
-- English UI and translations (the interface is French for now)
+- English UI and translations for the GNOME extension (the app is English by default, with French)
 - macOS: OCR with Apple Vision instead of tesseract; file copies from Finder
 - App: board export/import, settings window (shortcuts, history size)
 - Publish on extensions.gnome.org and signed macOS releases

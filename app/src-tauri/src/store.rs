@@ -29,7 +29,7 @@ impl Store {
 
     /// Écriture atomique : fichier temporaire puis renommage.
     pub fn save(&self, json: &str) -> Result<(), String> {
-        serde_json::from_str::<serde_json::Value>(json).map_err(|e| format!("état invalide: {e}"))?;
+        serde_json::from_str::<serde_json::Value>(json).map_err(|e| format!("invalid state: {e}"))?;
         let tmp = self.dir.join("state.json.tmp");
         fs::write(&tmp, json).map_err(|e| e.to_string())?;
         fs::rename(&tmp, self.state_path()).map_err(|e| e.to_string())

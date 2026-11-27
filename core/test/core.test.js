@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
 import {classify, parseUriList} from '../src/classify.js';
-import {search, normalize, editDistance, dayBucket} from '../src/search.js';
+import {search, normalize, editDistance, dayBucket, dayKey} from '../src/search.js';
 import {expandTemplate} from '../src/template.js';
 import * as M from '../src/model.js';
 
@@ -186,4 +186,11 @@ test('multi-selection: bulk delete, unpin, unstack and star', () => {
     s = M.pushStack(s, before.items[2], 's3');
     s = M.removeStackItems(s, ['s1', 's3']);
     assert.deepEqual(s.stack.map(i => i.id), ['s2']);
+});
+
+test('dayKey: today / yesterday / older', () => {
+    const now = new Date(2026, 10, 26, 12).getTime();
+    assert.equal(dayKey(new Date(2026, 10, 26, 0, 5).getTime(), now), 'today');
+    assert.equal(dayKey(new Date(2026, 10, 25, 23, 0).getTime(), now), 'yesterday');
+    assert.equal(dayKey(new Date(2026, 10, 20).getTime(), now), 'older');
 });

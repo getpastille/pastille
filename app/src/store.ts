@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// État de l'app : logique du cœur partagé + persistance par le Rust (fichier local).
+// App state: the shared core's logic, saved to a local file by the Rust side.
 
 import {invoke} from '@tauri-apps/api/core';
 import * as M from '@clipdeck/core/model';
@@ -18,6 +18,8 @@ export class Store {
     state: State = M.emptyState();
     paused = readFlag('clipdeck.paused');
     activeBoardId: string;
+    /** The state before the last deletion, for ⌘Z. */
+    private beforeDelete: State | null = null;
     private listeners: Listener[] = [];
     private saveTimer = 0;
 
@@ -39,6 +41,24 @@ export class Store {
         this.listeners.forEach(fn => fn());
     }
 
+    private remove(state: State): void {
+        this.beforeDelete = this.state;
+        this.update(state);
+    }
+
+    get canUndo(): boolean {
+        return this.beforeDelete !== null;
+    }
+
+    undo(): boolean {
+        const previous = this.beforeDelete;
+        if (!previous)
+            return false;
+        this.beforeDelete = null;
+        this.update(previous);
+        return true;
+    }
+
     private update(state: State): void {
         this.state = state;
         this.emit();
@@ -46,7 +66,7 @@ export class Store {
         this.saveTimer = window.setTimeout(() => {
             const images = [...M.referencedImages(this.state)] as string[];
             invoke('save_state', {json: JSON.stringify(this.state), images})
-                .catch(e => console.error('clipdeck: sauvegarde', e));
+                .catch(e => console.error('clipdeck: save failed', e));
         }, SAVE_DELAY_MS);
     }
 
@@ -71,7 +91,7 @@ export class Store {
             if (text)
                 this.update(M.setOcr(this.state, item.id, text));
         } catch (e) {
-            console.error('clipdeck: OCR', e);
+            console.error('clipdeck: OCR failed', e);
         }
     }
 
@@ -81,6 +101,12 @@ export class Store {
             : item.text;
         const imagePath = item.kind === 'image' ? item.imagePath : undefined;
         await invoke('paste', {text, imagePath});
+    }
+
+    /** Puts the item on the clipboard without pasting it anywhere. */
+    async copy(item: Item): Promise<void> {
+        const imagePath = item.kind === 'image' ? item.imagePath : undefined;
+        await invoke('copy', {text: item.text, imagePath});
     }
 
     async pasteFromStack(id?: string): Promise<boolean> {
@@ -93,13 +119,16 @@ export class Store {
     }
 
     toggleStar = (id: string) => this.update(M.toggleStar(this.state, id));
-    removeItem = (id: string) => this.update(M.removeItem(this.state, id));
-    clearHistory = () => this.update(M.clearHistory(this.state));
-    pin = (item: Item) => this.update(M.pinToBoard(this.state, this.activeBoard.id, item, crypto.randomUUID()));
-    unpin = (boardId: string, id: string) => this.update(M.unpinFromBoard(this.state, boardId, id));
-    pushStack = (item: Item) => this.update(M.pushStack(this.state, item, crypto.randomUUID()));
-    removeFromStack = (id: string) => this.update(M.removeFromStack(this.state, id));
-    clearStack = () => this.update(M.clearStack(this.state));
+    setStarred = (ids: string[], starred: boolean) => this.update(M.setStarred(this.state, ids, starred));
+    removeItems = (ids: string[]) => this.remove(M.removeItems(this.state, ids));
+    clearHistory = () => this.remove(M.clearHistory(this.state));
+    pin = (items: Item[]) => this.update(items.reduce(
+        (state, item) => M.pinToBoard(state, this.activeBoard.id, item, crypto.randomUUID()), this.state));
+    unpin = (boardId: string, ids: string[]) => this.remove(M.unpinItems(this.state, boardId, ids));
+    pushStack = (items: Item[]) => this.update(items.reduce(
+        (state, item) => M.pushStack(state, item, crypto.randomUUID()), this.state));
+    removeFromStack = (ids: string[]) => this.remove(M.removeStackItems(this.state, ids));
+    clearStack = () => this.remove(M.clearStack(this.state));
 
     setActiveBoard(id: string): void {
         this.activeBoardId = id;
@@ -113,7 +142,7 @@ export class Store {
     }
 
     removeBoard(id: string): void {
-        this.update(M.removeBoard(this.state, id));
+        this.remove(M.removeBoard(this.state, id));
         this.activeBoardId = this.state.boards[0].id;
         this.emit();
     }
@@ -144,6 +173,6 @@ function writeFlag(key: string, value: boolean): void {
     try {
         localStorage.setItem(key, value ? '1' : '0');
     } catch {
-        // stockage indisponible : le réglage vaut pour la session seulement
+        console.warn('clipdeck: storage unavailable, the setting holds for this session only');
     }
 }
