@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/perloudo/clipdeck/actions/workflows/ci.yml"><img src="https://github.com/perloudo/clipdeck/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/perloudo/pastille/actions/workflows/ci.yml"><img src="https://github.com/perloudo/pastille/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue" alt="License: GPL-2.0-or-later">
   <img src="https://img.shields.io/badge/macOS-11%2B-lightgrey" alt="macOS 11 or later">
   <img src="https://img.shields.io/badge/GNOME-46%2B-lightgrey" alt="GNOME 46 or later">
@@ -20,7 +20,7 @@
   <img src="docs/screenshot-pastille.png" width="720" alt="The Pastille palette in light and dark appearance">
 </p>
 
-Pastille was first published as Clipdeck. The repository and the GNOME extension keep that name.
+Pastille was first published as Clipdeck. The GNOME extension keeps that name.
 
 ## Features
 
@@ -66,7 +66,7 @@ Signed releases are not published yet. Build from source with Node.js 22, Rust a
 command line tools:
 
 ```bash
-git clone https://github.com/perloudo/clipdeck && cd clipdeck
+git clone https://github.com/perloudo/pastille && cd pastille
 npm ci
 APPLE_SIGNING_IDENTITY="<your code-signing identity>" scripts/install-macos.sh
 ```
@@ -91,7 +91,7 @@ For search inside images, install tesseract: `brew install tesseract`.
 ### GNOME Shell 46 or later (Ubuntu 24.04, Fedora 40, …)
 
 ```bash
-git clone https://github.com/perloudo/clipdeck && cd clipdeck
+git clone https://github.com/perloudo/pastille && cd pastille
 gnome/install.sh
 sudo apt install tesseract-ocr tesseract-ocr-eng   # optional: search inside images
 ```
