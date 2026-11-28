@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-export type {Board, Item, Kind, PasteContent, SourceApp, State} from '@clipdeck/core/model';
-import type {SourceApp} from '@clipdeck/core/model';
+export type {Board, Item, Kind, PasteContent, Source, SourceApp, State} from '@clipdeck/core/model';
+import type {Source, SourceApp} from '@clipdeck/core/model';
 
 /** What the Rust side sends on each clipboard change. */
 export interface Clip {
@@ -12,9 +12,10 @@ export interface Clip {
     rtf?: string;
     files?: string[];
     app?: SourceApp;
+    source?: Source;
 }
 
-export type Tab = 'history' | 'boards' | 'stack';
+export type Tab = 'history' | 'boards';
 
 /** Settings, kept by the Rust side in settings.json and applied there too. */
 export interface Settings {
@@ -27,5 +28,6 @@ export interface Settings {
     hideSecrets: boolean;
     excludedApps: SourceApp[];
     openAtLogin: boolean;
-    paused: boolean;
+    /** Recording is paused until this time (epoch ms); 0 records. */
+    pausedUntil: number;
 }

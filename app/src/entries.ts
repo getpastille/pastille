@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // What the list shows, in order: sections, single copies and bursts. Pure: no DOM, no IPC.
 
-import {search, dayKey} from '@clipdeck/core/search';
+import {dayKey, rankByUse} from '@clipdeck/core/search';
+import {findItems} from '@clipdeck/core/query';
 import {groupBursts} from '@clipdeck/core/bursts';
 
 import type {Item} from './types';
@@ -18,23 +19,8 @@ export interface Section {
 
 export interface Query {
     text: string;
-    kind: string;
     unfolded: ReadonlySet<string>;
     now?: number;
-}
-
-const APP_TOKEN = /(?:^|\s)app:(\S+)/i;
-
-/** Splits "app:safari invoice" into the app filter and the words to search. */
-export function parseQuery(text: string): {app: string | null, words: string} {
-    const match = APP_TOKEN.exec(text);
-    return {app: match ? match[1].toLowerCase() : null, words: text.replace(APP_TOKEN, ' ').trim()};
-}
-
-function fromApp(item: Item, app: string): boolean {
-    const name = item.app?.name.toLowerCase() ?? '';
-    const bundle = item.app?.bundle.toLowerCase() ?? '';
-    return name.replace(/\s+/g, '').includes(app) || bundle.endsWith(`.${app}`) || bundle === app;
 }
 
 function withBursts(items: Item[], unfolded: ReadonlySet<string>): Entry[] {
@@ -47,30 +33,33 @@ function withBursts(items: Item[], unfolded: ReadonlySet<string>): Entry[] {
     });
 }
 
-/** History: kept copies first, then one section per day; bursts fold unless searching. */
+const asEntries = (items: Item[]): Entry[] => items.map((item): Entry => ({type: 'item', item}));
+
+/**
+ * History: kept copies first, then one section per day; bursts fold. A search shows one list,
+ * the copies used most and most lately first.
+ */
 export function historySections(items: Item[], q: Query): Section[] {
-    const {app, words} = parseQuery(q.text);
-    const found = search(items, words, q.kind).filter((i: Item) => !app || fromApp(i, app));
-    if (q.text.trim())
-        return found.length ? [{key: 'results', count: found.length, entries: found.map((item): Entry => ({type: 'item', item}))}] : [];
-    const kept = found.filter(i => i.starred);
-    const rest = found.filter(i => !i.starred);
-    const sections: Section[] = kept.length
-        ? [{key: 'kept', count: kept.length, entries: kept.map((item): Entry => ({type: 'item', item}))}]
-        : [];
+    const now = q.now ?? Date.now();
+    if (q.text.trim()) {
+        const found = rankByUse(findItems(items, q.text, now), now);
+        return found.length ? [{key: 'results', count: found.length, entries: asEntries(found)}] : [];
+    }
+    const kept = items.filter(i => i.starred);
+    const rest = items.filter(i => !i.starred);
+    const sections: Section[] = kept.length ? [{key: 'kept', count: kept.length, entries: asEntries(kept)}] : [];
     for (const key of ['today', 'yesterday', 'older'] as const) {
-        const day = rest.filter(i => dayKey(i.createdAt, q.now) === key);
+        const day = rest.filter(i => dayKey(i.createdAt, now) === key);
         if (day.length)
             sections.push({key, count: day.length, entries: withBursts(day, q.unfolded)});
     }
     return sections;
 }
 
-/** A plain list: one board, or the stack. */
-export function plainSection(items: Item[], text: string): Section[] {
-    const {words} = parseQuery(text);
-    const found: Item[] = search(items, words);
-    return found.length ? [{key: 'plain', count: found.length, entries: found.map((item): Entry => ({type: 'item', item}))}] : [];
+/** A plain list: one board, filtered by what is typed. */
+export function plainSection(items: Item[], text: string, now = Date.now()): Section[] {
+    const found = findItems(items, text, now);
+    return found.length ? [{key: 'plain', count: found.length, entries: asEntries(found)}] : [];
 }
 
 export const flatten = (sections: Section[]): Entry[] => sections.flatMap(s => s.entries);

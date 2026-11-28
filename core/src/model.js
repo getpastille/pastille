@@ -1,8 +1,12 @@
-// État de Clipdeck : fonctions pures, chaque mise à jour renvoie un nouvel état.
+// État de Pastille : fonctions pures, chaque mise à jour renvoie un nouvel état.
 //
-// item  = {id, kind, text, hash, createdAt, ocrText?, imagePath?, uris?, starred?}
-// board = {id, name, items: item[]}   (copies : survivent à l'historique)
-// stack = item[]                       (FIFO, collage séquentiel)
+// item  = {id, kind, text, hash, createdAt, ocrText?, imagePath?, uris?, starred?,
+//          copies?, uses?, usedAt?, source?}
+// board = {id, name, items: item[], query?}  (copies épinglées ; avec `query`, une recherche enregistrée)
+// stack = item[]  (n'est plus utilisée par l'app ; gardée pour l'extension GNOME jusqu'à PAS-40)
+
+import {findItems} from './query.js';
+import {looksOneTime} from './secrets.js';
 
 export const KINDS = ['text', 'link', 'code', 'image', 'file'];
 export const DEFAULT_BOARD_ID = 'favoris';
@@ -18,7 +22,7 @@ export function emptyState() {
  */
 export function addItem(state, item, maxSize) {
     const existing = state.items.find(i => i.hash === item.hash);
-    const head = existing ? {...existing, createdAt: item.createdAt} : item;
+    const head = existing ? {...existing, createdAt: item.createdAt, copies: (existing.copies ?? 1) + 1} : item;
     const rest = state.items.filter(i => i.hash !== item.hash);
     let kept = 1;
     const items = [head, ...rest.filter(i => {
@@ -28,6 +32,32 @@ export function addItem(state, item, maxSize) {
         return kept <= maxSize;
     })];
     return {...state, items};
+}
+
+/**
+ * Records a paste: the copy counts one more use and moves to the top. A one-time code is
+ * forgotten once pasted.
+ */
+export function recordPaste(state, id, now, {forgetOneTime = true} = {}) {
+    const pasted = state.items.find(i => i.id === id);
+    if (!pasted)
+        return state;
+    const rest = state.items.filter(i => i.id !== id);
+    if (forgetOneTime && looksOneTime(pasted.text) && !pasted.starred)
+        return {...state, items: rest};
+    const used = {...pasted, createdAt: now, usedAt: now, uses: (pasted.uses ?? 0) + 1};
+    return {...state, items: [used, ...rest]};
+}
+
+/** Forgets every copy that came from one app; kept copies stay. */
+export function forgetApp(state, bundle) {
+    return {...state, items: state.items.filter(i => i.starred || i.app?.bundle !== bundle)};
+}
+
+/** Forgets every copy made on the day of `ts`; kept copies stay. */
+export function forgetDay(state, ts) {
+    const day = new Date(ts).toDateString();
+    return {...state, items: state.items.filter(i => i.starred || new Date(i.createdAt).toDateString() !== day)};
 }
 
 export function removeItem(state, id) {
@@ -71,6 +101,16 @@ export function addBoard(state, id, name) {
     return {...state, boards: [...state.boards, {id, name, items: []}]};
 }
 
+/** A board that is a saved search: it holds no copies of its own and fills itself from the history. */
+export function addSavedSearch(state, id, name, query) {
+    return {...state, boards: [...state.boards, {id, name, items: [], query}]};
+}
+
+/** What a board shows: its pinned copies, or what its search finds in the history now. */
+export function boardItems(state, board, now = Date.now()) {
+    return typeof board.query === 'string' ? findItems(state.items, board.query, now) : board.items;
+}
+
 export function removeBoard(state, id) {
     const boards = state.boards.filter(b => b.id !== id);
     return {...state, boards: boards.length ? boards : emptyState().boards};
@@ -85,7 +125,7 @@ export function pinToBoard(state, boardId, item, newId) {
     return {
         ...state,
         boards: state.boards.map(b => {
-            if (b.id !== boardId || b.items.some(i => i.hash === item.hash))
+            if (b.id !== boardId || typeof b.query === 'string' || b.items.some(i => i.hash === item.hash))
                 return b;
             return {...b, items: [...b.items, snapshot(item, newId)]};
         }),

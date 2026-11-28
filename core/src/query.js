@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: MIT
+// One filter grammar for every search: app:Mail, type:lien, a day (hier, lundi, today), and the
+// words to find. Words in quotes are searched as they are, never read as a filter.
+
+import {normalize, search} from './search.js';
+import {recognize} from './recognize.js';
+
+const DAY_MS = 86_400_000;
+
+const KIND_WORDS = {
+    text: 'text', texte: 'text', textes: 'text',
+    link: 'link', links: 'link', lien: 'link', liens: 'link',
+    code: 'code',
+    image: 'image', images: 'image',
+    file: 'file', files: 'file', fichier: 'file', fichiers: 'file',
+    colour: 'colour', colours: 'colour', color: 'colour', colors: 'colour', couleur: 'colour', couleurs: 'colour',
+};
+
+const WEEKDAYS = [
+    ['sunday', 'dimanche'], ['monday', 'lundi'], ['tuesday', 'mardi'], ['wednesday', 'mercredi'],
+    ['thursday', 'jeudi'], ['friday', 'vendredi'], ['saturday', 'samedi'],
+];
+
+/** Days back from today that a day word means, or -1. */
+function daysBack(word, now) {
+    if (word === 'today' || word === 'aujourdhui' || word === "aujourd'hui" || word === 'aujourd’hui')
+        return 0;
+    if (word === 'yesterday' || word === 'hier')
+        return 1;
+    const weekday = WEEKDAYS.findIndex(names => names.includes(word));
+    if (weekday === -1)
+        return -1;
+    return (new Date(now).getDay() - weekday + 7) % 7;
+}
+
+function startOfDay(ts) {
+    const d = new Date(ts);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+}
+
+/** Splits the text into tokens; a quoted part stays one literal token. */
+function tokenize(text) {
+    const tokens = [];
+    const re = /"([^"]*)"?|(\S+)/g;
+    let m;
+    while ((m = re.exec(text)) !== null)
+        tokens.push(m[1] !== undefined ? {raw: m[0], value: m[1], literal: true} : {raw: m[0], value: m[2], literal: false});
+    return tokens;
+}
+
+/** What a token filters, if it is a filter. */
+function readFilter(token, now) {
+    if (token.literal)
+        return null;
+    const word = normalize(token.value);
+    if (word.startsWith('app:') && word.length > 4)
+        return {type: 'app', app: word.slice(4)};
+    if (word.startsWith('type:')) {
+        const kind = KIND_WORDS[word.slice(5)];
+        return kind ? {type: 'kind', kind} : {type: 'unknown'};
+    }
+    const back = daysBack(word, now);
+    if (back >= 0) {
+        const from = startOfDay(now) - back * DAY_MS;
+        return {type: 'day', from: startOfDay(from), to: startOfDay(from + DAY_MS + DAY_MS / 2)};
+    }
+    return null;
+}
+
+/**
+ * @param {string} text what was typed
+ * @param {number} [now]
+ * @returns {{words: string, app: string|null, kind: string|null, from: number|null, to: number|null}}
+ */
+export function parseQuery(text, now = Date.now()) {
+    const q = {words: '', app: null, kind: null, from: null, to: null};
+    const words = [];
+    for (const token of tokenize(text ?? '')) {
+        const f = readFilter(token, now);
+        if (!f) {
+            words.push(token.value);
+        } else if (f.type === 'app') {
+            q.app = f.app;
+        } else if (f.type === 'kind') {
+            q.kind = f.kind;
+        } else if (f.type === 'day') {
+            q.from = f.from;
+            q.to = f.to;
+        }
+    }
+    return {...q, words: words.join(' ').trim()};
+}
+
+function fromApp(item, app) {
+    const name = normalize(item.app?.name ?? '').replace(/\s+/g, '');
+    const bundle = (item.app?.bundle ?? '').toLowerCase();
+    return name.includes(app) || bundle.endsWith(`.${app}`) || bundle === app;
+}
+
+function ofKind(item, kind) {
+    return kind === 'colour' ? Boolean(recognize(item).swatch) : item.kind === kind;
+}
+
+/** Whether an item passes the filters of a parsed query (its words are matched by `search`). */
+export function matchesQuery(item, q) {
+    return (!q.app || fromApp(item, q.app)) &&
+        (!q.kind || ofKind(item, q.kind)) &&
+        (q.from === null || (item.createdAt >= q.from && item.createdAt < q.to));
+}
+
+/** The items a typed query finds, in the order given (exact matches before near ones). */
+export function findItems(items, text, now = Date.now()) {
+    const q = parseQuery(text, now);
+    return search(items.filter(i => matchesQuery(i, q)), q.words);
+}
+
+/** The filters of a query, each with the query left once it is removed. */
+export function describeFilters(text, now = Date.now()) {
+    const tokens = tokenize(text ?? '');
+    return tokens.flatMap((token, i) => {
+        const f = readFilter(token, now);
+        if (!f || f.type === 'unknown')
+            return [];
+        const without = tokens.filter((_, j) => j !== i).map(t => t.raw).join(' ');
+        return [{token: token.raw, type: f.type, without}];
+    });
+}

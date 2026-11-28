@@ -4,6 +4,8 @@
 
 mod clipboard;
 mod login;
+mod open;
+mod seal;
 #[cfg(target_os = "macos")]
 mod macos;
 mod settings;
@@ -26,7 +28,6 @@ use clipboard::{CaptureRules, PasteContent};
 use settings::Settings;
 use store::Store;
 
-const PASTE_NEXT_SHORTCUT: &str = "CommandOrControl+Shift+B";
 /// Time for the previous app to take the focus back before it receives Cmd+V.
 const PASTE_DELAY: Duration = Duration::from_millis(150);
 const IMAGE_REFUSED: &str = "image path refused";
@@ -84,22 +85,37 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> 
 
 fn apply_capture(state: &AppState, settings: &Settings) {
     if let Ok(mut rules) = state.rules.write() {
-        *rules = CaptureRules { paused: settings.paused, excluded: settings.excluded_bundles() };
+        *rules = CaptureRules { paused_until: settings.paused_until, excluded: settings.excluded_bundles() };
     }
 }
 
 #[tauri::command]
-fn shortcuts(state: State<AppState>) -> (String, String) {
-    (state.settings().open_shortcut, PASTE_NEXT_SHORTCUT.into())
+fn open_shortcut(state: State<AppState>) -> String {
+    state.settings().open_shortcut
 }
 
 #[tauri::command]
 fn ocr(state: State<AppState>, path: String, langs: String) -> Result<String, String> {
-    let owned = state.store.lock().map_err(|e| e.to_string())?.owns_image(&path);
-    if !owned {
-        return Err(IMAGE_REFUSED.into());
+    let png = images(&state)?.read_png(&path).map_err(|_| IMAGE_REFUSED.to_string())?;
+    Ok(store::ocr(&png, &langs))
+}
+
+fn images(state: &AppState) -> Result<store::Images, String> {
+    Ok(state.store.lock().map_err(|e| e.to_string())?.images.clone())
+}
+
+/// pimg://localhost/<path>: one of the app's images, opened in memory for the interface.
+fn serve_image(app: &AppHandle, request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    // The interface asks for convertFileSrc(path, 'pimg'): the whole path is one encoded segment.
+    let raw = request.uri().path();
+    let path = percent_decode(raw.strip_prefix('/').unwrap_or(raw));
+    let png = app.try_state::<AppState>().ok_or("not started".to_string()).and_then(|s| images(&s)).and_then(|i| i.read_png(&path));
+    let builder = tauri::http::Response::builder();
+    match png {
+        Ok(bytes) => builder.header("Content-Type", "image/png").body(bytes),
+        Err(_) => builder.status(404).body(Vec::new()),
     }
-    Ok(store::ocr(&path, &langs))
+    .unwrap_or_default()
 }
 
 fn check_image(state: &State<AppState>, clip: &PasteContent) -> Result<(), String> {
@@ -129,7 +145,7 @@ fn open_accessibility_settings() -> Result<(), String> {
 #[tauri::command]
 fn copy(state: State<AppState>, clip: PasteContent) -> Result<(), String> {
     check_image(&state, &clip)?;
-    clipboard::write(&clip)
+    clipboard::write(&clip, &images(&state)?)
 }
 
 /// Writes the item, gives the focus back to the previous app, then sends Cmd/Ctrl+V.
@@ -139,7 +155,7 @@ fn paste(app: AppHandle, state: State<AppState>, clip: PasteContent) -> Result<(
     if !accessibility_status() {
         return Err(NEEDS_ACCESSIBILITY.into());
     }
-    clipboard::write(&clip)?;
+    clipboard::write(&clip, &images(&state)?)?;
     window::hide(&app);
     // The keys go out from the main thread: on macOS, reading the keyboard layout anywhere
     // else aborts the process (HIToolbox asserts the main queue).
@@ -176,8 +192,27 @@ fn tray_labels(app: AppHandle, labels: HashMap<String, String>) -> Result<(), St
 }
 
 #[tauri::command]
-fn tray_state(app: AppHandle, stack: usize, pasted: Option<bool>) -> Result<(), String> {
-    tray::set_state(&app, stack, pasted.unwrap_or(false))
+fn tray_state(app: AppHandle, pasted: bool) -> Result<(), String> {
+    if pasted { tray::show_pasted(&app) } else { Ok(()) }
+}
+
+/// Opens the web page a copy came from, or else the app it was made in.
+#[tauri::command]
+fn open_source(url: Option<String>, bundle: Option<String>) -> Result<(), String> {
+    match (url.filter(|u| is_web_page(u)), bundle.filter(|b| is_bundle_id(b))) {
+        (Some(url), _) => open::page(&url),
+        (None, Some(bundle)) => open::app(&bundle),
+        _ => Err("no known source".into()),
+    }
+}
+
+/// Only http(s) addresses, with nothing a command line could read as an option or a second word.
+fn is_web_page(url: &str) -> bool {
+    (url.starts_with("https://") || url.starts_with("http://")) && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+fn is_bundle_id(bundle: &str) -> bool {
+    !bundle.is_empty() && !bundle.starts_with('-') && bundle.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
 }
 
 /// The interface reports an opening slower than 400 ms (Doherty threshold).
@@ -197,17 +232,6 @@ fn register_open(app: &AppHandle, accel: &str, previous: Option<&str>) -> Result
         .on_shortcut(open, |app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
                 window::toggle(app);
-            }
-        })
-        .map_err(|e| e.to_string())
-}
-
-fn register_paste_next(app: &AppHandle) -> Result<(), String> {
-    let next: Shortcut = PASTE_NEXT_SHORTCUT.parse().map_err(|e| format!("{e:?}"))?;
-    app.global_shortcut()
-        .on_shortcut(next, |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                let _ = app.emit("paste-next", ());
             }
         })
         .map_err(|e| e.to_string())
@@ -250,19 +274,19 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
     let store = Store::open(dir.clone(), store::history_key())?;
     let current = settings::load(&dir);
-    let rules = Arc::new(RwLock::new(CaptureRules { paused: current.paused, excluded: current.excluded_bundles() }));
-    clipboard::spawn_watcher(app.handle().clone(), store.images_dir.clone(), rules.clone());
+    let rules = Arc::new(RwLock::new(CaptureRules { paused_until: current.paused_until, excluded: current.excluded_bundles() }));
+    clipboard::spawn_watcher(app.handle().clone(), store.images.clone(), rules.clone());
     if let Err(e) = login::apply(current.open_at_login) {
         eprintln!("pastille: open at login: {e}");
     }
     let shortcut = current.open_shortcut.clone();
+    window::restore_size(app.handle(), &dir);
     app.manage(AppState { store: Mutex::new(store), dir, settings: Mutex::new(current), rules });
 
     tray::setup(app.handle())?;
     if let Err(e) = register_open(app.handle(), &shortcut, None) {
         eprintln!("pastille: shortcut {shortcut}: {e}");
     }
-    register_paste_next(app.handle())?;
 
     let handle = app.handle().clone();
     app.deep_link().on_open_url(move |event| {
@@ -292,6 +316,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show(app)))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .register_uri_scheme_protocol("pimg", |ctx, request| serve_image(ctx.app_handle(), &request))
         .setup(start)
         .on_window_event(|window, event| {
             if let WindowEvent::Focused(false) = event {
@@ -301,7 +326,7 @@ pub fn run() {
                 if window.is_visible().unwrap_or(false) {
                     window::note_blur_hide();
                 }
-                let _ = window.hide();
+                window::forget_focus(window);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -309,7 +334,8 @@ pub fn run() {
             save_state,
             load_settings,
             save_settings,
-            shortcuts,
+            open_shortcut,
+            open_source,
             ocr,
             accessibility_status,
             open_accessibility_settings,
@@ -326,7 +352,18 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::percent_decode;
+    use super::{is_bundle_id, is_web_page, percent_decode};
+
+    #[test]
+    fn only_web_pages_and_bundle_ids_are_opened() {
+        assert!(is_web_page("https://example.org/a?b=1"));
+        assert!(!is_web_page("file:///etc/passwd"));
+        assert!(!is_web_page("https://a.fr --args"));
+        assert!(!is_web_page("javascript:alert(1)"));
+        assert!(is_bundle_id("com.apple.mail"));
+        assert!(!is_bundle_id("-a Terminal"));
+        assert!(!is_bundle_id(""));
+    }
 
     #[test]
     fn links_decode_their_search() {

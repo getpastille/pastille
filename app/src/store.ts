@@ -5,12 +5,14 @@ import {invoke} from '@tauri-apps/api/core';
 import * as M from '@clipdeck/core/model';
 import {classify} from '@clipdeck/core/classify';
 import {expandTemplate} from '@clipdeck/core/template';
-import {prepareForPaste} from '@clipdeck/core/tidy';
+import {joinForPaste, prepareForPaste} from '@clipdeck/core/tidy';
 import {prune} from '@clipdeck/core/retention';
 
 import type {Clip, Item, PasteContent, State} from './types';
 
 const HISTORY_SIZE = 500;
+/** How many deletions ⌘Z can walk back through in one session. */
+const UNDO_DEPTH = 50;
 const SAVE_DELAY_MS = 400;
 const OCR_LANGS = 'fra+eng';
 
@@ -36,10 +38,12 @@ export async function sha256(text: string): Promise<string> {
 export class Store {
     state: State = M.emptyState();
     activeBoardId: string;
+    /** A pasted one-time code is forgotten (follows the setting that hides secrets). */
+    forgetOneTime = true;
     /** Boards in the order they were last pinned to, most recent first. */
     recentBoards: string[] = [];
-    /** The state before the last deletion, for ⌘Z. */
-    private beforeDelete: State | null = null;
+    /** The states before each deletion of the session, the latest last, for ⌘Z. */
+    private undoStack: readonly State[] = [];
     private listeners: Listener[] = [];
     private saveTimer = 0;
 
@@ -48,7 +52,8 @@ export class Store {
     }
 
     async load(): Promise<void> {
-        this.state = M.loadState(await invoke<string>('load_state'));
+        // The paste stack is gone: whatever an older version left in it is dropped.
+        this.state = {...M.loadState(await invoke<string>('load_state')), stack: []};
         this.activeBoardId = this.state.boards[0].id;
         this.emit();
     }
@@ -62,19 +67,20 @@ export class Store {
     }
 
     private remove(state: State): void {
-        this.beforeDelete = this.state;
+        this.undoStack = [...this.undoStack, this.state].slice(-UNDO_DEPTH);
         this.update(state);
     }
 
     get canUndo(): boolean {
-        return this.beforeDelete !== null;
+        return this.undoStack.length > 0;
     }
 
+    /** Brings back what the latest deletion removed; called again, the one before. */
     undo(): boolean {
-        const previous = this.beforeDelete;
+        const previous = this.undoStack[this.undoStack.length - 1];
         if (!previous)
             return false;
-        this.beforeDelete = null;
+        this.undoStack = this.undoStack.slice(0, -1);
         this.update(previous);
         return true;
     }
@@ -96,6 +102,7 @@ export class Store {
 
     /** Forgets what the retention rules say has expired. */
     applyRetention(rules: Retention, now = Date.now()): void {
+        this.forgetOneTime = rules.hideSecrets;
         const next = prune(this.state, {now, ...rules});
         if (next !== this.state)
             this.update(next);
@@ -127,24 +134,29 @@ export class Store {
         return clip;
     }
 
-    /** Pastes into the previous app; a pasted history item moves to the top. */
+    /** Pastes into the previous app; a pasted history item counts one more use and moves to the top. */
     async paste(item: Item, options: PasteOptions = {}): Promise<void> {
         await invoke('paste', {clip: this.content(item, options)});
-        if (this.state.items.some(i => i.id === item.id))
-            this.update(M.addItem(this.state, {...item, createdAt: Date.now()}, HISTORY_SIZE));
+        this.update(M.recordPaste(this.state, item.id, Date.now(), {forgetOneTime: this.forgetOneTime}));
+    }
+
+    /** Pastes the text read in an image instead of the image. */
+    async pasteRead(item: Item): Promise<void> {
+        if (!item.ocrText)
+            return;
+        await invoke('paste', {clip: {text: item.ocrText}});
+        this.update(M.recordPaste(this.state, item.id, Date.now(), {forgetOneTime: this.forgetOneTime}));
+    }
+
+    /** Pastes several copies as one block, joined by `separator`. */
+    async pasteJoined(items: Item[], separator: string, options: PasteOptions = {}): Promise<void> {
+        await invoke('paste', {clip: joinForPaste(items, separator, options)});
+        const now = Date.now();
+        this.update(items.reduce((state, item) => M.recordPaste(state, item.id, now, {forgetOneTime: this.forgetOneTime}), this.state));
     }
 
     async copy(item: Item, options: PasteOptions = {}): Promise<void> {
         await invoke('copy', {clip: this.content(item, options)});
-    }
-
-    async pasteFromStack(options: PasteOptions = {}, id?: string): Promise<boolean> {
-        const item = this.state.stack.find(i => i.id === (id ?? this.state.stack[0]?.id));
-        if (!item)
-            return false;
-        await invoke('paste', {clip: this.content(item, {...options, template: true})});
-        this.update(M.removeFromStack(this.state, item.id));
-        return true;
     }
 
     async edit(item: Item, text: string): Promise<Item> {
@@ -158,10 +170,25 @@ export class Store {
     removeItems = (ids: string[]) => this.remove(M.removeItems(this.state, ids));
     clearHistory = () => this.remove(M.clearHistory(this.state));
     unpin = (boardId: string, ids: string[]) => this.remove(M.unpinItems(this.state, boardId, ids));
-    pushStack = (items: Item[]) => this.update(items.reduce(
-        (state, item) => M.pushStack(state, item, crypto.randomUUID()), this.state));
-    removeFromStack = (ids: string[]) => this.remove(M.removeStackItems(this.state, ids));
-    clearStack = () => this.remove(M.clearStack(this.state));
+    forgetApp = (bundle: string) => this.remove(M.forgetApp(this.state, bundle));
+    forgetDay = (ts: number) => this.remove(M.forgetDay(this.state, ts));
+
+    /** What the active board shows: its pins, or what its saved search finds now. */
+    get activeItems(): Item[] {
+        return M.boardItems(this.state, this.activeBoard);
+    }
+
+    /** Boards that copies can be pinned to: saved searches fill themselves. */
+    get pinnableBoards() {
+        return this.state.boards.filter(b => typeof b.query !== 'string');
+    }
+
+    saveSearch(query: string): string {
+        const id = crypto.randomUUID();
+        this.activeBoardId = id;
+        this.update(M.addSavedSearch(this.state, id, query.trim(), query.trim()));
+        return id;
+    }
 
     pinTo(boardId: string, items: Item[]): void {
         this.recentBoards = [boardId, ...this.recentBoards.filter(id => id !== boardId)];
@@ -174,12 +201,34 @@ export class Store {
             const i = this.recentBoards.indexOf(id);
             return i === -1 ? Number.MAX_SAFE_INTEGER : i;
         };
-        return [...this.state.boards].sort((a, b) => rank(a.id) - rank(b.id));
+        return [...this.pinnableBoards].sort((a, b) => rank(a.id) - rank(b.id));
     }
 
     setActiveBoard(id: string): void {
         this.activeBoardId = id;
         this.emit();
+    }
+
+    /** The board before or after the active one, in the order of the board menu, round the end. */
+    stepBoard(step: 1 | -1): void {
+        const boards = this.state.boards;
+        const at = boards.findIndex(b => b.id === this.activeBoard.id);
+        this.setActiveBoard(boards[(at + step + boards.length) % boards.length].id);
+    }
+
+    /** Opens a board chosen by name; it comes first in the picker next time. */
+    goToBoard(id: string): void {
+        this.recentBoards = [id, ...this.recentBoards.filter(b => b !== id)];
+        this.setActiveBoard(id);
+    }
+
+    /** Every board, saved searches included, the most recently used first. */
+    allBoardsByUse() {
+        const rank = (id: string) => {
+            const i = this.recentBoards.indexOf(id);
+            return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+        };
+        return [...this.state.boards].sort((a, b) => rank(a.id) - rank(b.id));
     }
 
     addBoard(name: string): string {
@@ -196,6 +245,8 @@ export class Store {
     }
 
     async addSnippet(text: string): Promise<void> {
+        if (typeof this.activeBoard.query === 'string')
+            return;
         const hash = await sha256(text);
         const item: Item = {id: crypto.randomUUID(), kind: 'text', text, hash, createdAt: Date.now()};
         this.update(M.pinToBoard(this.state, this.activeBoard.id, item, item.id));

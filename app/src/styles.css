@@ -55,22 +55,29 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 15px; color: var(--fg); padding: 4px 0; }
 .search input::placeholder { color: var(--faint); }
 .search input::-webkit-search-cancel-button { display: none; }
-.kind, .board-select {
+.board-select {
   flex: none; border: 0; background: none; color: var(--muted); font-size: 12px; padding: 4px 2px; border-radius: 6px; cursor: pointer;
 }
-.kind:hover, .board-select:hover { background: var(--soft); }
+.board-select:hover { background: var(--soft); }
+
+/* Filters of the search, read back as pastilles; a click removes one. */
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 8px 36px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; line-height: 18px; padding: 0 7px; border-radius: 99px; background: var(--marked); color: var(--accent); cursor: pointer; }
+.chip-x { opacity: .6; }
+.chip:hover .chip-x { opacity: 1; }
 
 /* Scopes as words, the current one in full colour. */
 .tabs { display: flex; gap: 14px; padding: 0 14px 8px; border-bottom: 1px solid var(--line); }
 .tab { color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 0; display: inline-flex; align-items: center; gap: 5px; }
 .tab[aria-selected="true"] { color: var(--fg); }
-.tab .count { font-size: 10.5px; color: var(--muted); background: var(--soft); border-radius: 99px; padding: 0 6px; line-height: 16px; }
 .tab:hover { color: var(--fg); }
 
 .board-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0 12px; }
 .board-select { font-weight: 600; color: var(--fg); }
 .mini { flex: 1; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: none; outline: 0; padding: 4px 0; font-size: 12px; }
 .mini::placeholder { color: var(--faint); }
+.board-keys { flex: none; font-size: 10.5px; color: var(--faint); }
+.saved-query { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* The list: rows run edge to edge; the focused one is tinted and wears the pastille. */
 .list { flex: 1; overflow-y: auto; padding: 4px 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }

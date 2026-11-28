@@ -3,7 +3,6 @@
 //! here, before anything reaches the interface or the disk.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::thread;
 
@@ -14,6 +13,23 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter};
 
 use crate::settings::SourceApp;
+use crate::store::Images;
+
+/// Where a copy was made: the window's title and, for a browser, the page.
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct Source {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+impl Source {
+    /// None when nothing is known, so the copy carries no empty source.
+    pub fn known(self) -> Option<Self> {
+        (self.title.is_some() || self.url.is_some()).then_some(self)
+    }
+}
 
 const MAX_TEXT: usize = 200_000;
 
@@ -43,11 +59,13 @@ pub struct Clip {
     pub files: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<SourceApp>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
 }
 
 impl Clip {
     fn new(kind: &'static str, text: String, hash: String) -> Self {
-        Self { kind, text, hash, image_path: None, html: None, rtf: None, files: Vec::new(), app: None }
+        Self { kind, text, hash, image_path: None, html: None, rtf: None, files: Vec::new(), app: None, source: None }
     }
 }
 
@@ -72,13 +90,29 @@ pub struct Snapshot {
     pub html: Option<String>,
     pub rtf: Option<String>,
     pub files: Vec<String>,
+    pub source: Option<Source>,
 }
 
 /// What the watcher must not record, kept in step with the settings.
 #[derive(Clone, Debug, Default)]
 pub struct CaptureRules {
-    pub paused: bool,
+    /// Paused until this time, in milliseconds since the epoch; 0 records.
+    pub paused_until: u64,
     pub excluded: HashSet<String>,
+}
+
+impl CaptureRules {
+    /// A pause ends on its own: nothing has to wake up to resume recording.
+    pub fn paused_at(&self, now_ms: u64) -> bool {
+        self.paused_until > now_ms
+    }
+}
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Clone, Copy)]
@@ -130,20 +164,16 @@ pub fn files_clip(files: &[String]) -> Option<Clip> {
     Some(clip)
 }
 
-fn save_png(dir: &Path, hash: &str, img: &ImageData) -> Result<PathBuf, String> {
-    let path = dir.join(format!("{hash}.png"));
-    if !path.exists() {
-        let buf = image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.to_vec())
-            .ok_or("invalid clipboard image")?;
-        buf.save(&path).map_err(|e| e.to_string())?;
-    }
-    Ok(path)
+fn save_png(images: &Images, hash: &str, img: &ImageData) -> Result<std::path::PathBuf, String> {
+    let rgba = image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.to_vec())
+        .ok_or("invalid clipboard image")?;
+    images.save_png(hash, rgba)
 }
 
-fn image_clip(cb: &mut Clipboard, images_dir: &Path) -> Option<Clip> {
+fn image_clip(cb: &mut Clipboard, images: &Images) -> Option<Clip> {
     let img = cb.get_image().ok()?;
     let hash = sha256_hex(&img.bytes);
-    match save_png(images_dir, &hash, &img) {
+    match save_png(images, &hash, &img) {
         Ok(path) => {
             let mut clip = Clip::new("image", String::new(), hash);
             clip.image_path = Some(path.to_string_lossy().into_owned());
@@ -156,15 +186,16 @@ fn image_clip(cb: &mut Clipboard, images_dir: &Path) -> Option<Clip> {
     }
 }
 
-fn read_clip(cb: &mut Clipboard, images_dir: &Path, snapshot: Snapshot) -> Option<Clip> {
+fn read_clip(cb: &mut Clipboard, images: &Images, snapshot: Snapshot) -> Option<Clip> {
     let text = || {
         let mut clip = cb.get_text().ok().and_then(|t| text_clip(&t))?;
         clip.html = snapshot.html.clone();
         clip.rtf = snapshot.rtf.clone();
         Some(clip)
     };
-    let mut clip = files_clip(&snapshot.files).or_else(text).or_else(|| image_clip(cb, images_dir))?;
+    let mut clip = files_clip(&snapshot.files).or_else(text).or_else(|| image_clip(cb, images))?;
     clip.app = snapshot.app;
+    clip.source = snapshot.source;
     Some(clip)
 }
 
@@ -181,7 +212,7 @@ fn snapshot() -> Snapshot {
 struct Watcher {
     app: AppHandle,
     clipboard: Clipboard,
-    images_dir: PathBuf,
+    images: Images,
     rules: Arc<RwLock<CaptureRules>>,
     last_hash: String,
 }
@@ -190,14 +221,14 @@ impl ClipboardHandler for Watcher {
     fn on_clipboard_change(&mut self) -> CallbackResult {
         let rules = self.rules.read().map(|r| r.clone()).unwrap_or_default();
         let snap = snapshot();
-        if is_own(&snap) || rules.paused {
+        if is_own(&snap) || rules.paused_at(now_ms()) {
             return CallbackResult::Next;
         }
         if let Some(reason) = refusal(&snap, &rules) {
             let _ = self.app.emit("ignored", serde_json::json!({ "reason": reason }));
             return CallbackResult::Next;
         }
-        if let Some(clip) = read_clip(&mut self.clipboard, &self.images_dir, snap) {
+        if let Some(clip) = read_clip(&mut self.clipboard, &self.images, snap) {
             if clip.hash != self.last_hash {
                 self.last_hash = clip.hash.clone();
                 let _ = self.app.emit("clip", &clip);
@@ -213,13 +244,13 @@ impl ClipboardHandler for Watcher {
 }
 
 /// Watches in a thread of its own (macOS: NSPasteboard.changeCount).
-pub fn spawn_watcher(app: AppHandle, images_dir: PathBuf, rules: Arc<RwLock<CaptureRules>>) {
+pub fn spawn_watcher(app: AppHandle, images: Images, rules: Arc<RwLock<CaptureRules>>) {
     thread::spawn(move || {
         let clipboard = match Clipboard::new() {
             Ok(c) => c,
             Err(e) => return eprintln!("pastille: clipboard unavailable: {e}"),
         };
-        let handler = Watcher { app, clipboard, images_dir, rules, last_hash: String::new() };
+        let handler = Watcher { app, clipboard, images, rules, last_hash: String::new() };
         match Master::new(handler) {
             Ok(mut master) => {
                 if let Err(e) = master.run() {
@@ -231,18 +262,18 @@ pub fn spawn_watcher(app: AppHandle, images_dir: PathBuf, rules: Arc<RwLock<Capt
     });
 }
 
-fn write_image(path: &str) -> Result<(), String> {
+fn write_image(images: &Images, path: &str) -> Result<(), String> {
     let mut cb = Clipboard::new().map_err(|e| e.to_string())?;
-    let img = image::open(path).map_err(|e| e.to_string())?.into_rgba8();
+    let img = image::load_from_memory(&images.read_png(path)?).map_err(|e| e.to_string())?.into_rgba8();
     let (w, h) = img.dimensions();
     let data = ImageData { width: w as usize, height: h as usize, bytes: img.into_raw().into() };
     cb.set_image(data).map_err(|e| e.to_string())
 }
 
 /// Fills the clipboard with an item: an image, files, or text with its formats.
-pub fn write(content: &PasteContent) -> Result<(), String> {
+pub fn write(content: &PasteContent, images: &Images) -> Result<(), String> {
     if let Some(path) = &content.image_path {
-        write_image(path)?;
+        write_image(images, path)?;
         #[cfg(target_os = "macos")]
         crate::macos::mark_own();
         return Ok(());
@@ -300,6 +331,21 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_ends_by_itself() {
+        let rules = CaptureRules { paused_until: 1_000, ..CaptureRules::default() };
+        assert!(rules.paused_at(999));
+        assert!(!rules.paused_at(1_000));
+        assert!(!CaptureRules::default().paused_at(now_ms()));
+    }
+
+    #[test]
+    fn an_empty_source_is_no_source() {
+        assert_eq!(Source::default().known(), None);
+        let page = Source { url: Some("https://a.fr".into()), title: None };
+        assert_eq!(page.clone().known(), Some(page));
+    }
+
+    #[test]
     fn files_become_one_clip_named_after_them() {
         let clip = files_clip(&["/tmp/a.txt".into(), "/u/b.pdf".into()]).unwrap();
         assert_eq!(clip.kind, "file");
@@ -309,13 +355,15 @@ mod tests {
     }
 
     #[test]
-    fn save_png_roundtrip() {
+    fn a_copied_image_is_stored_sealed_and_read_back() {
         let dir = std::env::temp_dir().join(format!("pastille-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = crate::store::Store::open(dir.clone(), Some([8; 32])).unwrap();
         let img = ImageData { width: 2, height: 1, bytes: vec![255, 0, 0, 255, 0, 255, 0, 255].into() };
-        let path = save_png(&dir, "abc", &img).unwrap();
-        let back = image::open(&path).unwrap().into_rgba8();
-        assert_eq!(back.dimensions(), (2, 1));
+        let path = save_png(&store.images, "abc", &img).unwrap();
+        assert!(crate::seal::Sealer::is_sealed(&std::fs::read(&path).unwrap()));
+        let png = store.images.read_png(&path.to_string_lossy()).unwrap();
+        assert_eq!(image::load_from_memory(&png).unwrap().into_rgba8().dimensions(), (2, 1));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

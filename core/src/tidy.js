@@ -71,3 +71,20 @@ export function prepareForPaste(item, {original = false, cleanLinks = true, rejo
         out.files = item.files;
     return out;
 }
+
+/**
+ * Several copies as one paste: files together as files, otherwise each text tidied and joined.
+ * Images carry no text and are left out of a joined paste.
+ * @param {object[]} items in the order they are shown
+ * @param {string} separator
+ * @param {{cleanLinks?: boolean, rejoinPdf?: boolean}} [options]
+ */
+export function joinForPaste(items, separator, options = {}) {
+    if (items.length && items.every(i => i.kind === 'file' && i.files?.length))
+        return {text: items.map(i => i.text).join(separator), files: items.flatMap(i => i.files)};
+    const text = items.filter(i => i.kind !== 'image')
+        .map(i => prepareForPaste(i, options).text.replace(/\s+$/, ''))
+        .filter(Boolean)
+        .join(separator);
+    return {text};
+}

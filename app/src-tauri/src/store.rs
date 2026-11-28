@@ -1,30 +1,98 @@
 // SPDX-License-Identifier: MIT
-//! Local storage: <app data>/state.json and images/. With a key, state.json is encrypted
-//! (ChaCha20-Poly1305); a file written in clear by an older version is read, then rewritten encrypted.
+//! Local storage: <app data>/state.json and images/. With a key, both are sealed
+//! (ChaCha20-Poly1305); files written in clear by an older version are read, then sealed.
 
 use std::collections::HashSet;
 use std::fs;
+use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
-use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
-use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
-
-/// First bytes of an encrypted state file, then a 12-byte nonce, then the ciphertext.
-const MAGIC: &[u8] = b"PASTILLE1\n";
-const NONCE_LEN: usize = 12;
+#[cfg(test)]
+use crate::seal::MAGIC;
+use crate::seal::Sealer;
 
 pub struct Store {
     pub dir: PathBuf,
-    pub images_dir: PathBuf,
-    key: Option<Key>,
+    pub images: Images,
+    sealer: Sealer,
+}
+
+/// The images folder: PNG files, sealed when there is a key. Shared with the clipboard watcher.
+#[derive(Clone)]
+pub struct Images {
+    pub dir: PathBuf,
+    sealer: Sealer,
+}
+
+impl Images {
+    /// Accepts only images stored in this folder.
+    pub fn owns(&self, path: &str) -> bool {
+        Path::new(path).parent() == Some(self.dir.as_path())
+    }
+
+    /// Writes an image under its hash, sealed; an image already there is kept.
+    pub fn save_png(&self, hash: &str, rgba: image::RgbaImage) -> Result<PathBuf, String> {
+        let path = self.dir.join(format!("{hash}.png"));
+        if path.exists() {
+            return Ok(path);
+        }
+        let mut png = Vec::new();
+        rgba.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).map_err(|e| e.to_string())?;
+        let tmp = self.dir.join(format!("{hash}.png.tmp"));
+        fs::write(&tmp, self.sealer.seal(&png)?).map_err(|e| e.to_string())?;
+        fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+        Ok(path)
+    }
+
+    /// The PNG bytes of one of this folder's images.
+    pub fn read_png(&self, path: &str) -> Result<Vec<u8>, String> {
+        if !self.owns(path) {
+            return Err("image path refused".into());
+        }
+        self.sealer.open(&fs::read(path).map_err(|e| e.to_string())?)
+    }
+
+    /// Seals the images an older version left in clear. Returns how many were sealed.
+    pub fn seal_existing(&self) -> usize {
+        if !self.sealer.has_key() {
+            return 0;
+        }
+        let Ok(entries) = fs::read_dir(&self.dir) else { return 0 };
+        entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "png"))
+            .filter(|p| self.seal_in_place(p).unwrap_or_else(|e| {
+                eprintln!("pastille: image {} left as it was: {e}", p.display());
+                false
+            }))
+            .count()
+    }
+
+    fn seal_in_place(&self, path: &Path) -> Result<bool, String> {
+        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+        if Sealer::is_sealed(&bytes) {
+            return Ok(false);
+        }
+        let tmp = path.with_extension("png.tmp");
+        fs::write(&tmp, self.sealer.seal(&bytes)?).map_err(|e| e.to_string())?;
+        fs::rename(&tmp, path).map_err(|e| e.to_string())?;
+        Ok(true)
+    }
 }
 
 impl Store {
     pub fn open(dir: PathBuf, key: Option<[u8; 32]>) -> Result<Self, String> {
         let images_dir = dir.join("images");
         fs::create_dir_all(&images_dir).map_err(|e| e.to_string())?;
-        Ok(Self { dir, images_dir, key: key.map(Key::from) })
+        let sealer = Sealer::new(key);
+        let images = Images { dir: images_dir, sealer: sealer.clone() };
+        let sealed = images.seal_existing();
+        if sealed > 0 {
+            eprintln!("pastille: {sealed} images from an older version sealed");
+        }
+        Ok(Self { dir, images, sealer })
     }
 
     fn state_path(&self) -> PathBuf {
@@ -46,25 +114,11 @@ impl Store {
     }
 
     fn decode(&self, bytes: &[u8]) -> Result<String, String> {
-        let Some(sealed) = bytes.strip_prefix(MAGIC) else {
-            return String::from_utf8(bytes.to_vec()).map_err(|e| e.to_string());
-        };
-        let key = self.key.as_ref().ok_or("encrypted history but no key")?;
-        if sealed.len() < NONCE_LEN {
-            return Err("truncated history".into());
-        }
-        let (nonce, ciphertext) = sealed.split_at(NONCE_LEN);
-        let plain = ChaCha20Poly1305::new(key)
-            .decrypt(Nonce::from_slice(nonce), ciphertext)
-            .map_err(|_| "wrong key or damaged history".to_string())?;
-        String::from_utf8(plain).map_err(|e| e.to_string())
+        String::from_utf8(self.sealer.open(bytes)?).map_err(|e| e.to_string())
     }
 
     fn encode(&self, json: &str) -> Result<Vec<u8>, String> {
-        let Some(key) = &self.key else { return Ok(json.as_bytes().to_vec()) };
-        let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
-        let ciphertext = ChaCha20Poly1305::new(key).encrypt(&nonce, json.as_bytes()).map_err(|e| e.to_string())?;
-        Ok([MAGIC, nonce.as_slice(), &ciphertext].concat())
+        self.sealer.seal(json.as_bytes())
     }
 
     /// Atomic write: a temporary file, then a rename.
@@ -79,7 +133,7 @@ impl Store {
     pub fn gc_images(&self, keep: &[String]) -> Result<usize, String> {
         let keep: HashSet<&Path> = keep.iter().map(Path::new).collect();
         let mut removed = 0;
-        for entry in fs::read_dir(&self.images_dir).map_err(|e| e.to_string())? {
+        for entry in fs::read_dir(&self.images.dir).map_err(|e| e.to_string())? {
             let path = entry.map_err(|e| e.to_string())?.path();
             if !keep.contains(path.as_path()) && fs::remove_file(&path).is_ok() {
                 removed += 1;
@@ -90,12 +144,12 @@ impl Store {
 
     /// Accepts only images stored in the app's own folder.
     pub fn owns_image(&self, path: &str) -> bool {
-        Path::new(path).parent() == Some(self.images_dir.as_path())
+        self.images.owns(path)
     }
 }
 
-/// The history key, kept in the macOS keychain and created on first use.
-#[cfg(target_os = "macos")]
+/// The history key, kept in the system's keychain (macOS Keychain, Secret Service on Linux) and
+/// created on first use. Without a keychain the history stays unencrypted, as the log says.
 pub fn history_key() -> Option<[u8; 32]> {
     const SERVICE: &str = "io.github.perloudo.pastille";
     const ACCOUNT: &str = "history-key";
@@ -104,7 +158,7 @@ pub fn history_key() -> Option<[u8; 32]> {
     match entry.get_password() {
         Ok(stored) => parse(&stored),
         Err(keyring::Error::NoEntry) => {
-            let key: [u8; 32] = ChaCha20Poly1305::generate_key(&mut OsRng).into();
+            let key: [u8; 32] = rand_key();
             match entry.set_password(&hex::encode(key)) {
                 Ok(()) => Some(key),
                 Err(e) => {
@@ -120,16 +174,28 @@ pub fn history_key() -> Option<[u8; 32]> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
-pub fn history_key() -> Option<[u8; 32]> {
-    None
+fn rand_key() -> [u8; 32] {
+    use chacha20poly1305::aead::{KeyInit, OsRng};
+    chacha20poly1305::ChaCha20Poly1305::generate_key(&mut OsRng).into()
 }
 
-/// Local OCR through tesseract when installed (brew/apt); an empty string otherwise.
-pub fn ocr(path: &str, langs: &str) -> String {
-    Command::new("tesseract")
-        .args([path, "stdout", "-l", langs, "--psm", "3"])
-        .output()
+/// Local OCR through tesseract when installed (brew/apt); an empty string otherwise. The image
+/// goes in through stdin, so a sealed image is never written in clear for it.
+pub fn ocr(png: &[u8], langs: &str) -> String {
+    let child = Command::new("tesseract")
+        .args(["stdin", "stdout", "-l", langs, "--psm", "3"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else { return String::new() };
+    if let Some(mut stdin) = child.stdin.take() {
+        if stdin.write_all(png).is_err() {
+            return String::new();
+        }
+    }
+    child
+        .wait_with_output()
         .ok()
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().collect::<Vec<_>>().join(" "))
@@ -190,10 +256,34 @@ mod tests {
     }
 
     #[test]
+    fn images_are_sealed_on_disk_and_read_back() {
+        let s = temp_store("images", Some([5; 32]));
+        let path = s.images.save_png("abc", image::RgbaImage::from_raw(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 255]).unwrap()).unwrap();
+        let raw = fs::read(&path).unwrap();
+        assert!(raw.starts_with(MAGIC), "no image sits in clear on the disk");
+        let png = s.images.read_png(&path.to_string_lossy()).unwrap();
+        assert_eq!(image::load_from_memory(&png).unwrap().into_rgba8().dimensions(), (2, 1));
+        assert!(s.images.read_png("/etc/hosts").is_err());
+        fs::remove_dir_all(&s.dir).unwrap();
+    }
+
+    #[test]
+    fn clear_images_from_an_older_version_are_sealed_at_start() {
+        let dir = std::env::temp_dir().join(format!("pastille-store-oldimg-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("images")).unwrap();
+        fs::write(dir.join("images/old.png"), b"\x89PNG clear").unwrap();
+        let s = Store::open(dir.clone(), Some([6; 32])).unwrap();
+        assert!(fs::read(dir.join("images/old.png")).unwrap().starts_with(MAGIC));
+        assert_eq!(s.images.read_png(&dir.join("images/old.png").to_string_lossy()).unwrap(), b"\x89PNG clear");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn gc_keeps_referenced_images_only() {
         let s = temp_store("gc", None);
-        let a = s.images_dir.join("a.png");
-        let b = s.images_dir.join("b.png");
+        let a = s.images.dir.join("a.png");
+        let b = s.images.dir.join("b.png");
         fs::write(&a, b"a").unwrap();
         fs::write(&b, b"b").unwrap();
         let removed = s.gc_images(&[a.to_string_lossy().into_owned()]).unwrap();

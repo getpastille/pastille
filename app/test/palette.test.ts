@@ -4,20 +4,24 @@ import assert from 'node:assert/strict';
 import {command, type Context, type Press} from '../src/keys.ts';
 import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from '../src/selection.ts';
 import {TIPS, isLang, plural, words} from '../src/i18n.ts';
-import {DEFAULT_SETTINGS, allowApp, excludeApp, median, normalizeSettings} from '../src/settings.ts';
-import {flatten, historySections, itemsOf, parseQuery} from '../src/entries.ts';
+import {DEFAULT_SETTINGS, allowApp, excludeApp, isPaused, median, normalizeSettings, pauseEnd} from '../src/settings.ts';
+import {flatten, historySections, itemsOf} from '../src/entries.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     mac: true, typingElsewhere: false, queryEmpty: true, queryTextSelected: false,
-    hasMarks: false, overlay: null, canUndo: false, ...over,
+    hasMarks: false, overlay: null, canUndo: false, onBoards: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
 const cmd = (key: string, over: Partial<Press> = {}) => press(key, {meta: true, ...over});
 
-test('keys: ↵ pastes, ⌥↵ pastes the original, ⇧↵ stacks', () => {
+test('keys: ↵ pastes, ⌥↵ pastes the original; there is no stack any more', () => {
     assert.deepEqual(command(press('Enter'), ctx()), {kind: 'paste', original: false});
     assert.deepEqual(command(press('Enter', {alt: true}), ctx()), {kind: 'paste', original: true});
-    assert.deepEqual(command(press('Enter', {shift: true}), ctx()), {kind: 'stack'});
+    assert.equal(command(press('Enter', {shift: true}), ctx()), null);
+});
+
+test('keys: ⌘O opens where the copy came from', () => {
+    assert.deepEqual(command(cmd('o'), ctx()), {kind: 'openSource'});
 });
 
 test('keys: ⌘K, ⌘/, ⌘Y, ⌘E, ⌘T and ⌘, open their sheet; the same key closes it', () => {
@@ -85,7 +89,7 @@ test('i18n: English by default, plural forms, templates left as written', () => 
     assert.equal(plural(en, 'status.ignored', 1), '1 password ignored today');
     assert.equal(plural(fr, 'status.ignored', 3), '3 mots de passe ignorés aujourd’hui');
     assert.ok(isLang('fr') && !isLang('de'));
-    assert.ok(TIPS.every(key => en(key, {mod: '⌘', next: '⌘⇧B'}).length > 0 && fr(key).length > 0));
+    assert.ok(TIPS.every(key => en(key, {mod: '⌘'}).length > 0 && fr(key).length > 0));
 });
 
 test('settings: invalid values fall back; apps are excluded once and allowed again', () => {
@@ -111,13 +115,39 @@ test('entries: kept first, days, bursts folded, app: filter, search results flat
         item('s3', now - 1000, {app: safari}), item('s2', now - 2000, {app: safari}), item('s1', now - 3000, {app: safari}),
         item('old', now - 3 * 86_400_000), item('kept', now - 5 * 86_400_000, {starred: true}),
     ];
-    const sections = historySections(items, {text: '', kind: 'all', unfolded: new Set(), now});
+    const sections = historySections(items, {text: '', unfolded: new Set(), now});
     assert.deepEqual(sections.map(s => s.key), ['kept', 'today', 'older']);
     assert.equal(sections[1].entries[0].type, 'group');
     assert.equal(itemsOf(sections[1].entries[0]).length, 3);
-    const open = historySections(items, {text: '', kind: 'all', unfolded: new Set(['s3']), now});
+    const open = historySections(items, {text: '', unfolded: new Set(['s3']), now});
     assert.equal(flatten(open).length, 1 + 4 + 1);
-    const safariOnly = historySections(items, {text: 'app:safari', kind: 'all', unfolded: new Set(), now});
+    const safariOnly = historySections(items, {text: 'app:safari', unfolded: new Set(), now});
     assert.deepEqual(flatten(safariOnly).flatMap(itemsOf).map(i => i.id), ['s3', 's2', 's1']);
-    assert.deepEqual(parseQuery('app:Safari invoice'), {app: 'safari', words: 'invoice'});
+});
+
+test('entries: a search puts the copies pasted most and most lately first', () => {
+    const now = new Date(2026, 10, 27, 15).getTime();
+    const item = (id: string, extra = {}) => ({id, kind: 'text' as const, text: `facture ${id}`, hash: id, createdAt: now - 60_000, ...extra});
+    const items = [item('fresh'), item('used', {uses: 6, usedAt: now - 3_600_000, createdAt: now - 20 * 86_400_000})];
+    const found = flatten(historySections(items, {text: 'facture', unfolded: new Set(), now})).flatMap(itemsOf);
+    assert.deepEqual(found.map(i => i.id), ['used', 'fresh']);
+});
+
+test('settings: ⇧⌘V opens by default; a pause ends on its own', () => {
+    assert.equal(DEFAULT_SETTINGS.openShortcut, 'Cmd+Shift+V');
+    const now = new Date(2026, 10, 27, 15).getTime();
+    assert.equal(pauseEnd('5min', now), now + 300_000);
+    assert.equal(pauseEnd('1h', now), now + 3_600_000);
+    assert.equal(pauseEnd('tomorrow', now), new Date(2026, 10, 28).getTime());
+    const paused = {...DEFAULT_SETTINGS, pausedUntil: pauseEnd('1h', now)};
+    assert.ok(isPaused(paused, now));
+    assert.ok(!isPaused(paused, now + 3_600_000), 'recording resumes by itself');
+    assert.equal(normalizeSettings({paused: true}).pausedUntil, 0, 'an old endless pause is not kept');
+});
+
+test('keys: on Boards, ← and → switch boards; in History they still fold bursts', () => {
+    assert.deepEqual(command(press('ArrowRight'), ctx({onBoards: true})), {kind: 'board', step: 1});
+    assert.deepEqual(command(press('ArrowLeft'), ctx({onBoards: true})), {kind: 'board', step: -1});
+    assert.equal(command(press('ArrowRight'), ctx({onBoards: true, queryEmpty: false})), null, 'the caret moves in the search');
+    assert.deepEqual(command(press('ArrowRight'), ctx()), {kind: 'unfold'});
 });

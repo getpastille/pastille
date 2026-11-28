@@ -13,6 +13,7 @@
     "./secrets": "./src/secrets.js",
     "./recognize": "./src/recognize.js",
     "./bursts": "./src/bursts.js",
-    "./retention": "./src/retention.js"
+    "./retention": "./src/retention.js",
+    "./query": "./src/query.js"
   }
 }

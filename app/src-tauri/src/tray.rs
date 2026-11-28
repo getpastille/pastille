@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-//! The menu bar icon: a template glyph that follows the theme, a check after each paste, the
-//! number of copies waiting in the stack, and a short menu.
+//! The menu bar icon: a template glyph that follows the theme, a check after each paste, and a
+//! short menu.
 
 use std::collections::HashMap;
 use std::thread;
@@ -32,7 +32,7 @@ fn glyph(bytes: &'static [u8]) -> tauri::Result<Image<'static>> {
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Pastille", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", "Pause recording", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", "Pause for an hour", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Pastille", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &pause, &settings, &quit])?;
@@ -78,21 +78,18 @@ pub fn set_labels(app: &AppHandle, labels: &HashMap<String, String>) -> Result<(
     Ok(())
 }
 
-/// Shows how many copies wait in the stack, and a check for a moment after a paste.
-pub fn set_state(app: &AppHandle, stack: usize, pasted: bool) -> Result<(), String> {
+/// Shows a check for a moment after a paste.
+pub fn show_pasted(app: &AppHandle) -> Result<(), String> {
     let Some(icon) = tray(app) else { return Ok(()) };
-    icon.set_title(if stack > 0 { Some(stack.to_string()) } else { None }).map_err(|e| e.to_string())?;
-    if pasted {
-        icon.set_icon(Some(glyph(CHECK).map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
-        let _ = icon.set_icon_as_template(true);
-        let app = app.clone();
-        thread::spawn(move || {
-            thread::sleep(Duration::from_millis(CHECK_MS));
-            if let (Some(icon), Ok(image)) = (tray(&app), glyph(GLYPH)) {
-                let _ = icon.set_icon(Some(image));
-                let _ = icon.set_icon_as_template(true);
-            }
-        });
-    }
+    icon.set_icon(Some(glyph(CHECK).map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
+    let _ = icon.set_icon_as_template(true);
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(CHECK_MS));
+        if let (Some(icon), Ok(image)) = (tray(&app), glyph(GLYPH)) {
+            let _ = icon.set_icon(Some(image));
+            let _ = icon.set_icon_as_template(true);
+        }
+    });
     Ok(())
 }

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
-import type {Board, Item, Kind, PasteContent, SourceApp, State} from './types';
+import type {Board, Item, Kind, PasteContent, Source, SourceApp, State} from './types';
 
-export type {Board, Item, Kind, PasteContent, SourceApp, State};
+export type {Board, Item, Kind, PasteContent, Source, SourceApp, State};
 export const KINDS: Kind[];
 export const DEFAULT_BOARD_ID: string;
 export function emptyState(): State;
 export function addItem(state: State, item: Item, maxSize: number): State;
+export function recordPaste(state: State, id: string, now: number, options?: {forgetOneTime?: boolean}): State;
+export function forgetApp(state: State, bundle: string): State;
+export function forgetDay(state: State, ts: number): State;
+export function addSavedSearch(state: State, id: string, name: string, query: string): State;
+export function boardItems(state: State, board: Board, now?: number): Item[];
 export function removeItem(state: State, id: string): State;
 export function removeItems(state: State, ids: string[]): State;
 export function setStarred(state: State, ids: string[], starred: boolean): State;

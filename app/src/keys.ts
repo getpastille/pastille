@@ -6,10 +6,11 @@ export type Overlay = 'actions' | 'boards' | 'preview' | 'edit' | 'settings' | '
 export type Command =
     | {kind: 'close'} | {kind: 'unmark'} | {kind: 'closeOverlay'}
     | {kind: 'move', step: 1 | -1} | {kind: 'extend', step: 1 | -1}
-    | {kind: 'paste', original: boolean} | {kind: 'pasteNth', index: number} | {kind: 'stack'}
+    | {kind: 'paste', original: boolean} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'undo'}
     | {kind: 'keep'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
-    | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'} | {kind: 'unfold'} | {kind: 'fold'};
+    | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'} | {kind: 'unfold'} | {kind: 'fold'}
+    | {kind: 'board', step: 1 | -1};
 
 export interface Press {
     key: string;
@@ -30,6 +31,8 @@ export interface Context {
     hasMarks: boolean;
     overlay: Overlay | null;
     canUndo: boolean;
+    /** The Boards tab is shown: ← and → move between boards. */
+    onBoards: boolean;
 }
 
 /** Overlays that the same shortcut opens and closes. */
@@ -53,8 +56,11 @@ function arrows(key: string, shift: boolean, c: Context): Command | null {
         const step = key === 'ArrowDown' ? 1 : -1;
         return shift ? {kind: 'extend', step} : {kind: 'move', step};
     }
-    if (c.queryEmpty && key === 'ArrowRight') return {kind: 'unfold'};
-    if (c.queryEmpty && key === 'ArrowLeft') return {kind: 'fold'};
+    if (c.queryEmpty && (key === 'ArrowRight' || key === 'ArrowLeft')) {
+        const forward = key === 'ArrowRight';
+        if (c.onBoards) return {kind: 'board', step: forward ? 1 : -1};
+        return {kind: forward ? 'unfold' : 'fold'};
+    }
     return null;
 }
 
@@ -71,6 +77,7 @@ function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command
     case 'e': return {kind: 'open', overlay: 'edit'};
     case 't': return {kind: 'open', overlay: 'boards'};
     case 'f': return {kind: 'focusSearch'};
+    case 'o': return {kind: 'openSource'};
     case 'Backspace': case 'Delete': return {kind: 'delete'};
     default: return null;
     }
@@ -79,7 +86,7 @@ function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command
 function plain(key: string, mod: boolean, p: Press, c: Context): Command | null {
     if (mod)
         return null;
-    if (key === 'Enter') return p.shift ? {kind: 'stack'} : {kind: 'paste', original: p.alt};
+    if (key === 'Enter') return p.shift ? null : {kind: 'paste', original: p.alt};
     if (key === 'Tab') return {kind: 'tab', step: p.shift ? -1 : 1};
     if (key === 'Delete') return {kind: 'delete'};
     if (key === 'Backspace' && (c.hasMarks || c.queryEmpty)) return {kind: 'delete'};

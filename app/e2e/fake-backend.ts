@@ -13,11 +13,12 @@ interface Recorded {
     tray: Array<Record<string, unknown>>;
     openedSettings: number;
     slowOpens: number[];
+    opened: Array<{url: string | null, bundle: string | null}>;
 }
 
 const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: 'Cmd+P', keepDays: 0, cleanLinks: true, rejoinPdf: true,
-    hideSecrets: true, excludedApps: [], openAtLogin: true, paused: false,
+    lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true,
+    hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0,
 };
 
 interface Seed {
@@ -29,10 +30,10 @@ interface Seed {
 const seed: Seed = (window as unknown as {seed?: Seed}).seed ?? {};
 
 const fake = {
-    state: seed.state ? JSON.stringify({items: [], stack: [], ...seed.state}) : '',
+    state: seed.state ? JSON.stringify({items: [], ...seed.state}) : '',
     settings: {...DEFAULT_SETTINGS, ...seed.settings} as Settings,
     trusted: seed.trusted ?? true,
-    recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, slowOpens: []} as Recorded,
+    recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, slowOpens: [], opened: []} as Recorded,
 };
 
 function command(cmd: string, args: Record<string, unknown> = {}): unknown {
@@ -41,7 +42,10 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
     case 'save_state': fake.state = String(args.json); return null;
     case 'load_settings': return fake.settings;
     case 'save_settings': fake.settings = args.settings as Settings; return fake.settings;
-    case 'shortcuts': return [fake.settings.openShortcut, 'CommandOrControl+Shift+B'];
+    case 'open_shortcut': return fake.settings.openShortcut;
+    case 'open_source':
+        fake.recorded.opened.push({url: (args.url as string | null) ?? null, bundle: (args.bundle as string | null) ?? null});
+        return null;
     case 'accessibility_status': return fake.trusted;
     case 'open_accessibility_settings': fake.recorded.openedSettings += 1; return null;
     case 'paste':

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! macOS pasteboard, front app and Accessibility, through AppKit.
 
+use std::ffi::c_void;
 use std::process::Command;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
@@ -12,7 +13,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSData, NSString, NSURL};
 
-use crate::clipboard::{PasteContent, Snapshot};
+use crate::clipboard::{PasteContent, Snapshot, Source};
 use crate::settings::SourceApp;
 
 /// Change count of the pasteboard right after Pastille itself wrote to it.
@@ -20,9 +21,60 @@ static OWN_CHANGE: AtomicIsize = AtomicIsize::new(-1);
 
 const ACCESSIBILITY_PANE: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 
+/// The page Chromium browsers (Chrome, Arc, Edge, Brave) record next to a copied text.
+const CHROMIUM_SOURCE_URL: &str = "org.chromium.source-url";
+/// The title Safari and others record next to a copied link.
+const URL_NAME: &str = "public.url-name";
+
+type CFTypeRef = *const c_void;
+
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
     fn AXIsProcessTrusted() -> bool;
+    fn AXUIElementCreateApplication(pid: i32) -> CFTypeRef;
+    fn AXUIElementCopyAttributeValue(element: CFTypeRef, attribute: CFTypeRef, value: *mut CFTypeRef) -> i32;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFRelease(cf: CFTypeRef);
+}
+
+/// An attribute of an Accessibility element, owned by the caller (null when absent).
+fn ax_copy(element: CFTypeRef, name: &str) -> CFTypeRef {
+    let attribute = NSString::from_str(name);
+    let mut value: CFTypeRef = std::ptr::null();
+    // SAFETY: NSString is toll-free bridged to CFString; `element` is a live AXUIElement and
+    // `value` receives a +1 reference that the caller releases.
+    let status = unsafe { AXUIElementCopyAttributeValue(element, Retained::as_ptr(&attribute).cast(), &mut value) };
+    if status == 0 { value } else { std::ptr::null() }
+}
+
+/// The title of the front window of an app, read through Accessibility when it is allowed.
+fn window_title(pid: i32) -> Option<String> {
+    if !accessibility_trusted() {
+        return None;
+    }
+    // SAFETY: creating an AXUIElement for a pid has no precondition; it is released below.
+    let app = unsafe { AXUIElementCreateApplication(pid) };
+    if app.is_null() {
+        return None;
+    }
+    let window = ax_copy(app, "AXFocusedWindow");
+    let title = if window.is_null() {
+        None
+    } else {
+        let value = ax_copy(window, "AXTitle");
+        // SAFETY: AXTitle is a CFString, toll-free bridged to NSString; read before release.
+        let text = (!value.is_null()).then(|| unsafe { &*value.cast::<NSString>() }.to_string());
+        if !value.is_null() {
+            unsafe { CFRelease(value) };
+        }
+        unsafe { CFRelease(window) };
+        text
+    };
+    unsafe { CFRelease(app) };
+    title.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty())
 }
 
 /// Whether macOS lets Pastille press keys in other apps. Asks nothing, shows nothing.
@@ -35,11 +87,23 @@ pub fn open_accessibility_settings() -> Result<(), String> {
     Command::new("open").arg(ACCESSIBILITY_PANE).status().map_err(|e| e.to_string()).map(|_| ())
 }
 
-fn front_app() -> Option<SourceApp> {
+/// The app in front, and its process id for its window title.
+fn front_app() -> Option<(SourceApp, i32)> {
     let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
     let bundle = app.bundleIdentifier()?.to_string();
     let name = app.localizedName().map(|n| n.to_string()).unwrap_or_else(|| bundle.clone());
-    Some(SourceApp { name, bundle })
+    Some((SourceApp { name, bundle }, app.processIdentifier()))
+}
+
+/// The page and title the pasteboard itself records next to the copy, if any.
+fn pasteboard_source(pb: &NSPasteboard, types: &[String]) -> Source {
+    let read = |name: &str| {
+        types.iter().any(|t| t == name).then(|| pb.stringForType(&NSString::from_str(name))).flatten()
+            .map(|s| s.to_string().trim().to_owned())
+            .filter(|s| !s.is_empty())
+    };
+    let url = read(CHROMIUM_SOURCE_URL).filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+    Source { url, title: read(URL_NAME) }
 }
 
 fn file_paths(pb: &NSPasteboard) -> Vec<String> {
@@ -73,7 +137,13 @@ fn snapshot_of(pb: &NSPasteboard) -> Snapshot {
         None
     };
     let files = if has("public.file-url") { file_paths(pb) } else { Vec::new() };
-    Snapshot { own: change == OWN_CHANGE.load(Ordering::SeqCst), types, app: front_app(), html, rtf, files }
+    let front = front_app();
+    let mut source = pasteboard_source(pb, &types);
+    if source.title.is_none() {
+        source.title = front.as_ref().and_then(|(_, pid)| window_title(*pid));
+    }
+    let own = change == OWN_CHANGE.load(Ordering::SeqCst);
+    Snapshot { own, types, app: front.map(|(app, _)| app), html, rtf, files, source: source.known() }
 }
 
 /// Remembers that the current pasteboard content is Pastille's own, so it is not recorded again.
@@ -185,5 +255,19 @@ mod tests {
         let snap = snapshot_of(&pb.0);
         assert!(snap.html.is_none() && snap.rtf.is_none() && snap.files.is_empty());
         assert_eq!(refusal(&snap, &CaptureRules::default()), None);
+    }
+
+    #[test]
+    fn a_browser_copy_keeps_its_page() {
+        let pb = Private::new();
+        pb.0.clearContents();
+        // SAFETY: NSPasteboardTypeString is an immutable AppKit constant.
+        pb.0.setString_forType(&NSString::from_str("some words"), unsafe { NSPasteboardTypeString });
+        pb.0.setString_forType(&NSString::from_str("https://example.org/page"), &NSString::from_str(CHROMIUM_SOURCE_URL));
+        let source = snapshot_of(&pb.0).source.expect("a source");
+        assert_eq!(source.url.as_deref(), Some("https://example.org/page"));
+        pb.0.clearContents();
+        pb.0.setString_forType(&NSString::from_str("x"), &NSString::from_str(CHROMIUM_SOURCE_URL));
+        assert_eq!(snapshot_of(&pb.0).source.and_then(|s| s.url), None, "only web pages are kept as a source");
     }
 }

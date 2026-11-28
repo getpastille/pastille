@@ -52,8 +52,9 @@ test('⌘, opens the settings; French switches the whole interface and is kept',
 test('the opening shortcut can be changed in the settings', async ({page}) => {
     await start(page);
     await page.keyboard.press('ControlOrMeta+,');
-    await page.getByLabel('Open Pastille').selectOption('Cmd+Shift+V');
-    await expect.poll(async () => (await settings(page)).openShortcut).toBe('Cmd+Shift+V');
+    await expect(page.getByLabel('Open Pastille')).toHaveValue('Cmd+Shift+V');
+    await page.getByLabel('Open Pastille').selectOption('Cmd+Alt+V');
+    await expect.poll(async () => (await settings(page)).openShortcut).toBe('Cmd+Alt+V');
 });
 
 test('the settings show how fast the palette opens', async ({page}) => {
@@ -63,10 +64,11 @@ test('the settings show how fast the palette opens', async ({page}) => {
     await expect(page.getByRole('dialog', {name: 'Settings'})).toContainText(/Opens in \d+ ms/);
 });
 
-test('Tab moves between History, Boards and Stack', async ({page}) => {
+test('Tab moves between the two tabs, History and Boards', async ({page}) => {
     await start(page);
+    await expect(page.getByRole('tab')).toHaveCount(2);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('tab', {name: 'Boards'})).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('tab', {name: /Stack/})).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', {name: 'History'})).toHaveAttribute('aria-selected', 'true');
 });

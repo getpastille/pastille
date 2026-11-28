@@ -17,6 +17,18 @@ export interface Item {
     rtf?: string;
     /** Absolute paths of files copied in the Finder. */
     files?: string[];
+    /** How many times the same content was copied (absent: once). */
+    copies?: number;
+    /** How many times it was pasted, and when last. */
+    uses?: number;
+    usedAt?: number;
+    /** Where the copy was made: the window title, and the page for a browser. */
+    source?: Source;
+}
+
+export interface Source {
+    title?: string;
+    url?: string;
 }
 
 export interface SourceApp {
@@ -37,6 +49,8 @@ export interface Board {
     id: string;
     name: string;
     items: Item[];
+    /** A saved search: the board shows what it finds in the history and holds nothing itself. */
+    query?: string;
 }
 
 export interface State {

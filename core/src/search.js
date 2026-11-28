@@ -105,3 +105,25 @@ const DAY_LABELS = {today: 'Aujourd’hui', yesterday: 'Hier', older: 'Plus anci
 export function dayBucket(ts, now = Date.now()) {
     return DAY_LABELS[dayKey(ts, now)];
 }
+
+const HALF_WEEK_DAYS = 7;
+
+/** How useful a copy is now: how often it was pasted, faded by how long ago it was last touched. */
+function useScore(item, now) {
+    const touched = Math.max(item.createdAt ?? 0, item.usedAt ?? 0);
+    const ageDays = Math.max(0, now - touched) / DAY_MS;
+    return (1 + (item.uses ?? 0)) / (1 + ageDays / HALF_WEEK_DAYS);
+}
+
+/**
+ * Orders by use and recency (frecency); equal scores keep their order.
+ * @template {{createdAt: number, uses?: number, usedAt?: number}} T
+ * @param {T[]} items
+ * @param {number} [now]
+ * @returns {T[]}
+ */
+export function rankByUse(items, now = Date.now()) {
+    return items.map((item, i) => ({item, i, score: useScore(item, now)}))
+        .sort((a, b) => b.score - a.score || a.i - b.i)
+        .map(e => e.item);
+}

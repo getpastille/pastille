@@ -87,6 +87,7 @@ function onKey(e: KeyboardEvent): void {
             hasMarks: p.v.marks.ids.size > 0,
             overlay: p.v.overlay,
             canUndo: p.store.canUndo,
+            onBoards: p.v.tab === 'boards',
         });
     if (c) {
         e.preventDefault();
@@ -98,12 +99,11 @@ function onKey(e: KeyboardEvent): void {
 
 async function main(): Promise<void> {
     await p.loadSettings();
-    p.v.shortcuts = await invoke<[string, string]>('shortcuts');
-    p.store.onChange(() => { p.trayState(); schedule(); });
+    p.v.shortcut = await invoke<string>('open_shortcut');
+    p.store.onChange(schedule);
     await p.store.load();
     p.applyRetention();
     p.syncTray();
-    p.trayState();
     window.setInterval(() => p.applyRetention(), RETENTION_EVERY_MS);
     document.addEventListener('keydown', onKey);
     await listen<Clip>('clip', e => p.store.addClip(e.payload));
@@ -113,14 +113,8 @@ async function main(): Promise<void> {
     await listen('open-settings', () => p.open('settings'));
     await listen('toggle-pause', () => p.togglePause());
     await listen('shortcuts-changed', async () => {
-        p.v.shortcuts = await invoke<[string, string]>('shortcuts');
+        p.v.shortcut = await invoke<string>('open_shortcut');
         draw();
-    });
-    await listen('paste-next', async () => {
-        if (!(await p.store.pasteFromStack({cleanLinks: p.settings.cleanLinks, rejoinPdf: p.settings.rejoinPdf})))
-            console.info('pastille: the stack is empty');
-        else
-            p.trayState(true);
     });
     draw();
 }

@@ -28,7 +28,7 @@ test('the numbered shortcut pastes directly', async ({page}) => {
     await expect.poll(async () => (await recorded(page)).pasted.map(p => p.text)).toEqual(['two']);
 });
 
-test('search forgives a typo; app: keeps one source; the kind filter is one control', async ({page}) => {
+test('search forgives a typo; app: keeps one source; type: keeps one kind', async ({page}) => {
     await start(page);
     await copy(page,
         {text: 'invoice march', app: notes},
@@ -38,8 +38,7 @@ test('search forgives a typo; app: keeps one source; the kind filter is one cont
     await expect(rows(page)).toHaveCount(2);
     await page.getByRole('searchbox').fill('app:safari');
     await expect(rows(page)).toHaveCount(2);
-    await page.getByRole('searchbox').fill('');
-    await page.getByLabel('Kind').selectOption('link');
+    await page.getByRole('searchbox').fill('type:link');
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('example.org');
 });

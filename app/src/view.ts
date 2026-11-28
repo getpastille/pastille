@@ -3,7 +3,8 @@
 
 import {convertFileSrc} from '@tauri-apps/api/core';
 import {recognize} from '@clipdeck/core/recognize';
-import {looksSecret, maskSecret} from '@clipdeck/core/secrets';
+import {looksOneTime, looksSecret, maskSecret} from '@clipdeck/core/secrets';
+import {describeFilters} from '@clipdeck/core/query';
 
 import {MOD, type Palette} from './controller';
 import {h, icon} from './dom';
@@ -12,8 +13,8 @@ import {TIPS, plural, type Words} from './i18n';
 import {renderOverlay} from './overlays';
 import type {Item, Kind, Tab} from './types';
 
-const KINDS = ['all', 'text', 'link', 'image', 'code', 'file'] as const;
-const TABS: Tab[] = ['history', 'boards', 'stack'];
+const TABS: Tab[] = ['history', 'boards'];
+const SAVED_MARK = '⌕ ';
 export const NEW_BOARD = '__new__';
 
 export const pretty = (accel: string) => accel
@@ -31,7 +32,7 @@ function ago(ts: number, w: Words): string {
 export function render(root: HTMLElement, p: Palette): void {
     const overlay = renderOverlay(p);
     root.replaceChildren(...[
-        searchRow(p), tabs(p), p.v.tab === 'boards' ? boardBar(p) : null,
+        searchRow(p), filterChips(p), tabs(p), p.v.tab === 'boards' ? boardBar(p) : null,
         list(p), footer(p), overlay,
     ].filter((el): el is HTMLElement => el !== null));
     root.classList.toggle('covered', overlay !== null);
@@ -39,26 +40,27 @@ export function render(root: HTMLElement, p: Palette): void {
 
 function searchRow(p: Palette): HTMLElement {
     const w = p.w;
-    const kind = p.v.tab === 'history'
-        ? h('select', {id: 'kind', class: 'kind', 'aria-label': w('kind.label'),
-            onChange: (e: Event) => p.setKind((e.target as HTMLSelectElement).value)},
-        ...KINDS.map(k => h('option', {value: k, selected: k === p.v.kind}, w(`filter.${k}`))))
-        : null;
     return h('div', {class: 'search-row'},
         h('label', {class: 'search'}, icon('search', 15),
             h('input', {id: 'q', type: 'search', 'aria-label': w('search.label'), placeholder: w('search.placeholder'),
                 value: p.v.query, autocomplete: 'off', spellcheck: 'false',
-                onInput: (e: Event) => p.setQuery((e.target as HTMLInputElement).value)})),
-        kind);
+                onInput: (e: Event) => p.setQuery((e.target as HTMLInputElement).value)})));
+}
+
+/** Each filter of the search, read back as a pastille; a click removes it. */
+function filterChips(p: Palette): HTMLElement | null {
+    const chips = describeFilters(p.v.query);
+    if (!chips.length) return null;
+    return h('div', {class: 'chips'}, ...chips.map(c =>
+        h('button', {class: `chip ${c.type}`, tabindex: '-1', 'aria-label': p.w('chip.remove', {filter: c.token}),
+            onClick: () => p.setQuery(c.without)}, c.token, h('span', {class: 'chip-x', 'aria-hidden': 'true'}, '×'))));
 }
 
 function tabs(p: Palette): HTMLElement {
     const w = p.w;
-    const stack = p.store.state.stack.length;
     return h('nav', {class: 'tabs', role: 'tablist', 'aria-label': w('tabs.label')}, ...TABS.map(t =>
         h('button', {role: 'tab', class: 'tab', 'aria-selected': String(p.v.tab === t), tabindex: '-1',
-            onClick: () => p.setTab(t)},
-        w(`tab.${t}`), t === 'stack' && stack ? h('span', {class: 'count'}, String(stack)) : null)));
+            onClick: () => p.setTab(t)}, w(`tab.${t}`))));
 }
 
 function boardBar(p: Palette): HTMLElement {
@@ -73,8 +75,13 @@ function boardBar(p: Palette): HTMLElement {
                 p.store.setActiveBoard(value);
             }
         }},
-    ...p.store.state.boards.map(b => h('option', {value: b.id, selected: b.id === active.id}, p.boardName(b))),
+    ...p.store.state.boards.map(b => h('option', {value: b.id, selected: b.id === active.id},
+        (typeof b.query === 'string' ? SAVED_MARK : '') + p.boardName(b))),
     h('option', {value: NEW_BOARD}, w('board.newOption')));
+    const keys = p.store.state.boards.length > 1
+        ? h('kbd', {class: 'board-keys', title: w('board.keys'), 'aria-hidden': 'true'}, '← →') : null;
+    if (typeof active.query === 'string')
+        return h('div', {class: 'board-bar'}, select, keys, h('span', {class: 'saved-query'}, w('board.saved', {q: active.query})));
     const snippet = h('input', {id: 'snippet', class: 'mini', placeholder: w('board.snippet'), 'aria-label': w('board.snippet'),
         onKeydown: (e: KeyboardEvent) => {
             const input = e.target as HTMLInputElement;
@@ -83,7 +90,7 @@ function boardBar(p: Palette): HTMLElement {
                 input.value = '';
             }
         }});
-    return h('div', {class: 'board-bar'}, select, snippet);
+    return h('div', {class: 'board-bar'}, select, keys, snippet);
 }
 
 function list(p: Palette): HTMLElement {
@@ -112,12 +119,12 @@ function sectionTitle(s: Section, w: Words): string {
 
 function empty(p: Palette): HTMLElement {
     const w = p.w;
-    const next = pretty(p.v.shortcuts[1]);
+    const saved = p.v.tab === 'boards' ? p.store.activeBoard.query : undefined;
     const [title, text] = p.v.query.trim()
         ? [w('empty.search'), w('empty.searchText', {q: p.v.query})]
         : p.v.tab === 'history' ? [w('empty.history'), w('empty.historyText')]
-            : p.v.tab === 'boards' ? [w('empty.board'), w('empty.boardText', {key: `${MOD}T`})]
-                : [w('empty.stack'), w('empty.stackText', {key: next})];
+            : typeof saved === 'string' ? [w('empty.saved'), w('empty.savedText', {q: saved})]
+                : [w('empty.board'), w('empty.boardText', {key: `${MOD}T`})];
     return h('div', {class: 'empty'}, h('strong', {}, title), h('p', {}, text));
 }
 
@@ -137,14 +144,16 @@ function glyph(item: Item): HTMLElement {
     const seen = recognize(item);
     if (seen.swatch) return h('span', {class: 'glyph swatch', style: `background-color: ${seen.swatch}`});
     if (item.kind === 'image' && item.imagePath)
-        return h('img', {class: 'glyph thumb', src: convertFileSrc(item.imagePath), alt: ''});
+        return h('img', {class: 'glyph thumb', src: convertFileSrc(item.imagePath, 'pimg'), alt: ''});
     return h('span', {class: 'glyph'}, icon(item.kind as Kind, 14));
 }
 
 function detail(p: Palette, item: Item): string {
     const w = p.w;
     const seen = recognize(item);
-    const parts = [item.app?.name, ago(item.createdAt, w), seen.domain, seen.email,
+    const parts = [item.app?.name, item.source?.title, ago(item.createdAt, w), seen.domain, seen.email,
+        item.copies && item.copies > 1 ? w('detail.copies', {n: item.copies}) : '',
+        p.settings.hideSecrets && looksOneTime(item.text) && !item.starred ? w('detail.oneTime') : '',
         seen.fileNames && seen.fileNames.length > 1 ? plural(w, 'detail.files', seen.fileNames.length) : '',
         item.ocrText ? w('detail.ocr') : '', item.starred ? w('detail.kept') : '',
         hidden(p, item) ? w('detail.secret') : ''];
@@ -207,16 +216,15 @@ function groupRow(p: Palette, entry: Extract<Entry, {type: 'group'}>, index: num
 /** One line, the most useful thing to say now: a confirmation, the selection, what was protected, or a tip. */
 export function statusText(p: Palette): string {
     const w = p.w;
-    const {v, settings} = p;
+    const {v} = p;
     if (v.flash) return v.flash;
     if (v.marks.ids.size) return w('status.marked', {n: v.marks.ids.size});
-    if (settings.paused) return w('status.paused');
+    if (p.paused) return w('status.paused', {time: p.pausedUntilText()});
     if (v.ignored.day === new Date().toDateString()) {
         if (v.ignored.secret) return plural(w, 'status.ignored', v.ignored.secret);
         if (v.ignored.excluded) return plural(w, 'status.excluded', v.ignored.excluded);
     }
-    if (v.tab === 'stack' && p.store.state.stack.length) return w('status.stackNext', {key: pretty(v.shortcuts[1])});
-    const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD, next: pretty(v.shortcuts[1])});
+    const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD});
     return w('status.tip', {tip});
 }
 

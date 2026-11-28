@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Settings in <app data>/settings.json. The interface edits them; the Rust side applies the parts
-//! that act before the interface sees anything: the shortcut, paused recording, excluded apps.
+//! that act before the interface sees anything: the shortcut, a pause, excluded apps.
 
 use std::collections::HashSet;
 use std::fs;
@@ -29,7 +29,8 @@ pub struct Settings {
     pub hide_secrets: bool,
     pub excluded_apps: Vec<SourceApp>,
     pub open_at_login: bool,
-    pub paused: bool,
+    /// Recording is paused until this time (milliseconds since the epoch); 0 records.
+    pub paused_until: u64,
 }
 
 impl Default for Settings {
@@ -43,13 +44,14 @@ impl Default for Settings {
             hide_secrets: true,
             excluded_apps: Vec::new(),
             open_at_login: true,
-            paused: false,
+            paused_until: 0,
         }
     }
 }
 
+/// ⇧⌘V on macOS, as Paste and Raycast use it; Ctrl+P elsewhere, where Ctrl+Shift+V pastes in terminals.
 fn default_shortcut() -> &'static str {
-    if cfg!(target_os = "macos") { "Cmd+P" } else { "Ctrl+P" }
+    if cfg!(target_os = "macos") { "Cmd+Shift+V" } else { "Ctrl+P" }
 }
 
 impl Settings {
@@ -115,7 +117,7 @@ mod tests {
     #[test]
     fn save_then_load_keeps_values_and_fills_new_fields() {
         let dir = temp_dir("roundtrip");
-        let mut s = Settings { lang: "fr".into(), keep_days: 7, paused: true, ..Settings::default() };
+        let mut s = Settings { lang: "fr".into(), keep_days: 7, paused_until: 42, ..Settings::default() };
         s.excluded_apps.push(SourceApp { name: "Safari".into(), bundle: "com.apple.Safari".into() });
         save(&dir, &s).unwrap();
         assert_eq!(load(&dir), s);

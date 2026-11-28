@@ -8,9 +8,25 @@ export const OPEN_SHORTCUTS = ['Cmd+P', 'Cmd+Shift+V', 'Cmd+Alt+V', 'Cmd+Ctrl+V'
 export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: 'Cmd+P', keepDays: 0, cleanLinks: true, rejoinPdf: true,
-    hideSecrets: true, excludedApps: [], openAtLogin: true, paused: false,
+    lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true,
+    hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0,
 };
+
+export const PAUSES = ['5min', '1h', 'tomorrow'] as const;
+export type Pause = typeof PAUSES[number];
+
+/** When a pause chosen now ends: in 5 minutes, in an hour, or at the start of tomorrow. */
+export function pauseEnd(pause: Pause, now: number): number {
+    if (pause === '5min') return now + 5 * 60_000;
+    if (pause === '1h') return now + 3_600_000;
+    const tomorrow = new Date(now);
+    tomorrow.setHours(24, 0, 0, 0);
+    return tomorrow.getTime();
+}
+
+export function isPaused(settings: Settings, now: number): boolean {
+    return settings.pausedUntil > now;
+}
 
 const isApp = (a: unknown): a is SourceApp =>
     typeof a === 'object' && a !== null &&
@@ -29,7 +45,7 @@ export function normalizeSettings(raw: unknown): Settings {
         hideSecrets: bool('hideSecrets'),
         excludedApps: Array.isArray(r.excludedApps) ? r.excludedApps.filter(isApp) : [],
         openAtLogin: bool('openAtLogin'),
-        paused: bool('paused'),
+        pausedUntil: typeof r.pausedUntil === 'number' && r.pausedUntil > 0 ? Math.floor(r.pausedUntil) : 0,
     };
 }
 

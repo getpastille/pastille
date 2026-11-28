@@ -27,7 +27,7 @@ test('the last board used comes first in the picker', async ({page}) => {
     await expect(page.getByRole('dialog', {name: 'Choose a board'}).getByRole('option').first()).toContainText('Work');
 });
 
-test('bursts of copies from one app fold into a group, unfold with →, stack with ⇧↵', async ({page}) => {
+test('bursts of copies from one app fold into a group and unfold with →', async ({page}) => {
     await start(page);
     await copy(page, {text: 'lone', app: {name: 'Mail', bundle: 'com.apple.mail'}},
         {text: 'r1', app: safari}, {text: 'r2', app: safari}, {text: 'r3', app: safari}, {text: 'r4', app: safari});
@@ -38,9 +38,6 @@ test('bursts of copies from one app fold into a group, unfold with →, stack wi
     await expect(rows(page)).toHaveCount(6);
     await page.keyboard.press('ArrowLeft');
     await expect(rows(page)).toHaveCount(2);
-    await page.keyboard.press('Shift+Enter');
-    await expect(page.getByRole('tab', {name: /Stack/})).toContainText('4');
-    await expect.poll(async () => (await recorded(page)).tray.at(-1)?.stack).toBe(4);
 });
 
 test('a paste shows a check in the menu bar', async ({page}) => {
@@ -48,4 +45,30 @@ test('a paste shows a check in the menu bar', async ({page}) => {
     await copy(page, {text: 'done'});
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await recorded(page)).tray.some(t => t.pasted === true)).toBe(true);
+});
+
+test('PAS-128: on Boards, → and ← switch boards; ⌘K goes to one by name', async ({page}) => {
+    await start(page, {state: {boards: [
+        {id: 'favoris', name: 'Favoris', items: [{id: 'f', kind: 'text', text: 'in favourites', hash: 'f', createdAt: 1}]},
+        {id: 'work', name: 'Work', items: [{id: 'w', kind: 'text', text: 'in work', hash: 'w', createdAt: 1}]},
+        {id: 'home', name: 'Home', items: [{id: 'h', kind: 'text', text: 'at home', hash: 'h', createdAt: 1}]},
+    ]}});
+    const board = page.getByLabel('Board', {exact: true}).locator('option:checked');
+    await page.keyboard.press('Tab');
+    await expect(board).toHaveText('Favorites');
+    await page.keyboard.press('ArrowRight');
+    await expect(board).toHaveText('Work');
+    await expect(rows(page).first()).toContainText('in work');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(board).toHaveText('Home', {timeout: 2000});
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.getByRole('dialog', {name: 'Actions'}).getByRole('textbox').fill('go to');
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('dialog', {name: 'Go to a board'});
+    await picker.getByRole('textbox').fill('wor');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', {name: 'Boards'})).toHaveAttribute('aria-selected', 'true');
+    await expect(board).toHaveText('Work');
 });

@@ -62,6 +62,12 @@ export function boardRows(p: Palette) {
     const w = p.w;
     const typed = p.v.overlayQuery.trim();
     const needle = typed.toLowerCase();
+    if (p.v.boardGoto)
+        return p.store.allBoardsByUse().filter(b => p.boardName(b).toLowerCase().includes(needle)).map(b => ({
+            label: (typeof b.query === 'string' ? '⌕ ' : '') + p.boardName(b),
+            keys: typeof b.query === 'string' ? '' : String(b.items.length),
+            run: () => p.goToBoard(b.id),
+        }));
     const boards = p.store.boardsByUse().filter(b => p.boardName(b).toLowerCase().includes(needle));
     const rows = boards.map(b => ({
         label: p.boardName(b), keys: String(b.items.length),
@@ -75,7 +81,9 @@ export function boardRows(p: Palette) {
 
 function boardPicker(p: Palette): HTMLElement {
     const w = p.w;
-    return sheet(w('boards.title'), filterInput(p, w('boards.new')), choices(boardRows(p), p.v.overlayIndex, w('boards.title')));
+    const title = p.v.boardGoto ? w('boards.gotoTitle') : w('boards.title');
+    return sheet(title, filterInput(p, p.v.boardGoto ? w('boards.gotoFilter') : w('boards.new')),
+        choices(boardRows(p), p.v.overlayIndex, title));
 }
 
 function previewSheet(p: Palette): HTMLElement {
@@ -83,7 +91,7 @@ function previewSheet(p: Palette): HTMLElement {
     const item = p.v.subject;
     let body: HTMLElement = h('p', {}, '');
     if (item?.kind === 'image' && item.imagePath)
-        body = h('img', {class: 'preview-image', src: convertFileSrc(item.imagePath), alt: item.ocrText ?? ''});
+        body = h('img', {class: 'preview-image', src: convertFileSrc(item.imagePath, 'pimg'), alt: item.ocrText ?? ''});
     else if (item?.kind === 'file')
         body = h('ul', {class: 'preview-files'}, ...(item.files ?? []).map(f => h('li', {}, f)));
     else if (item)
@@ -149,7 +157,6 @@ function settingsSheet(p: Palette): HTMLElement {
             toggleField(p, 'rejoinPdf', w('settings.rejoinPdf')),
             toggleField(p, 'hideSecrets', w('settings.hideSecrets')),
             toggleField(p, 'openAtLogin', w('settings.openAtLogin')),
-            toggleField(p, 'paused', w('settings.paused')),
             h('div', {class: 'field stacked'}, h('span', {class: 'label'}, w('settings.excluded')), excluded),
             h('p', {class: 'muted speed'}, speed === null
                 ? w('settings.speedUnknown')

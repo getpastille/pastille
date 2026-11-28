@@ -7,13 +7,13 @@ import {flatten, historySections, itemsOf, plainSection, type Entry, type Sectio
 import {TIPS, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
 import {NO_MARKS, extend, keepShown, selectAll, toggle, type Marks} from './selection';
-import {allowApp, excludeApp, normalizeSettings} from './settings';
+import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
 import type {Item, Settings, SourceApp, Tab} from './types';
 
 export const MAC = typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac');
 export const MOD = MAC ? '⌘' : 'Ctrl+';
-const TABS: Tab[] = ['history', 'boards', 'stack'];
+const TABS: Tab[] = ['history', 'boards'];
 const FLASH_MS = 1800;
 const OPEN_SAMPLES = 20;
 const SLOW_OPEN_MS = 400;
@@ -21,7 +21,6 @@ const ACCESS_POLL_MS = 1000;
 
 export interface ViewState {
     tab: Tab;
-    kind: string;
     query: string;
     focus: number;
     marks: Marks;
@@ -35,11 +34,14 @@ export interface ViewState {
     pendingOriginal: boolean;
     /** The board picker only creates a board, it pins nothing. */
     boardOnly: boolean;
+    /** The board picker opens the chosen board instead of pinning to it. */
+    boardGoto: boolean;
     flash: string | null;
     tip: number;
     ignored: {day: string, secret: number, excluded: number};
     openTimes: number[];
-    shortcuts: [string, string];
+    /** The shortcut that opens the palette. */
+    shortcut: string;
 }
 
 const today = () => new Date().toDateString();
@@ -48,16 +50,16 @@ export class Palette {
     readonly store = new Store();
     settings: Settings = normalizeSettings({});
     v: ViewState = {
-        tab: 'history', kind: 'all', query: '', focus: 0, marks: NO_MARKS, unfolded: new Set(),
-        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, boardOnly: false,
+        tab: 'history', query: '', focus: 0, marks: NO_MARKS, unfolded: new Set(),
+        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, boardOnly: false, boardGoto: false,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
-        openTimes: [], shortcuts: ['', ''],
+        openTimes: [], shortcut: '',
     };
     sections: Section[] = [];
     entries: Entry[] = [];
     private flashTimer = 0;
     private accessTimer = 0;
-    private lastStack = -1;
+    private pauseTimer = 0;
 
     constructor(readonly redraw: () => void) {}
 
@@ -69,8 +71,8 @@ export class Palette {
     refresh(): void {
         const {store, v} = this;
         this.sections = v.tab === 'history'
-            ? historySections(store.state.items, {text: v.query, kind: v.kind, unfolded: v.unfolded})
-            : plainSection(v.tab === 'stack' ? store.state.stack : store.activeBoard.items, v.query);
+            ? historySections(store.state.items, {text: v.query, unfolded: v.unfolded})
+            : plainSection(store.activeItems, v.query);
         this.entries = flatten(this.sections);
         v.focus = Math.min(v.focus, Math.max(0, this.entries.length - 1));
         v.marks = keepShown(v.marks, this.entries.flatMap(itemsOf).map(i => i.id));
@@ -111,7 +113,7 @@ export class Palette {
         this.redraw();
         try {
             this.settings = normalizeSettings(await invoke('save_settings', {settings: next}));
-            this.v.shortcuts = await invoke<[string, string]>('shortcuts');
+            this.v.shortcut = await invoke<string>('open_shortcut');
         } catch (e) {
             console.error('pastille: settings not saved', e);
         }
@@ -127,19 +129,26 @@ export class Palette {
     syncTray(): void {
         const w = this.w;
         const labels = {
-            open: w('tray.open'), pause: this.settings.paused ? w('tray.resume') : w('tray.pause'),
+            open: w('tray.open'), pause: this.paused ? w('tray.resume') : w('tray.pause'),
             settings: w('tray.settings'), quit: w('tray.quit'),
         };
         invoke('tray_labels', {labels}).catch(e => console.error('pastille: tray labels', e));
     }
 
-    /** Tells the menu bar how many copies wait in the stack, and that a paste happened. */
-    trayState(pasted = false): void {
-        const stack = this.store.state.stack.length;
-        if (!pasted && stack === this.lastStack)
-            return;
-        this.lastStack = stack;
-        invoke('tray_state', {stack, pasted}).catch(e => console.error('pastille: tray state', e));
+    /** Shows a check in the menu bar for a moment after a paste. */
+    pastedTick(): void {
+        invoke('tray_state', {pasted: true}).catch(e => console.error('pastille: tray state', e));
+    }
+
+    get paused(): boolean {
+        return isPaused(this.settings, Date.now());
+    }
+
+    /** The time a pause ends, as the interface shows it. */
+    pausedUntilText(): string {
+        const until = new Date(this.settings.pausedUntil);
+        const sameDay = until.toDateString() === new Date().toDateString();
+        return until.toLocaleString(this.settings.lang, sameDay ? {hour: '2-digit', minute: '2-digit'} : {weekday: 'long', hour: '2-digit', minute: '2-digit'});
     }
 
     // ── Events from the Rust side ───────────────────────────────────────────
@@ -154,7 +163,7 @@ export class Palette {
     /** Each opening starts from the same place: History, an empty search, the latest copy. */
     opened(at: number): void {
         this.reset();
-        Object.assign(this.v, {tab: 'history', query: '', kind: 'all', unfolded: new Set()});
+        Object.assign(this.v, {tab: 'history', query: '', unfolded: new Set()});
         this.v.tip += 1;
         this.redraw();
         requestAnimationFrame(() => {
@@ -181,11 +190,6 @@ export class Palette {
 
     setQuery(query: string): void {
         Object.assign(this.v, {query, focus: 0});
-        this.redraw();
-    }
-
-    setKind(kind: string): void {
-        Object.assign(this.v, {kind, focus: 0});
         this.redraw();
     }
 
@@ -246,9 +250,28 @@ export class Palette {
         this.open('boards');
     }
 
+    /** ⌘K « Go to a board… »: the picker of ⌘T, which opens the board chosen. */
+    pickBoard(): void {
+        this.v.boardGoto = true;
+        this.open('boards');
+    }
+
+    goToBoard(id: string): void {
+        this.store.goToBoard(id);
+        this.closeOverlay();
+        this.setTab('boards');
+    }
+
+    stepBoard(step: 1 | -1): void {
+        if (this.v.tab !== 'boards' || this.store.state.boards.length < 2) return;
+        this.store.stepBoard(step);
+        this.reset();
+        this.redraw();
+    }
+
     closeOverlay(): void {
         clearInterval(this.accessTimer);
-        Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false});
+        Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false, boardGoto: false});
         this.redraw();
     }
 
@@ -263,18 +286,18 @@ export class Palette {
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(item, original);
         try {
-            if (this.v.tab === 'stack')
-                await this.store.pasteFromStack(this.pasteOptions(original), item.id);
-            else
-                await this.store.paste(item, this.pasteOptions(original));
-            this.trayState(true);
+            await this.store.paste(item, this.pasteOptions(original));
+            this.pastedTick();
         } catch (e) {
             if (String(e).includes('accessibility')) return this.askAccess(item, original);
             this.flash(this.w('flash.pasteFailed', {error: String(e)}));
         }
     }
 
+    /** ↵: the focused copy, or every selected copy as one block. */
     pasteFocused(original: boolean): Promise<void> {
+        if (this.v.marks.ids.size > 1)
+            return this.pasteJoined('\n', original);
         const entry = this.focused;
         if (entry?.type === 'group') return this.paste(entry.items[0], original);
         return this.paste(itemsOf(entry)[0], original);
@@ -311,18 +334,77 @@ export class Palette {
         }
     }
 
-    stack(items = this.targets()): void {
-        if (!items.length || this.v.tab === 'stack') return;
-        this.store.pushStack(items);
+    /** Several copies, in the order shown, pasted as one block. */
+    async pasteJoined(separator: string, original = false, items = this.targets()): Promise<void> {
+        if (!items.length) return;
+        if (!(await invoke<boolean>('accessibility_status')))
+            return this.askAccess(items[0], original);
+        try {
+            await this.store.pasteJoined(items, separator, this.pasteOptions(original));
+            this.v.marks = NO_MARKS;
+            this.pastedTick();
+        } catch (e) {
+            this.flash(this.w('flash.pasteFailed', {error: String(e)}));
+        }
+    }
+
+    async pasteRead(item: Item | undefined): Promise<void> {
+        if (!item?.ocrText) return;
+        if (!(await invoke<boolean>('accessibility_status')))
+            return this.askAccess(item, false);
+        try {
+            await this.store.pasteRead(item);
+            this.pastedTick();
+        } catch (e) {
+            this.flash(this.w('flash.pasteFailed', {error: String(e)}));
+        }
+    }
+
+    /** ⌘O: the page a copy came from, or else its app. */
+    async openSource(item = this.targets()[0]): Promise<void> {
+        const url = item?.source?.url;
+        const bundle = item?.app?.bundle;
+        if (!url && !bundle) return this.flash(this.w('flash.noSource'));
+        try {
+            await invoke('open_source', {url: url ?? null, bundle: bundle ?? null});
+        } catch (e) {
+            this.flash(this.w('flash.pasteFailed', {error: String(e)}));
+        }
+    }
+
+    forgetApp(item: Item | undefined): void {
+        const bundle = item?.app?.bundle;
+        if (!bundle) return;
+        this.forget(() => this.store.forgetApp(bundle));
+    }
+
+    forgetDay(item: Item | undefined): void {
+        if (item) this.forget(() => this.store.forgetDay(item.createdAt));
+    }
+
+    private forget(run: () => void): void {
+        const before = this.store.state.items.length;
+        run();
         this.v.marks = NO_MARKS;
-        this.flash(this.w('flash.stacked', {n: this.store.state.stack.length}));
+        this.flash(this.w('flash.forgotten', {n: before - this.store.state.items.length, mod: MOD}));
+    }
+
+    /** Keeps the typed search as a board that fills itself. */
+    saveSearch(): void {
+        const query = this.v.query.trim();
+        if (!query) return;
+        this.store.saveSearch(query);
+        this.v.tab = 'boards';
+        this.v.query = '';
+        this.reset();
+        this.flash(this.w('flash.savedSearch', {board: query}));
     }
 
     remove(items = this.targets()): void {
         if (!items.length) return;
         const ids = items.map(i => i.id);
         if (this.v.tab === 'history') this.store.removeItems(ids);
-        else if (this.v.tab === 'stack') this.store.removeFromStack(ids);
+        else if (typeof this.store.activeBoard.query === 'string') this.store.removeItems(ids);
         else this.store.unpin(this.store.activeBoard.id, ids);
         this.v.marks = NO_MARKS;
         this.flash(this.w('flash.deleted', {n: ids.length, mod: MOD}));
@@ -382,8 +464,24 @@ export class Palette {
         this.saveSettings(allowApp(this.settings, bundle));
     }
 
+    pause(pause: Pause): void {
+        const until = pauseEnd(pause, Date.now());
+        this.saveSettings({...this.settings, pausedUntil: until});
+        clearTimeout(this.pauseTimer);
+        this.pauseTimer = window.setTimeout(() => { this.syncTray(); this.redraw(); }, until - Date.now() + 1000);
+        this.flash(this.w('flash.paused', {time: this.pausedUntilText()}));
+    }
+
+    resume(): void {
+        clearTimeout(this.pauseTimer);
+        this.saveSettings({...this.settings, pausedUntil: 0});
+        this.flash(this.w('flash.resumed'));
+    }
+
+    /** The menu bar's entry: a pause of one hour, or recording again. */
     togglePause(): void {
-        this.saveSettings({...this.settings, paused: !this.settings.paused});
+        if (this.paused) this.resume();
+        else this.pause('1h');
     }
 
     run(c: Command): void {
@@ -402,7 +500,7 @@ export class Palette {
         }
         case 'paste': this.pasteFocused(c.original); break;
         case 'pasteNth': this.paste(itemsOf(this.entries[c.index])[0]); break;
-        case 'stack': this.stack(); break;
+        case 'openSource': this.openSource(); break;
         case 'selectAll': this.selectAll(); break;
         case 'delete': this.remove(); break;
         case 'undo': this.undo(); break;
@@ -416,6 +514,7 @@ export class Palette {
             input?.select();
             break;
         }
+        case 'board': this.stepBoard(c.step); break;
         case 'unfold': this.setFold(true); break;
         case 'fold': this.setFold(false); break;
         }
