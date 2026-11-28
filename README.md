@@ -5,8 +5,9 @@
 <h1 align="center">Pastille</h1>
 
 <p align="center">
+  <strong>Your clipboard, with a memory.</strong><br>
   A keyboard-first clipboard manager for macOS, with a sibling GNOME Shell extension.<br>
-  It keeps a searchable history and boards of snippets, on your machine only.
+  Free, open source (MIT), and everything stays on your machine.
 </p>
 
 <p align="center">
@@ -20,71 +21,85 @@
   <img src="docs/screenshot-pastille.png" width="720" alt="The Pastille palette in light and dark appearance">
 </p>
 
+You copy something, you copy something else, and the first thing is gone. Pastille keeps it. Press
+`⇧⌘V`, type two letters, hit `↵`, and it's pasted where you were. No subscription, no account, no
+cloud: your copies never leave your Mac, and the history on disk is encrypted.
+
+## Why Pastille
+
+- **One shortcut, then the keyboard does the rest.** A search field, a list, and `⌘K` for every other
+  action, with its shortcut written next to it. Nothing to learn by heart.
+- **It finds things the way you remember them.** Not the exact words, but where and when:
+  `app:mail yesterday` works. The copies you use most come first.
+- **It pastes clean.** Tracking junk comes off links, PDF text comes back as real paragraphs, and
+  formatting stays when you want it (`⌥↵` when you don't).
+- **It keeps your secrets out of sight.** Password managers, API keys, IBANs, card numbers and
+  one-time codes are hidden or forgotten on their own.
+- **It's yours.** MIT licensed, no network requests, no telemetry. Read the code, change it, share it.
+
 Pastille was first published as Clipdeck. The GNOME extension keeps that name.
 
-## Features
+## What it does
 
-### Find
+### Find anything you copied
 
-The history holds text, links, code, images and files copied in the Finder. Search ignores accents,
-accepts one typo per word and matches text inside screenshots when `tesseract` is installed. A search
-lists the copies you paste most, and most lately, first.
+Text, links, code, images and files from the Finder all land in the history. Search shrugs off
+accents and the odd typo, and even reads the text inside screenshots when `tesseract` is installed.
 
-One grammar filters every search, and each filter shows as a pastille under the field (click it to
-remove it):
+Narrow things down with a few words; each filter turns into a little pastille under the search field,
+and a click takes it away:
 
-| Filter | Keeps |
+| Type | To keep |
 |---|---|
 | `app:safari` | what came from Safari |
 | `type:link`, `type:image`, `type:code`, `type:file`, `type:colour` (or `lien`, `fichier`, `couleur`…) | one kind of copy |
-| `today`, `yesterday`, `monday`… (or `aujourd'hui`, `hier`, `lundi`…) | what was copied that day |
-| `"hier soir"` | words in quotes are searched as they are |
+| `today`, `yesterday`, `monday`… (or `aujourd'hui`, `hier`, `lundi`…) | what you copied that day |
+| `"hier soir"` | the words themselves, quotes and all |
 
-Each row shows what the copy is and where it was made: a colour shows its swatch, a link its domain,
-a set of files their names, and the window or web page it came from (the page is recorded by Chrome,
-Arc, Edge and Brave; the window title needs the Accessibility permission). `⌘O` opens that page, or
-the app. The same text copied again stays one row that counts its copies. Three or more copies made
-within two minutes in the same app fold into a single row.
+Every row tells you what it is at a glance: a colour shows its swatch, a link its site, files their
+names. It also remembers where you copied it, the web page (from Chrome, Arc, Edge and Brave) or the
+window (with the Accessibility permission), and `⌘O` takes you straight back there. Copy the same
+thing five times and you still get one tidy row that says so. A burst of copies from the same app
+folds into a single row until you open it.
 
-### Paste
+### Paste it right
 
 `↵` pastes into the app you were using. On the way, links lose their tracking parameters (`utm_*`,
-`fbclid`, `gclid` and others), and text copied from a PDF reader is joined back into paragraphs.
-Rich text keeps its HTML and RTF, and files go back to the clipboard as files. `⌥↵` pastes the
-original text without any of these changes.
+`fbclid`, `gclid` and friends), and text from a PDF reader is stitched back into paragraphs. Rich
+text keeps its formatting and files go back as files. Want it raw? `⌥↵` pastes the original.
 
-Select several copies (`⇧↓`, `⌘A` or `⌘`-click) and `↵` pastes them as one block, one per line;
-`⌘K` also offers them joined by commas or spaces. On an image whose text was read, `⌘K` pastes
-that text.
+Need several things at once? Select them (`⇧↓`, `⌘A` or `⌘`-click) and `↵` pastes them as one block,
+one per line. `⌘K` can join them with commas or spaces instead. And on a screenshot whose text was
+read, `⌘K` pastes the text rather than the picture.
 
-### Organise
+### Keep what matters on boards
 
-`⌘T` pins a copy to a board you pick from a list, most recently used first, or to a new board.
-On Boards, `←` and `→` move between boards; `⌘K` → *Go to a board…* opens one by its name.
-Snippets on a board accept the templates `{{date}}`, `{{time}}`, `{{datetime}}` and `{{clipboard}}`.
+`⌘T` pins a copy to a board: your addresses, your replies, your snippets. Boards you use most sit at
+the top of the list. On Boards, `←` and `→` flip between them, and `⌘K` → *Go to a board…* jumps to
+one by name. Snippets can carry `{{date}}`, `{{time}}`, `{{datetime}}` and `{{clipboard}}`.
 
-A search can be kept as a board: type it, then `⌘K` → *Save this search as a board*. That board
-holds nothing of its own; it shows what the search finds in the history, so new copies arrive in it
-by themselves (`app:figma type:colour` collects every colour copied in Figma).
+The fun part: any search can become a board. Type `app:figma type:colour`, then `⌘K` → *Save this
+search as a board*, and every colour you copy in Figma shows up there by itself. No rules to set up,
+the search is the rule.
 
-`⌫` deletes, and `⌘Z` brings back the deletions of the session one by one. From `⌘K`, a copy can
-also take with it everything copied in the same app, or on the same day; kept copies stay.
+Changed your mind? `⌫` deletes and `⌘Z` brings things back, as many times as you need. From `⌘K` you
+can also clear out everything from one app, or from one day; the copies you chose to keep stay put.
 
-### Privacy
+### Private by design
 
-- Copies that password managers mark as concealed or transient (the [nspasteboard.org](http://nspasteboard.org)
-  types, set by password managers such as 1Password and KeePassXC) are dropped before they reach the history.
-- Apps can be excluded; their copies are never recorded.
-- Text that looks like a key or token (`sk-`, `ghp_`, `xox…-`, `AKIA`, `AIza`, `glpat-`, JWTs,
-  private keys), or like an IBAN, a payment card number or a French social security number (each
-  recognised by its check digits), is masked in the list and deleted after one hour.
-- A one-time code (six digits on their own, as `482 913`) is forgotten once pasted, or two minutes
-  after it was copied.
-- Copies expire after a period you choose: one day, one week, one month, three months or never.
-  Kept (starred) copies never expire.
-- Recording can be paused for 5 minutes, an hour or until tomorrow from `⌘K` (an hour from the
-  menu bar). It starts again by itself.
-- Pastille makes no network requests.
+- Copies that password managers flag as concealed or transient (the [nspasteboard.org](http://nspasteboard.org)
+  types used by 1Password, KeePassXC and others) never reach the history.
+- Exclude any app, and its copies are never recorded.
+- Things that look like keys or tokens (`sk-`, `ghp_`, `xox…-`, `AKIA`, `AIza`, `glpat-`, JWTs,
+  private keys), IBANs, card numbers and French social security numbers (each checked by its check
+  digits) are masked in the list and forgotten after an hour.
+- A one-time code (six digits on their own, like `482 913`) is forgotten as soon as you paste it, or
+  two minutes after you copied it.
+- Choose how long copies stay: a day, a week, a month, three months or forever. Starred copies stay
+  until you say otherwise.
+- Need a moment off the record? Pause for 5 minutes, an hour or until tomorrow from `⌘K` (an hour
+  from the menu bar). Recording picks up again by itself.
+- The history and the images are encrypted on disk, and Pastille makes no network requests at all.
 
 ## Install
 
