@@ -10,3 +10,6 @@ graphify-out/
 app/test-results/
 app/playwright-report/
 backlog/
+
+# Local roadmap page (Pastille Next idea basket)
+docs/pastille-next.html
