@@ -11,7 +11,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/perloudo/pastille/actions/workflows/ci.yml"><img src="https://github.com/perloudo/pastille/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
   <img src="https://img.shields.io/badge/macOS-11%2B-lightgrey" alt="macOS 11 or later">
   <img src="https://img.shields.io/badge/GNOME-46%2B-lightgrey" alt="GNOME 46 or later">
