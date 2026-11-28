@@ -8,11 +8,13 @@
     "app"
   ],
   "scripts": {
-    "test": "node --test core/test/*.test.js app/test/*.test.ts",
-    "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts",
+    "test": "node --test core/test/*.test.js app/test/*.test.ts macos/js/test/*.test.js",
+    "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts macos/js/test/*.test.js",
     "gnome:build": "gnome/build.sh",
     "gnome:install": "gnome/install.sh",
-    "e2e": "npm run e2e --workspace app"
+    "e2e": "npm run e2e --workspace app",
+    "macos:test": "macos/scripts/bundle-engine.sh && cd macos && swift test",
+    "macos:build": "macos/scripts/build-app.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0"

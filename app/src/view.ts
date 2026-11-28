@@ -3,7 +3,6 @@
 
 import {convertFileSrc} from '@tauri-apps/api/core';
 import {recognize} from '@clipdeck/core/recognize';
-import {looksOneTime, looksSecret, maskSecret} from '@clipdeck/core/secrets';
 import {describeFilters} from '@clipdeck/core/query';
 
 import {MOD, type Palette} from './controller';
@@ -12,7 +11,7 @@ import type {Entry, Section} from './entries';
 import {TIPS, plural, type Words} from './i18n';
 import {renderOverlay} from './overlays';
 import {hidePeek, showPeek} from './peek';
-import {imageTitle} from './titles';
+import {ago, rowDetail, rowTitle, sectionTitle} from './rowtext';
 import type {Item, Kind, Tab} from './types';
 
 const TABS: Tab[] = ['history', 'boards'];
@@ -22,14 +21,6 @@ export const NEW_BOARD = '__new__';
 export const pretty = (accel: string) => accel
     .replace('CommandOrControl', MOD === '⌘' ? '⌘' : 'Ctrl')
     .replace(/Cmd\+?/, '⌘').replace(/Shift\+?/, '⇧').replace(/Alt\+?/, '⌥').replace(/Ctrl\+?/, MOD === '⌘' ? '⌃' : 'Ctrl+');
-
-function ago(ts: number, w: Words): string {
-    const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-    if (s < 60) return w('ago.now');
-    if (s < 3600) return w('ago.min', {n: Math.floor(s / 60)});
-    if (s < 86400) return w('ago.hour', {n: Math.floor(s / 3600)});
-    return w('ago.day', {n: Math.floor(s / 86400)});
-}
 
 export function render(root: HTMLElement, p: Palette): void {
     const overlay = renderOverlay(p);
@@ -112,13 +103,6 @@ function list(p: Palette): HTMLElement {
     return box;
 }
 
-function sectionTitle(s: Section, w: Words): string {
-    if (s.key === 'kept') return w('section.kept');
-    if (s.key === 'results') return plural(w, 'results', s.count);
-    if (s.key === 'plain') return '';
-    return w(`day.${s.key}`);
-}
-
 function empty(p: Palette): HTMLElement {
     const w = p.w;
     const saved = p.v.tab === 'boards' ? p.store.activeBoard.query : undefined;
@@ -130,36 +114,12 @@ function empty(p: Palette): HTMLElement {
     return h('div', {class: 'empty'}, h('strong', {}, title), h('p', {}, text));
 }
 
-function hidden(p: Palette, item: Item): boolean {
-    return p.settings.hideSecrets && looksSecret(item.text);
-}
-
-function preview(p: Palette, item: Item): string {
-    const w = p.w;
-    if (hidden(p, item)) return maskSecret(item.text);
-    if (item.kind === 'image') return imageTitle(item.ocrText) ?? w('kind.image');
-    if (item.kind === 'file') return recognize(item).fileNames?.join(', ') || item.text;
-    return item.text.replace(/\s+/g, ' ').trim().slice(0, 240);
-}
-
 function glyph(item: Item): HTMLElement {
     const seen = recognize(item);
     if (seen.swatch) return h('span', {class: 'glyph swatch', style: `background-color: ${seen.swatch}`});
     if (item.kind === 'image' && item.imagePath)
         return h('img', {class: 'glyph thumb', src: convertFileSrc(item.imagePath, 'pimg'), alt: ''});
     return h('span', {class: 'glyph'}, icon(item.kind as Kind, 14));
-}
-
-function detail(p: Palette, item: Item): string {
-    const w = p.w;
-    const seen = recognize(item);
-    const parts = [item.app?.name, item.source?.title, ago(item.createdAt, w), seen.domain, seen.email,
-        item.copies && item.copies > 1 ? w('detail.copies', {n: item.copies}) : '',
-        p.settings.hideSecrets && looksOneTime(item.text) && !item.starred ? w('detail.oneTime') : '',
-        seen.fileNames && seen.fileNames.length > 1 ? plural(w, 'detail.files', seen.fileNames.length) : '',
-        item.ocrText ? w('detail.ocr') : '', item.starred ? w('detail.kept') : '',
-        hidden(p, item) ? w('detail.secret') : ''];
-    return parts.filter(Boolean).join(' · ');
 }
 
 function numberKey(index: number): HTMLElement | null {
@@ -199,8 +159,8 @@ function row(p: Palette, item: Item, index: number, inGroup: boolean): HTMLEleme
     index === p.v.focus ? h('span', {class: 'pastille', 'aria-hidden': 'true'}) : null,
     glyph(item),
     h('span', {class: 'texts'},
-        h('span', {class: item.kind === 'code' ? 'preview mono' : 'preview'}, preview(p, item)),
-        h('span', {class: 'detail'}, detail(p, item))),
+        h('span', {class: item.kind === 'code' ? 'preview mono' : 'preview'}, rowTitle(item, p.settings, p.w)),
+        h('span', {class: 'detail'}, rowDetail(item, p.settings, p.w))),
     numberKey(index));
 }
 

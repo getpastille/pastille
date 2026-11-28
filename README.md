@@ -233,6 +233,7 @@ core/     platform-independent logic (ES modules + .d.ts), shared by both front-
 app/      Tauri 2 app: Rust (clipboard, privacy filters, paste, tray, shortcut, login item) + TypeScript UI
 gnome/    GNOME Shell extension (GJS): panel menu, clipboard watcher, virtual-keyboard paste
 scripts/  macOS install script
+macos/    native macOS app (preview): AppKit, the shared core run by JavaScriptCore, no web view
 .github/  release workflow: the universal .dmg, built on each version tag
 ```
 
@@ -265,6 +266,23 @@ mkdir -p $XDG_DATA_HOME/gnome-shell/extensions && cp -r gnome/dist/clipdeck@perl
 dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[\"clipdeck@perloudo.github.io\"]";
   gnome-shell --nested --wayland'
 ```
+
+### Native macOS app (preview)
+
+`macos/` is Pastille for macOS without a web view: the palette, the menu bar and the settings are
+AppKit; the history, the search, the privacy filters and the paste tidying are the same JavaScript
+as everywhere else (`core/` and `app/src/engine.ts`), run by JavaScriptCore. At rest it takes about
+16 MB, against about 74 MB for the Tauri app and its web view processes. It reads and writes the
+same history, settings and keychain item, so it can replace the Tauri app on a Mac.
+
+```bash
+npm run macos:test                  # the Swift package's tests (the engine is bundled first)
+npm run macos:build                 # macos/build/Pastille.app, universal; add -- --dmg for a disk image
+macos/scripts/build-app.sh --dev    # "Pastille Dev": its own history, key in a file, pastille-dev://
+```
+
+The development build runs next to an installed Pastille and never asks for the keychain, however
+often it is rebuilt.
 
 ### Releasing
 
