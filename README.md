@@ -104,8 +104,14 @@ can also clear out everything from one app, or from one day; the copies you chos
 
 ### macOS 11 or later
 
-Signed releases are not published yet. Build from source with Node.js 22, Rust and the Xcode
-command line tools:
+Download `Pastille_<version>_universal.dmg` from the
+[latest release](https://github.com/perloudo/pastille/releases/latest) (Apple silicon and Intel),
+open it and drag Pastille to Applications. The build is not notarised: the first time, macOS refuses
+to open it. Open System Settings → Privacy & Security and click "Open Anyway", or run
+`xattr -dr com.apple.quarantine /Applications/Pastille.app`. Release builds are signed ad hoc, so
+the Accessibility permission (see below) has to be given again after each update.
+
+Or build from source with Node.js 22, Rust and the Xcode command line tools:
 
 ```bash
 git clone https://github.com/perloudo/pastille && cd pastille
