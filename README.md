@@ -12,7 +12,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
-  <img src="https://img.shields.io/badge/macOS-11%2B-lightgrey" alt="macOS 11 or later">
+  <img src="https://img.shields.io/badge/macOS-12%2B-lightgrey" alt="macOS 12 or later">
   <img src="https://img.shields.io/badge/GNOME-46%2B-lightgrey" alt="GNOME 46 or later">
 </p>
 
@@ -106,25 +106,27 @@ can also clear out everything from one app, or from one day; the copies you chos
 
 ## Install
 
-### macOS 11 or later
+### macOS 12 or later
 
 Download `Pastille_<version>_universal.dmg` from the
 [latest release](https://github.com/perloudo/pastille/releases/latest) (Apple silicon and Intel),
 open it and drag Pastille to Applications. The build is not notarised: the first time, macOS refuses
 to open it. Open System Settings → Privacy & Security and click "Open Anyway", or run
 `xattr -dr com.apple.quarantine /Applications/Pastille.app`. Release builds are signed ad hoc, so
-the Accessibility permission (see below) has to be given again after each update.
+after each update macOS asks once more for the keychain (choose "Always Allow") and the
+Accessibility permission (see below) has to be given again. It replaces an earlier Pastille and
+keeps its history.
 
-Or build from source with Node.js 22, Rust and the Xcode command line tools:
+Or build from source with Node.js 22 and the Xcode command line tools:
 
 ```bash
 git clone https://github.com/perloudo/pastille && cd pastille
 npm ci
-APPLE_SIGNING_IDENTITY="<your code-signing identity>" scripts/install-macos.sh
+APPLE_SIGNING_IDENTITY="<your code-signing identity>" macos/scripts/install.sh
 ```
 
-The script builds `Pastille.app`, replaces any installed Pastille or Clipdeck, and registers a
-LaunchAgent. Pastille then opens at login, restarts if it stops abnormally, and stays closed after
+The script builds the native `Pastille.app`, replaces any installed Pastille (the earlier Tauri app
+included), and registers a LaunchAgent. Pastille then opens at login, restarts if it stops abnormally, and stays closed after
 you quit it from the menu bar.
 
 Pastille pastes by pressing `⌘V` in the app you were using, which requires the Accessibility
@@ -212,9 +214,9 @@ decrypts them in memory.
 
 ## Architecture
 
-| | macOS 11+ | Linux, GNOME 46+ |
+| | macOS 12+ | Linux, GNOME 46+ |
 |---|---|---|
-| Package | Desktop app, Tauri 2 (`app/`) | GNOME Shell extension (`gnome/`) |
+| Package | Native app: AppKit, the palette's code run by JavaScriptCore (`macos/`, `app/src`) | GNOME Shell extension (`gnome/`) |
 | Opening shortcut | `⇧⌘V`, configurable | `Ctrl+P` |
 | Starts with the session | LaunchAgent, restarted after a crash | Enabled extension |
 | OCR | Apple Vision | `tesseract` if installed |

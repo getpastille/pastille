@@ -16,19 +16,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var shortcut = ""
     private var poller: Timer?
 
+    /// The history key is read away from the main thread: macOS may ask for the keychain, and the
+    /// app must not freeze while the question waits for an answer.
     func applicationDidFinishLaunching(_ notification: Notification) {
-        do {
-            try start()
-        } catch {
-            Log.error("could not start: \(error)")
-            NSApp.terminate(nil)
+        let bundle = Bundle.main.bundleIdentifier ?? ownBundle
+        let dir = Store.defaultDir(bundle: bundle)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let key = bundle.hasSuffix("-dev") ? try? Store.devKey(dir: dir) : Keychain.historyKey()
+            DispatchQueue.main.async {
+                do {
+                    try self.start(dir: dir, key: key)
+                } catch {
+                    Log.error("could not start: \(error)")
+                    NSApp.terminate(nil)
+                }
+            }
         }
     }
 
-    private func start() throws {
-        let bundle = Bundle.main.bundleIdentifier ?? ownBundle
-        let dir = Store.defaultDir(bundle: bundle)
-        let key = bundle.hasSuffix("-dev") ? try Store.devKey(dir: dir) : Keychain.historyKey()
+    private func start(dir: URL, key: Data?) throws {
         backend = try Backend(store: Store(dir: dir, key: key))
         guard let script = Bundle.main.url(forResource: "engine", withExtension: "js") else {
             throw HostError.script("engine.js missing from the app")
