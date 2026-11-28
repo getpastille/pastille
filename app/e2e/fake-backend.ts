@@ -14,6 +14,7 @@ interface Recorded {
     openedSettings: number;
     slowOpens: number[];
     opened: Array<{url: string | null, bundle: string | null}>;
+    ready: number;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -33,7 +34,10 @@ const fake = {
     state: seed.state ? JSON.stringify({items: [], ...seed.state}) : '',
     settings: {...DEFAULT_SETTINGS, ...seed.settings} as Settings,
     trusted: seed.trusted ?? true,
-    recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, slowOpens: [], opened: []} as Recorded,
+    ocrText: (window as unknown as {seedOcr?: string}).seedOcr ?? '',
+    ocrCalls: 0,
+    inbox: ((window as unknown as {seedInbox?: Clip[]}).seedInbox ?? []) as Clip[],
+    recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, slowOpens: [], opened: [], ready: 0} as Recorded,
 };
 
 function command(cmd: string, args: Record<string, unknown> = {}): unknown {
@@ -57,7 +61,10 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
     case 'tray_state': fake.recorded.tray.push(args); return null;
     case 'tray_labels': return null;
     case 'report_open': fake.recorded.slowOpens.push(Number(args.ms)); return null;
-    case 'ocr': return '';
+    case 'ocr': fake.ocrCalls += 1; return fake.ocrText;
+    case 'ocr_engine': return 'vision';
+    case 'take_clips': return fake.inbox.splice(0);
+    case 'ready': fake.recorded.ready += 1; return null;
     default: throw new Error(`fake backend: unknown command ${cmd}`);
     }
 }
@@ -70,9 +77,10 @@ let seq = 0;
 /** What the tests drive: events as the Rust side sends them, and what it received. */
 const harness = {
     fake,
-    copy: (clip: Partial<Clip> & {text?: string}) => emit('clip', {
-        kind: 'text', text: '', hash: `h${(seq += 1)}-${clip.text ?? clip.imagePath ?? ''}`, ...clip,
-    } satisfies Clip),
+    copy: (clip: Partial<Clip> & {text?: string}) => {
+        fake.inbox.push({kind: 'text', text: '', hash: `h${(seq += 1)}-${clip.text ?? clip.imagePath ?? ''}`, ...clip});
+        return emit('clips');
+    },
     open: () => emit('opened', {at: Date.now()}),
     ignored: (reason: 'secret' | 'excluded') => emit('ignored', {reason}),
     search: (q: string) => emit('search', {q}),

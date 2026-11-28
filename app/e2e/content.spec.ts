@@ -92,3 +92,27 @@ test('hovering an image copy shows it larger; leaving the row hides it', async (
     await page.keyboard.press('ArrowDown');
     await expect(peek).toHaveCount(0);
 });
+
+test('an image copy is named after the first line of the text read in it', async ({page}) => {
+    await start(page);
+    await page.evaluate(() => { window.pastille.fake.ocrText = 'Facture n° 2026-118\nRéglée le 28 novembre'; });
+    await copy(page, {kind: 'image', imagePath: '/tmp/pastille/invoice.png'});
+    await expect(rows(page).first().locator('.preview')).toHaveText('Facture n° 2026-118');
+    await page.getByRole('searchbox').fill('novembre');
+    await expect(rows(page)).toHaveCount(1);
+});
+
+test('the settings say which engine reads the text of images', async ({page}) => {
+    await start(page);
+    await page.keyboard.press('ControlOrMeta+,');
+    await expect(page.getByRole('dialog', {name: 'Settings'})).toContainText('Read by Apple Vision, on this Mac');
+});
+
+test('images already in the history are read once, when the palette starts', async ({page}) => {
+    const shot = {id: 'old', kind: 'image', text: '', hash: 'h-old', createdAt: Date.now() - 60_000, imagePath: '/tmp/old.png'};
+    const blank = {...shot, id: 'blank', hash: 'h-blank', imagePath: '/tmp/blank.png', ocrText: ''};
+    await page.addInitScript(() => { (window as unknown as {seedOcr: string}).seedOcr = 'Old receipt'; });
+    await start(page, {state: {items: [shot, blank]}});
+    await expect(rows(page).filter({hasText: 'Old receipt'})).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => window.pastille.fake.ocrCalls)).toBe(1);
+});

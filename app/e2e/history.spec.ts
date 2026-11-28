@@ -21,6 +21,16 @@ test('Enter pastes the focused item, which wears the pastille', async ({page}) =
     await expect.poll(async () => (await recorded(page)).pasted.map(p => p.text)).toEqual(['alpha']);
 });
 
+test('every one of the first nine copies shows its ⌘ number, without hovering', async ({page}) => {
+    await start(page);
+    await copy(page, ...Array.from({length: 11}, (_, i) => ({text: `copy ${i}`})));
+    await page.mouse.move(0, 0);
+    const numbers = page.locator('kbd.num');
+    await expect(numbers).toHaveCount(9);
+    for (let i = 0; i < 9; i++)
+        await expect(numbers.nth(i)).toHaveCSS('opacity', '1');
+});
+
 test('the numbered shortcut pastes directly', async ({page}) => {
     await start(page);
     await copy(page, {text: 'one'}, {text: 'two'}, {text: 'three'});
@@ -74,4 +84,19 @@ test('each opening starts fresh: empty search, History, first copy', async ({pag
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await expect(page.getByRole('tab', {name: 'History'})).toHaveAttribute('aria-selected', 'true');
     await expect(rows(page)).toHaveCount(2);
+});
+
+test('copies made while the palette slept show up when it wakes, at the time they were made', async ({page}) => {
+    await page.addInitScript(() => {
+        (window as unknown as {seedInbox: unknown[]}).seedInbox = [
+            {kind: 'text', text: 'copied while asleep', hash: 'h-asleep', copiedAt: Date.now() - 10 * 60_000},
+        ];
+    });
+    await start(page);
+    await expect(rows(page).first()).toContainText('copied while asleep');
+    await expect(rows(page).first().locator('.detail')).toContainText('10 min');
+    await copy(page, {text: 'copied awake'});
+    await expect(rows(page).first()).toContainText('copied awake');
+    await expect.poll(() => page.evaluate(() => window.pastille.fake.inbox.length)).toBe(0);
+    expect((await recorded(page)).ready).toBe(1);
 });

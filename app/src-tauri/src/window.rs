@@ -9,6 +9,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Rect, WebviewWindow};
 
+use crate::wake::{self, Opening, LABEL};
+
 /// Where the palette's size is kept: <app data>/window.json.
 static SIZE_FILE: OnceLock<PathBuf> = OnceLock::new();
 const MIN_SIZE: (f64, f64) = (320.0, 360.0);
@@ -23,8 +25,15 @@ pub fn parse_size(json: &str) -> Option<(f64, f64)> {
 
 /// Gives the palette the size it had when it was last closed.
 pub fn restore_size(app: &AppHandle, dir: &Path) {
-    let file = SIZE_FILE.get_or_init(|| dir.join("window.json"));
-    let Some(w) = app.get_webview_window("main") else { return };
+    SIZE_FILE.get_or_init(|| dir.join("window.json"));
+    if let Some(w) = app.get_webview_window(LABEL) {
+        apply_saved_size(&w);
+    }
+}
+
+/// The saved size, given to a palette just created, at start or on waking up.
+pub fn apply_saved_size(w: &WebviewWindow) {
+    let Some(file) = SIZE_FILE.get() else { return };
     if let Some((width, height)) = fs::read_to_string(file).ok().as_deref().and_then(parse_size) {
         let _ = w.set_size(LogicalSize::new(width, height));
     }
@@ -55,9 +64,10 @@ fn epoch_ms() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
-/// Shows the window; the interface measures from `at` how long it took to be ready.
-fn reveal(app: &AppHandle, w: &WebviewWindow) {
-    let at = epoch_ms();
+/// Shows the window; the interface measures from `at`, when the opening was asked, how long it
+/// took to be ready, waking up included.
+fn reveal(app: &AppHandle, w: &WebviewWindow, at: u128) {
+    wake::cancel_sleep();
     if let Ok(mut t) = REVEALED_AT.lock() {
         *t = Some(Instant::now());
     }
@@ -68,20 +78,32 @@ fn reveal(app: &AppHandle, w: &WebviewWindow) {
 
 /// Opens the palette where a click on the icon opens it; centred when the icon cannot be located.
 pub fn show(app: &AppHandle) {
-    let Some(w) = app.get_webview_window("main") else { return };
-    match app.tray_by_id(crate::tray::TRAY_ID).and_then(|t| t.rect().ok().flatten()) {
-        Some(icon) => place_under(app, &w, icon),
+    let at = epoch_ms();
+    if let Some(w) = wake::loaded_or_wake(app, Some(Opening::Here), at) {
+        open(app, &w, Opening::Here, at);
+    }
+}
+
+/// Places and shows a loaded palette.
+pub fn open(app: &AppHandle, w: &WebviewWindow, opening: Opening, at: u128) {
+    let icon = match opening {
+        Opening::UnderTray(icon) => Some(icon),
+        Opening::Here => app.tray_by_id(crate::tray::TRAY_ID).and_then(|t| t.rect().ok().flatten()),
+    };
+    match icon {
+        Some(icon) => place_under(app, w, icon),
         None => {
             let _ = w.center();
         }
     }
-    reveal(app, &w);
+    reveal(app, w, at);
 }
 
 pub fn hide(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_webview_window(LABEL) {
         save_size(&w);
         let _ = w.hide();
+        wake::schedule_sleep(app);
     }
     // macOS: gives the focus back to the previous app, which receives the paste.
     #[cfg(target_os = "macos")]
@@ -94,10 +116,11 @@ pub fn forget_focus(w: &tauri::Window) {
         save_size(&webview);
     }
     let _ = w.hide();
+    wake::schedule_sleep(w.app_handle());
 }
 
 pub fn toggle(app: &AppHandle) {
-    let visible = app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false);
+    let visible = app.get_webview_window(LABEL).and_then(|w| w.is_visible().ok()).unwrap_or(false);
     if visible { hide(app) } else { show(app) }
 }
 
@@ -118,16 +141,17 @@ fn just_hidden_by_blur() -> bool {
 
 /// Drops the palette down under the menu bar icon, inside the screen.
 pub fn show_under_tray(app: &AppHandle, icon: Rect) {
-    let Some(w) = app.get_webview_window("main") else { return };
-    if w.is_visible().unwrap_or(false) {
+    if app.get_webview_window(LABEL).is_some_and(|w| w.is_visible().unwrap_or(false)) {
         hide(app);
         return;
     }
     if just_hidden_by_blur() {
         return;
     }
-    place_under(app, &w, icon);
-    reveal(app, &w);
+    let at = epoch_ms();
+    if let Some(w) = wake::loaded_or_wake(app, Some(Opening::UnderTray(icon)), at) {
+        open(app, &w, Opening::UnderTray(icon), at);
+    }
 }
 
 /// Puts the palette under the menu bar icon, centred on it and inside the screen.

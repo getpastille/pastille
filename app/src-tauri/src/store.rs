@@ -4,17 +4,19 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::{Cursor, Write};
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[cfg(test)]
 use crate::seal::MAGIC;
+use crate::inbox::Inbox;
 use crate::seal::Sealer;
 
 pub struct Store {
     pub dir: PathBuf,
     pub images: Images,
+    pub inbox: Inbox,
     sealer: Sealer,
 }
 
@@ -92,7 +94,8 @@ impl Store {
         if sealed > 0 {
             eprintln!("pastille: {sealed} images from an older version sealed");
         }
-        Ok(Self { dir, images, sealer })
+        let inbox = Inbox::new(dir.join("inbox"), sealer.clone());
+        Ok(Self { dir, images, inbox, sealer })
     }
 
     fn state_path(&self) -> PathBuf {
@@ -179,9 +182,29 @@ fn rand_key() -> [u8; 32] {
     chacha20poly1305::ChaCha20Poly1305::generate_key(&mut OsRng).into()
 }
 
+/// Which engine reads the text of images: Apple Vision on macOS, built in; tesseract elsewhere,
+/// when installed; none otherwise.
+pub fn ocr_engine() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "vision"
+    } else if Command::new("tesseract").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok() {
+        "tesseract"
+    } else {
+        "none"
+    }
+}
+
+/// The text of an image, one line per line of text; an empty string when there is none.
+#[cfg(target_os = "macos")]
+pub fn ocr(png: &[u8], _langs: &str) -> String {
+    crate::macos::recognize_text(png)
+}
+
 /// Local OCR through tesseract when installed (brew/apt); an empty string otherwise. The image
 /// goes in through stdin, so a sealed image is never written in clear for it.
+#[cfg(not(target_os = "macos"))]
 pub fn ocr(png: &[u8], langs: &str) -> String {
+    use std::io::Write;
     let child = Command::new("tesseract")
         .args(["stdin", "stdout", "-l", langs, "--psm", "3"])
         .stdin(Stdio::piped())
@@ -198,13 +221,29 @@ pub fn ocr(png: &[u8], langs: &str) -> String {
         .wait_with_output()
         .ok()
         .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().collect::<Vec<_>>().join(" "))
+        .map(|o| tidy_lines(&String::from_utf8_lossy(&o.stdout)))
         .unwrap_or_default()
+}
+
+/// One line per line of text, without blank lines or runs of spaces.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn tidy_lines(raw: &str) -> String {
+    raw.lines()
+        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ocr_text_keeps_one_line_per_line_without_blanks() {
+        assert_eq!(tidy_lines("  Facture   n° 12 \n\n Réglée\tle 28 \n"), "Facture n° 12\nRéglée le 28");
+        assert_eq!(tidy_lines(" \n "), "");
+    }
 
     fn temp_store(name: &str, key: Option<[u8; 32]>) -> Store {
         let dir = std::env::temp_dir().join(format!("pastille-store-{name}-{}", std::process::id()));

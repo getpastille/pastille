@@ -12,6 +12,7 @@ import type {Entry, Section} from './entries';
 import {TIPS, plural, type Words} from './i18n';
 import {renderOverlay} from './overlays';
 import {hidePeek, showPeek} from './peek';
+import {imageTitle} from './titles';
 import type {Item, Kind, Tab} from './types';
 
 const TABS: Tab[] = ['history', 'boards'];
@@ -136,7 +137,7 @@ function hidden(p: Palette, item: Item): boolean {
 function preview(p: Palette, item: Item): string {
     const w = p.w;
     if (hidden(p, item)) return maskSecret(item.text);
-    if (item.kind === 'image') return item.ocrText || w('kind.image');
+    if (item.kind === 'image') return imageTitle(item.ocrText) ?? w('kind.image');
     if (item.kind === 'file') return recognize(item).fileNames?.join(', ') || item.text;
     return item.text.replace(/\s+/g, ' ').trim().slice(0, 240);
 }

@@ -9,9 +9,9 @@ use std::time::Duration;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, Wry};
+use tauri::{AppHandle, Manager, Wry};
 
-use crate::window;
+use crate::{wake, window};
 
 pub const TRAY_ID: &str = "main";
 const CHECK_MS: u64 = 700;
@@ -44,12 +44,10 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("Pastille")
         .on_menu_event(|app, ev| match ev.id().as_ref() {
             "open" => window::show(app),
-            "pause" => {
-                let _ = app.emit("toggle-pause", ());
-            }
+            "pause" => wake::emit(app, "toggle-pause", serde_json::Value::Null),
             "settings" => {
                 window::show(app);
-                let _ = app.emit("open-settings", ());
+                wake::emit(app, "open-settings", serde_json::Value::Null);
             }
             "quit" => app.exit(0),
             _ => {}

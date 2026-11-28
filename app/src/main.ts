@@ -4,7 +4,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 
-import {Palette, MAC} from './controller';
+import {Palette, MAC, type OcrEngine} from './controller';
 import {words} from './i18n';
 import {command, type Overlay} from './keys';
 import {actionRows, boardRows} from './overlays';
@@ -98,17 +98,26 @@ function onKey(e: KeyboardEvent): void {
     }
 }
 
+/** The copies the Rust side kept since the last time, oldest first. */
+async function takeClips(): Promise<void> {
+    for (const clip of await invoke<Clip[]>('take_clips'))
+        p.store.addClip(clip);
+}
+
 async function main(): Promise<void> {
     await p.loadSettings();
     p.v.shortcut = await invoke<string>('open_shortcut');
+    p.v.ocrEngine = await invoke<OcrEngine>('ocr_engine');
+    p.store.ocrOn = p.v.ocrEngine !== 'none';
     p.store.onChange(schedule);
     await p.store.load();
+    await takeClips();
     p.applyRetention();
     p.syncTray();
     window.setInterval(() => p.applyRetention(), RETENTION_EVERY_MS);
     document.addEventListener('keydown', onKey);
     installPeek();
-    await listen<Clip>('clip', e => p.store.addClip(e.payload));
+    await listen('clips', () => takeClips().catch(e => console.error('pastille: copies not taken', e)));
     await listen<{at: number}>('opened', e => p.opened(e.payload?.at ?? Date.now()));
     await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
     await listen<{q: string}>('search', e => p.showSearch(e.payload.q));
@@ -119,6 +128,9 @@ async function main(): Promise<void> {
         draw();
     });
     draw();
+    // Drawn: the Rust side may show the palette now, if an opening waited for it.
+    await invoke('ready');
+    p.store.readUnreadImages().catch(e => console.error('pastille: OCR backlog', e));
 }
 
 main().catch(e => {

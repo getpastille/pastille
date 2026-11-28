@@ -6,6 +6,7 @@ import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from '../src/se
 import {TIPS, isLang, plural, words} from '../src/i18n.ts';
 import {DEFAULT_SETTINGS, allowApp, excludeApp, isPaused, median, normalizeSettings, pauseEnd} from '../src/settings.ts';
 import {flatten, historySections, itemsOf} from '../src/entries.ts';
+import {imageTitle} from '../src/titles.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     mac: true, typingElsewhere: false, queryEmpty: true, queryTextSelected: false,
@@ -150,4 +151,13 @@ test('keys: on Boards, ← and → switch boards; in History they still fold bur
     assert.deepEqual(command(press('ArrowLeft'), ctx({onBoards: true})), {kind: 'board', step: -1});
     assert.equal(command(press('ArrowRight'), ctx({onBoards: true, queryEmpty: false})), null, 'the caret moves in the search');
     assert.deepEqual(command(press('ArrowRight'), ctx()), {kind: 'unfold'});
+});
+
+test('an image is named after its first meaningful line of text', () => {
+    assert.equal(imageTitle('Facture n° 2026-118\nRéglée le 28 novembre'), 'Facture n° 2026-118');
+    assert.equal(imageTitle('•\n  |  \n  Order   summary \nTotal'), 'Order summary');
+    assert.equal(imageTitle('x'.repeat(80)), `${'x'.repeat(59)}…`);
+    assert.equal(imageTitle(''), null);
+    assert.equal(imageTitle(undefined), null);
+    assert.equal(imageTitle('— ·'), null);
 });

@@ -3,6 +3,7 @@
 //! watching with privacy filters, simulated paste, opening at login, pastille:// links.
 
 mod clipboard;
+mod inbox;
 mod login;
 mod open;
 mod seal;
@@ -11,6 +12,7 @@ mod macos;
 mod settings;
 mod store;
 mod tray;
+mod wake;
 mod window;
 
 use std::collections::HashMap;
@@ -20,7 +22,7 @@ use std::thread;
 use std::time::Duration;
 
 use enigo::{Direction, Enigo, Key, Keyboard};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -56,7 +58,15 @@ fn load_state(state: State<AppState>) -> String {
 fn save_state(state: State<AppState>, json: String, images: Vec<String>) -> Result<(), String> {
     let store = state.store.lock().map_err(|e| e.to_string())?;
     store.save(&json)?;
-    store.gc_images(&images).map(|_| ())
+    // The images of copies still waiting in the inbox are not in the history yet.
+    let keep = [images, store.inbox.image_paths()].concat();
+    store.gc_images(&keep).map(|_| ())
+}
+
+/// The copies made since the interface last took them, oldest first.
+#[tauri::command]
+fn take_clips(state: State<AppState>) -> Result<Vec<serde_json::Value>, String> {
+    Ok(state.store.lock().map_err(|e| e.to_string())?.inbox.take())
 }
 
 #[tauri::command]
@@ -94,10 +104,22 @@ fn open_shortcut(state: State<AppState>) -> String {
     state.settings().open_shortcut
 }
 
+/// Async, so it runs off the main thread: reading a large image takes up to a second.
 #[tauri::command]
-fn ocr(state: State<AppState>, path: String, langs: String) -> Result<String, String> {
+async fn ocr(state: State<'_, AppState>, path: String, langs: String) -> Result<String, String> {
     let png = images(&state)?.read_png(&path).map_err(|_| IMAGE_REFUSED.to_string())?;
     Ok(store::ocr(&png, &langs))
+}
+
+/// The interface has loaded and drawn itself.
+#[tauri::command]
+fn ready(app: AppHandle) {
+    wake::ready(&app);
+}
+
+#[tauri::command]
+fn ocr_engine() -> &'static str {
+    store::ocr_engine()
 }
 
 fn images(state: &AppState) -> Result<store::Images, String> {
@@ -243,7 +265,7 @@ fn open_link(app: &AppHandle, url: &str) {
     window::show(app);
     if let Some(query) = rest.strip_prefix("search").and_then(|r| r.split_once("q=")).map(|(_, q)| q) {
         let q = percent_decode(query.split('&').next().unwrap_or(""));
-        let _ = app.emit("search", serde_json::json!({ "q": q }));
+        wake::emit(app, "search", serde_json::json!({ "q": q }));
     }
 }
 
@@ -275,7 +297,7 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let store = Store::open(dir.clone(), store::history_key())?;
     let current = settings::load(&dir);
     let rules = Arc::new(RwLock::new(CaptureRules { paused_until: current.paused_until, excluded: current.excluded_bundles() }));
-    clipboard::spawn_watcher(app.handle().clone(), store.images.clone(), rules.clone());
+    clipboard::spawn_watcher(app.handle().clone(), store.images.clone(), store.inbox.clone(), rules.clone());
     if let Err(e) = login::apply(current.open_at_login) {
         eprintln!("pastille: open at login: {e}");
     }
@@ -319,6 +341,10 @@ pub fn run() {
         .register_uri_scheme_protocol("pimg", |ctx, request| serve_image(ctx.app_handle(), &request))
         .setup(start)
         .on_window_event(|window, event| {
+            if let WindowEvent::Destroyed = event {
+                wake::note_destroyed();
+                return;
+            }
             if let WindowEvent::Focused(false) = event {
                 if !window::should_hide_on_blur() {
                     return;
@@ -332,11 +358,14 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
+            take_clips,
             load_settings,
             save_settings,
             open_shortcut,
             open_source,
             ocr,
+            ocr_engine,
+            ready,
             accessibility_status,
             open_accessibility_settings,
             copy,
@@ -346,8 +375,15 @@ pub fn run() {
             tray_state,
             report_open
         ])
-        .run(tauri::generate_context!())
-        .expect("pastille: could not start");
+        .build(tauri::generate_context!())
+        .expect("pastille: could not start")
+        .run(|_app, event| {
+            // The palette's window is let go while it sleeps: that is not a reason to quit.
+            // Quit from the menu asks with an exit code, and goes through.
+            if let RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
+            }
+        });
 }
 
 #[cfg(test)]

@@ -42,7 +42,11 @@ export interface ViewState {
     openTimes: number[];
     /** The shortcut that opens the palette. */
     shortcut: string;
+    /** What reads the text of images, as the Rust side reports it. */
+    ocrEngine: OcrEngine;
 }
+
+export type OcrEngine = 'vision' | 'tesseract' | 'none';
 
 const today = () => new Date().toDateString();
 
@@ -53,7 +57,7 @@ export class Palette {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS, unfolded: new Set(),
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, boardOnly: false, boardGoto: false,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
-        openTimes: [], shortcut: '',
+        openTimes: [], shortcut: '', ocrEngine: 'none',
     };
     sections: Section[] = [];
     entries: Entry[] = [];

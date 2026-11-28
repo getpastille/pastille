@@ -99,8 +99,8 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview.mono { font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
 .detail { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.num { flex: none; opacity: 0; }
-.row.focused .num { opacity: 1; }
+.num { flex: none; color: var(--faint); }
+.row.focused .num { color: var(--muted); }
 
 .empty { text-align: center; padding: 48px 28px; color: var(--muted); }
 .empty strong { display: block; color: var(--fg); font-weight: 600; margin-bottom: 4px; }

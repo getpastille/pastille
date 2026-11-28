@@ -158,6 +158,8 @@ function settingsSheet(p: Palette): HTMLElement {
             toggleField(p, 'hideSecrets', w('settings.hideSecrets')),
             toggleField(p, 'openAtLogin', w('settings.openAtLogin')),
             h('div', {class: 'field stacked'}, h('span', {class: 'label'}, w('settings.excluded')), excluded),
+            h('div', {class: 'field stacked'}, h('span', {class: 'label'}, w('settings.ocr')),
+                h('p', {class: 'muted'}, w(`ocr.${p.v.ocrEngine}`))),
             h('p', {class: 'muted speed'}, speed === null
                 ? w('settings.speedUnknown')
                 : w('settings.speed', {ms: speed, n: p.v.openTimes.length}))));

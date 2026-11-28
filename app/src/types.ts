@@ -13,6 +13,8 @@ export interface Clip {
     files?: string[];
     app?: SourceApp;
     source?: Source;
+    /** When it was copied (ms since the epoch); the interface may take it much later. */
+    copiedAt?: number;
 }
 
 export type Tab = 'history' | 'boards';

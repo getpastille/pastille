@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter};
 
+use crate::inbox::Inbox;
 use crate::settings::SourceApp;
 use crate::store::Images;
 
@@ -213,8 +214,26 @@ struct Watcher {
     app: AppHandle,
     clipboard: Clipboard,
     images: Images,
+    inbox: Inbox,
     rules: Arc<RwLock<CaptureRules>>,
     last_hash: String,
+}
+
+impl Watcher {
+    /// Leaves the copy, with the time it was made, for the interface, and tells it there is one.
+    fn deliver(&self, clip: &Clip) {
+        let mut value = match serde_json::to_value(clip) {
+            Ok(v) => v,
+            Err(e) => return eprintln!("pastille: copy not kept: {e}"),
+        };
+        value["copiedAt"] = now_ms().into();
+        match self.inbox.push(value) {
+            Ok(()) => {
+                let _ = self.app.emit("clips", ());
+            }
+            Err(e) => eprintln!("pastille: copy not kept: {e}"),
+        }
+    }
 }
 
 impl ClipboardHandler for Watcher {
@@ -231,7 +250,7 @@ impl ClipboardHandler for Watcher {
         if let Some(clip) = read_clip(&mut self.clipboard, &self.images, snap) {
             if clip.hash != self.last_hash {
                 self.last_hash = clip.hash.clone();
-                let _ = self.app.emit("clip", &clip);
+                self.deliver(&clip);
             }
         }
         CallbackResult::Next
@@ -244,13 +263,13 @@ impl ClipboardHandler for Watcher {
 }
 
 /// Watches in a thread of its own (macOS: NSPasteboard.changeCount).
-pub fn spawn_watcher(app: AppHandle, images: Images, rules: Arc<RwLock<CaptureRules>>) {
+pub fn spawn_watcher(app: AppHandle, images: Images, inbox: Inbox, rules: Arc<RwLock<CaptureRules>>) {
     thread::spawn(move || {
         let clipboard = match Clipboard::new() {
             Ok(c) => c,
             Err(e) => return eprintln!("pastille: clipboard unavailable: {e}"),
         };
-        let handler = Watcher { app, clipboard, images, rules, last_hash: String::new() };
+        let handler = Watcher { app, clipboard, images, inbox, rules, last_hash: String::new() };
         match Master::new(handler) {
             Ok(mut master) => {
                 if let Err(e) = master.run() {

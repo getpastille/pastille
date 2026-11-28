@@ -1,0 +1,6 @@
+<!-- Shown for a moment after each paste. Same grid as tray.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <rect x="8" y="5" width="22" height="16" rx="4" fill="none" stroke="#000" stroke-width="2" opacity=".45"/>
+  <rect x="4" y="13" width="28" height="19" rx="5" fill="none" stroke="#000" stroke-width="2.5"/>
+  <path d="M12 22.5l4 4 8-8" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

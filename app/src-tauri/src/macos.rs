@@ -11,7 +11,9 @@ use objc2_app_kit::{
     NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeHTML, NSPasteboardTypeRTF, NSPasteboardTypeString,
     NSPasteboardWriting, NSWorkspace,
 };
-use objc2_foundation::{NSArray, NSData, NSLocale, NSString, NSURL};
+use objc2::AllocAnyThread;
+use objc2_foundation::{NSArray, NSData, NSDictionary, NSLocale, NSString, NSURL};
+use objc2_vision::{VNImageRequestHandler, VNRecognizeTextRequest, VNRequest, VNRequestTextRecognitionLevel};
 
 use crate::clipboard::{PasteContent, Snapshot, Source};
 use crate::settings::SourceApp;
@@ -25,6 +27,9 @@ const ACCESSIBILITY_PANE: &str = "x-apple.systempreferences:com.apple.preference
 const CHROMIUM_SOURCE_URL: &str = "org.chromium.source-url";
 /// The title Safari and others record next to a copied link.
 const URL_NAME: &str = "public.url-name";
+
+/// The languages Apple Vision reads, most likely first.
+const OCR_LANGUAGES: [&str; 2] = ["fr-FR", "en-US"];
 
 type CFTypeRef = *const c_void;
 
@@ -85,6 +90,35 @@ pub fn accessibility_trusted() -> bool {
 
 pub fn open_accessibility_settings() -> Result<(), String> {
     Command::new("open").arg(ACCESSIBILITY_PANE).status().map_err(|e| e.to_string()).map(|_| ())
+}
+
+/// The text of an image, read on this Mac by Apple Vision: one line per line of text, in reading
+/// order. Empty when there is none or the image cannot be read.
+pub fn recognize_text(png: &[u8]) -> String {
+    objc2::rc::autoreleasepool(|_| {
+        let request = VNRecognizeTextRequest::new();
+        request.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
+        request.setUsesLanguageCorrection(true);
+        let langs = OCR_LANGUAGES.map(NSString::from_str);
+        request.setRecognitionLanguages(&NSArray::from_retained_slice(&langs));
+        let handler = VNImageRequestHandler::initWithData_options(
+            VNImageRequestHandler::alloc(),
+            &NSData::with_bytes(png),
+            &NSDictionary::new(),
+        );
+        let generic: &VNRequest = &request;
+        if handler.performRequests_error(&NSArray::from_slice(&[generic])).is_err() {
+            return String::new();
+        }
+        let Some(results) = request.results() else { return String::new() };
+        results
+            .iter()
+            .filter_map(|o| o.topCandidates(1).firstObject().map(|t| t.string().to_string()))
+            .map(|line| line.trim().to_string())
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
 }
 
 /// The languages chosen in System Settings, most preferred first (e.g. "fr-FR").
@@ -210,6 +244,21 @@ mod tests {
 
     fn text(s: &str) -> PasteContent {
         PasteContent { text: s.into(), ..PasteContent::default() }
+    }
+
+    #[test]
+    fn apple_vision_reads_the_text_of_an_image_line_by_line() {
+        let png = include_bytes!("../tests/fixtures/ocr-text.png");
+        let text = recognize_text(png);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text:?}");
+        assert!(lines[0].contains("Facture") && lines[0].contains("2026-118"), "{text:?}");
+        assert!(lines[1].contains("novembre"), "{text:?}");
+    }
+
+    #[test]
+    fn an_unreadable_image_gives_no_text() {
+        assert_eq!(recognize_text(b"not an image"), "");
     }
 
     #[test]

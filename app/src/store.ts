@@ -110,18 +110,30 @@ export class Store {
 
     addClip(clip: Clip): void {
         const kind = clip.kind === 'text' ? classify({text: clip.text}) : clip.kind;
-        const item: Item = {...clip, kind, id: crypto.randomUUID(), createdAt: Date.now()};
+        const {copiedAt, ...rest} = clip;
+        const item: Item = {...rest, kind, id: crypto.randomUUID(), createdAt: copiedAt ?? Date.now()};
         const known = this.state.items.some(i => i.hash === item.hash);
         this.update(M.addItem(this.state, item, HISTORY_SIZE));
         if (item.kind === 'image' && item.imagePath && !known)
             this.runOcr(this.state.items[0]);
     }
 
+    /** Whether an engine reads images; off, nothing is marked as read, so a later engine reads all. */
+    ocrOn = false;
+
+    /** Reads, one at a time, the images never read: an empty text marks one read without text. */
+    async readUnreadImages(): Promise<void> {
+        const unread = this.state.items.filter(i => i.kind === 'image' && i.imagePath && i.ocrText === undefined);
+        for (const item of unread)
+            await this.runOcr(item);
+    }
+
     private async runOcr(item: Item): Promise<void> {
+        if (!this.ocrOn)
+            return;
         try {
             const text = await invoke<string>('ocr', {path: item.imagePath, langs: OCR_LANGS});
-            if (text)
-                this.update(M.setOcr(this.state, item.id, text));
+            this.update(M.setOcr(this.state, item.id, text));
         } catch (e) {
             console.error('pastille: OCR failed', e);
         }
