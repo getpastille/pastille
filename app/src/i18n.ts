@@ -78,8 +78,6 @@ const en = {
     'access.title': 'Allow pasting',
     'access.text': 'Pastille pastes by pressing ⌘V for you in the app you were using. macOS asks you to allow this once, under Privacy & Security, Accessibility.',
     'access.open': 'Open Settings', 'access.copy': 'Copy only', 'access.waiting': 'Waiting for the permission…',
-    'tray.open': 'Open Pastille', 'tray.pause': 'Pause for an hour', 'tray.resume': 'Resume recording',
-    'tray.settings': 'Settings…', 'tray.quit': 'Quit Pastille',
     'error.start': 'Pastille could not start: {error}',
 };
 
@@ -159,8 +157,6 @@ const fr: Record<Key, string> = {
     'access.title': 'Autoriser le collage',
     'access.text': 'Pastille colle en appuyant sur ⌘V à votre place dans l’app où vous étiez. macOS demande de l’autoriser une fois, dans Confidentialité et sécurité, Accessibilité.',
     'access.open': 'Ouvrir les Réglages', 'access.copy': 'Copier seulement', 'access.waiting': 'En attente de l’autorisation…',
-    'tray.open': 'Ouvrir Pastille', 'tray.pause': 'Pause d’une heure', 'tray.resume': 'Reprendre',
-    'tray.settings': 'Réglages…', 'tray.quit': 'Quitter Pastille',
     'error.start': 'Pastille n’a pas pu démarrer : {error}',
 };
 

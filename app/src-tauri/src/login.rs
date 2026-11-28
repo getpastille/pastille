@@ -21,8 +21,14 @@ fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-/// The LaunchAgent for an executable: start at login, restart after a crash, never after a quit.
-pub fn plist(executable: &str) -> String {
+/// Where Pastille's messages go when launchd starts it: ~/Library/Logs/Pastille.log.
+pub fn log_path() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| Path::new(&home).join("Library/Logs/Pastille.log"))
+}
+
+/// The LaunchAgent for an executable: start at login, restart after a crash, never after a quit;
+/// what it reports goes to `log`.
+pub fn plist(executable: &str, log: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -46,10 +52,13 @@ pub fn plist(executable: &str) -> String {
   <integer>5</integer>
   <key>ProcessType</key>
   <string>Interactive</string>
+  <key>StandardErrorPath</key>
+  <string>{}</string>
 </dict>
 </plist>
 "#,
-        xml_escape(executable)
+        xml_escape(executable),
+        xml_escape(log)
     )
 }
 
@@ -65,7 +74,7 @@ pub fn apply(enabled: bool) -> Result<(), String> {
     if !cfg!(target_os = "macos") {
         return Ok(());
     }
-    let (Some(path), Some(dir)) = (plist_path(), agents_dir()) else { return Ok(()) };
+    let (Some(path), Some(dir), Some(log)) = (plist_path(), agents_dir(), log_path()) else { return Ok(()) };
     if let Ok(legacy) = fs::metadata(dir.join(LEGACY_PLIST)) {
         if legacy.is_file() {
             let _ = fs::remove_file(dir.join(LEGACY_PLIST));
@@ -78,7 +87,7 @@ pub fn apply(enabled: bool) -> Result<(), String> {
         };
     }
     let Some(exe) = installed_executable() else { return Ok(()) };
-    let wanted = plist(&exe);
+    let wanted = plist(&exe, &log.to_string_lossy());
     if fs::read_to_string(&path).ok().as_deref() == Some(wanted.as_str()) {
         return Ok(());
     }
@@ -92,7 +101,7 @@ mod tests {
 
     #[test]
     fn plist_restarts_after_a_crash_only() {
-        let p = plist("/Applications/Pastille.app/Contents/MacOS/Pastille");
+        let p = plist("/Applications/Pastille.app/Contents/MacOS/Pastille", "/Users/me/Library/Logs/Pastille.log");
         assert!(p.contains("<string>/Applications/Pastille.app/Contents/MacOS/Pastille</string>"));
         assert!(p.contains("<key>SuccessfulExit</key>\n    <false/>"));
         assert!(p.contains("<key>RunAtLoad</key>\n  <true/>"));
@@ -100,7 +109,14 @@ mod tests {
     }
 
     #[test]
+    fn what_pastille_reports_goes_to_its_log() {
+        let p = plist("/x", "/Users/me/Library/Logs/Pastille.log");
+        assert!(p.contains("<key>StandardErrorPath</key>\n  <string>/Users/me/Library/Logs/Pastille.log</string>"));
+    }
+
+    #[test]
     fn paths_are_escaped() {
-        assert!(plist("/A & B/<x>").contains("/A &amp; B/&lt;x&gt;"));
+        assert!(plist("/A & B/<x>", "/l").contains("/A &amp; B/&lt;x&gt;"));
+        assert!(plist("/x", "/L & M/p.log").contains("/L &amp; M/p.log"));
     }
 }

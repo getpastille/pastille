@@ -86,17 +86,17 @@ test('each opening starts fresh: empty search, History, first copy', async ({pag
     await expect(rows(page)).toHaveCount(2);
 });
 
-test('copies made while the palette slept show up when it wakes, at the time they were made', async ({page}) => {
+test('copies made before the interface loads show up at the time they were made', async ({page}) => {
     await page.addInitScript(() => {
         (window as unknown as {seedInbox: unknown[]}).seedInbox = [
-            {kind: 'text', text: 'copied while asleep', hash: 'h-asleep', copiedAt: Date.now() - 10 * 60_000},
+            {kind: 'text', text: 'copied before', hash: 'h-before', copiedAt: Date.now() - 10 * 60_000},
         ];
     });
     await start(page);
-    await expect(rows(page).first()).toContainText('copied while asleep');
+    await expect(rows(page).first()).toContainText('copied before');
     await expect(rows(page).first().locator('.detail')).toContainText('10 min');
-    await copy(page, {text: 'copied awake'});
-    await expect(rows(page).first()).toContainText('copied awake');
+    await copy(page, {text: 'copied after'});
+    await expect(rows(page).first()).toContainText('copied after');
     await expect.poll(() => page.evaluate(() => window.pastille.fake.inbox.length)).toBe(0);
     expect((await recorded(page)).ready).toBe(1);
 });

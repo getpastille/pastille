@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Rect, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, Rect, WebviewWindow};
 
-use crate::wake::{self, Opening, LABEL};
+use crate::interface::{self, LABEL};
 
 /// Where the palette's size is kept: <app data>/window.json.
 static SIZE_FILE: OnceLock<PathBuf> = OnceLock::new();
@@ -31,8 +31,8 @@ pub fn restore_size(app: &AppHandle, dir: &Path) {
     }
 }
 
-/// The saved size, given to a palette just created, at start or on waking up.
-pub fn apply_saved_size(w: &WebviewWindow) {
+/// The saved size, given to the palette at start.
+fn apply_saved_size(w: &WebviewWindow) {
     let Some(file) = SIZE_FILE.get() else { return };
     if let Some((width, height)) = fs::read_to_string(file).ok().as_deref().and_then(parse_size) {
         let _ = w.set_size(LogicalSize::new(width, height));
@@ -67,25 +67,30 @@ fn epoch_ms() -> u128 {
 /// Shows the window; the interface measures from `at`, when the opening was asked, how long it
 /// took to be ready, waking up included.
 fn reveal(app: &AppHandle, w: &WebviewWindow, at: u128) {
-    wake::cancel_sleep();
     if let Ok(mut t) = REVEALED_AT.lock() {
         *t = Some(Instant::now());
     }
     let _ = w.show();
     let _ = w.set_focus();
-    let _ = app.emit("opened", serde_json::json!({ "at": at }));
+    interface::emit(app, "opened", serde_json::json!({ "at": at }));
 }
 
 /// Opens the palette where a click on the icon opens it; centred when the icon cannot be located.
 pub fn show(app: &AppHandle) {
-    let at = epoch_ms();
-    if let Some(w) = wake::loaded_or_wake(app, Some(Opening::Here), at) {
-        open(app, &w, Opening::Here, at);
+    if let Some(w) = app.get_webview_window(LABEL) {
+        open(app, &w, Opening::Here, epoch_ms());
     }
 }
 
-/// Places and shows a loaded palette.
-pub fn open(app: &AppHandle, w: &WebviewWindow, opening: Opening, at: u128) {
+/// Where the palette opens: centred, or under the menu bar icon.
+#[derive(Clone, Copy)]
+enum Opening {
+    Here,
+    UnderTray(Rect),
+}
+
+/// Places and shows the palette.
+fn open(app: &AppHandle, w: &WebviewWindow, opening: Opening, at: u128) {
     let icon = match opening {
         Opening::UnderTray(icon) => Some(icon),
         Opening::Here => app.tray_by_id(crate::tray::TRAY_ID).and_then(|t| t.rect().ok().flatten()),
@@ -103,7 +108,6 @@ pub fn hide(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
         save_size(&w);
         let _ = w.hide();
-        wake::schedule_sleep(app);
     }
     // macOS: gives the focus back to the previous app, which receives the paste.
     #[cfg(target_os = "macos")]
@@ -116,7 +120,6 @@ pub fn forget_focus(w: &tauri::Window) {
         save_size(&webview);
     }
     let _ = w.hide();
-    wake::schedule_sleep(w.app_handle());
 }
 
 pub fn toggle(app: &AppHandle) {
@@ -148,9 +151,8 @@ pub fn show_under_tray(app: &AppHandle, icon: Rect) {
     if just_hidden_by_blur() {
         return;
     }
-    let at = epoch_ms();
-    if let Some(w) = wake::loaded_or_wake(app, Some(Opening::UnderTray(icon)), at) {
-        open(app, &w, Opening::UnderTray(icon), at);
+    if let Some(w) = app.get_webview_window(LABEL) {
+        open(app, &w, Opening::UnderTray(icon), epoch_ms());
     }
 }
 

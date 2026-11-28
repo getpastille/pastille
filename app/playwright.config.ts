@@ -4,6 +4,8 @@ import {defineConfig, devices} from '@playwright/test';
 export default defineConfig({
     testDir: 'e2e',
     fullyParallel: true,
+    // Each worker is a whole browser: on a laptop, more of them starve the rest of the machine.
+    workers: process.env.CI ? undefined : 2,
     reporter: process.env.CI ? 'github' : 'list',
     use: {
         baseURL: 'http://localhost:1420',

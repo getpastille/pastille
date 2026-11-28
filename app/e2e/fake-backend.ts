@@ -59,7 +59,6 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
     case 'copy': fake.recorded.copied.push(args.clip as PasteContent); return null;
     case 'hide_window': fake.recorded.hidden += 1; return null;
     case 'tray_state': fake.recorded.tray.push(args); return null;
-    case 'tray_labels': return null;
     case 'report_open': fake.recorded.slowOpens.push(Number(args.ms)); return null;
     case 'ocr': fake.ocrCalls += 1; return fake.ocrText;
     case 'ocr_engine': return 'vision';

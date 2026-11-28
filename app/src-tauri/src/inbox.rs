@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-//! The copies waiting for the interface. The history lives in the interface, which sleeps when the
-//! palette has been closed for a while: copies made meanwhile wait here, sealed like the history,
-//! and the interface takes them all when it is told there are some, or when it wakes up.
+//! The copies waiting for the interface. The history lives in the interface, which loads only at
+//! the first opening after login: copies made before wait here, sealed like the history, with
+//! the time they were made. The interface takes them all when it loads, and each new one as it
+//! is told there is one.
 
 use std::fs;
 use std::path::PathBuf;

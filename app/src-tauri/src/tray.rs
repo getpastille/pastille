@@ -2,7 +2,6 @@
 //! The menu bar icon: a template glyph that follows the theme, a check after each paste, and a
 //! short menu.
 
-use std::collections::HashMap;
 use std::thread;
 use std::time::Duration;
 
@@ -11,7 +10,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
-use crate::{wake, window};
+use crate::{interface, window};
 
 pub const TRAY_ID: &str = "main";
 const CHECK_MS: u64 = 700;
@@ -44,10 +43,10 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("Pastille")
         .on_menu_event(|app, ev| match ev.id().as_ref() {
             "open" => window::show(app),
-            "pause" => wake::emit(app, "toggle-pause", serde_json::Value::Null),
+            "pause" => crate::toggle_pause(app),
             "settings" => {
                 window::show(app);
-                wake::emit(app, "open-settings", serde_json::Value::Null);
+                interface::emit(app, "open-settings", serde_json::Value::Null);
             }
             "quit" => app.exit(0),
             _ => {}
@@ -66,14 +65,24 @@ fn tray(app: &AppHandle) -> Option<TrayIcon> {
     app.tray_by_id(TRAY_ID)
 }
 
-pub fn set_labels(app: &AppHandle, labels: &HashMap<String, String>) -> Result<(), String> {
+/// The menu entries in the interface's language: open, pause or resume, settings, quit. The Rust
+/// side keeps them, so they are right even while the interface sleeps.
+fn labels(lang: &str, paused: bool) -> [&'static str; 4] {
+    match (lang, paused) {
+        ("fr", false) => ["Ouvrir Pastille", "Pause d’une heure", "Réglages…", "Quitter Pastille"],
+        ("fr", true) => ["Ouvrir Pastille", "Reprendre", "Réglages…", "Quitter Pastille"],
+        (_, false) => ["Open Pastille", "Pause for an hour", "Settings…", "Quit Pastille"],
+        (_, true) => ["Open Pastille", "Resume recording", "Settings…", "Quit Pastille"],
+    }
+}
+
+pub fn set_labels(app: &AppHandle, lang: &str, paused: bool) {
     let items = app.state::<TrayItems>();
-    for (key, item) in [("open", &items.open), ("pause", &items.pause), ("settings", &items.settings), ("quit", &items.quit)] {
-        if let Some(text) = labels.get(key) {
-            item.set_text(text).map_err(|e| e.to_string())?;
+    for (item, text) in [&items.open, &items.pause, &items.settings, &items.quit].into_iter().zip(labels(lang, paused)) {
+        if let Err(e) = item.set_text(text) {
+            eprintln!("pastille: menu entry not renamed: {e}");
         }
     }
-    Ok(())
 }
 
 /// Shows a check for a moment after a paste.
@@ -90,4 +99,16 @@ pub fn show_pasted(app: &AppHandle) -> Result<(), String> {
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::labels;
+
+    #[test]
+    fn the_menu_speaks_the_interface_language_and_offers_what_the_pause_allows() {
+        assert_eq!(labels("en", false), ["Open Pastille", "Pause for an hour", "Settings…", "Quit Pastille"]);
+        assert_eq!(labels("fr", true), ["Ouvrir Pastille", "Reprendre", "Réglages…", "Quitter Pastille"]);
+        assert_eq!(labels("de", false), labels("en", false));
+    }
 }

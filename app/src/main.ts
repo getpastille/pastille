@@ -113,7 +113,6 @@ async function main(): Promise<void> {
     await p.store.load();
     await takeClips();
     p.applyRetention();
-    p.syncTray();
     window.setInterval(() => p.applyRetention(), RETENTION_EVERY_MS);
     document.addEventListener('keydown', onKey);
     installPeek();
@@ -122,7 +121,11 @@ async function main(): Promise<void> {
     await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
     await listen<{q: string}>('search', e => p.showSearch(e.payload.q));
     await listen('open-settings', () => p.open('settings'));
-    await listen('toggle-pause', () => p.togglePause());
+    // The menu's pause is done on the Rust side, which may run it before the interface loads.
+    await listen('settings-changed', async () => {
+        await p.loadSettings();
+        draw();
+    });
     await listen('shortcuts-changed', async () => {
         p.v.shortcut = await invoke<string>('open_shortcut');
         draw();

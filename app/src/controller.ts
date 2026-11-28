@@ -122,21 +122,11 @@ export class Palette {
             console.error('pastille: settings not saved', e);
         }
         this.applyRetention();
-        this.syncTray();
         this.redraw();
     }
 
     applyRetention(): void {
         this.store.applyRetention({keepDays: this.settings.keepDays, hideSecrets: this.settings.hideSecrets});
-    }
-
-    syncTray(): void {
-        const w = this.w;
-        const labels = {
-            open: w('tray.open'), pause: this.paused ? w('tray.resume') : w('tray.pause'),
-            settings: w('tray.settings'), quit: w('tray.quit'),
-        };
-        invoke('tray_labels', {labels}).catch(e => console.error('pastille: tray labels', e));
     }
 
     /** Shows a check in the menu bar for a moment after a paste. */
@@ -173,6 +163,8 @@ export class Palette {
         requestAnimationFrame(() => {
             const ms = Math.max(0, Date.now() - at);
             this.v.openTimes = [...this.v.openTimes, ms].slice(-OPEN_SAMPLES);
+            // The settings may already be open, showing the opening times.
+            this.redraw();
             if (ms > SLOW_OPEN_MS)
                 invoke('report_open', {ms}).catch(e => console.error('pastille: report', e));
         });
@@ -472,7 +464,7 @@ export class Palette {
         const until = pauseEnd(pause, Date.now());
         this.saveSettings({...this.settings, pausedUntil: until});
         clearTimeout(this.pauseTimer);
-        this.pauseTimer = window.setTimeout(() => { this.syncTray(); this.redraw(); }, until - Date.now() + 1000);
+        this.pauseTimer = window.setTimeout(() => this.redraw(), until - Date.now() + 1000);
         this.flash(this.w('flash.paused', {time: this.pausedUntilText()}));
     }
 
@@ -480,12 +472,6 @@ export class Palette {
         clearTimeout(this.pauseTimer);
         this.saveSettings({...this.settings, pausedUntil: 0});
         this.flash(this.w('flash.resumed'));
-    }
-
-    /** The menu bar's entry: a pause of one hour, or recording again. */
-    togglePause(): void {
-        if (this.paused) this.resume();
-        else this.pause('1h');
     }
 
     run(c: Command): void {

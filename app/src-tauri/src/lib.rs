@@ -4,6 +4,7 @@
 
 mod clipboard;
 mod inbox;
+mod interface;
 mod login;
 mod open;
 mod seal;
@@ -12,10 +13,8 @@ mod macos;
 mod settings;
 mod store;
 mod tray;
-mod wake;
 mod window;
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
@@ -77,19 +76,57 @@ fn load_settings(state: State<AppState>) -> Settings {
 /// Saves the settings and applies at once what acts outside the interface.
 #[tauri::command]
 fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> Result<Settings, String> {
+    store_settings(&app, &state, settings)
+}
+
+/// The pause the menu offers, in milliseconds.
+const MENU_PAUSE_MS: u64 = 3_600_000;
+
+/// The menu's pause: an hour without recording, or recording again. Done here, so that it works
+/// before the interface has loaded; the interface reads the settings when it loads.
+pub(crate) fn toggle_pause(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let current = state.settings();
+    let now = clipboard::now_ms();
+    let paused_until = if current.paused_until > now { 0 } else { now + MENU_PAUSE_MS };
+    if let Err(e) = store_settings(app, &state, Settings { paused_until, ..current }) {
+        eprintln!("pastille: pause not saved: {e}");
+    }
+    interface::notify(app, "settings-changed");
+}
+
+/// Names the menu entries for these settings, and names them again when their pause ends.
+fn apply_tray(app: &AppHandle, settings: &Settings) {
+    let now = clipboard::now_ms();
+    let paused = settings.paused_until > now;
+    tray::set_labels(app, &settings.lang, paused);
+    if paused {
+        let (app, until) = (app.clone(), settings.paused_until);
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(until - now + 500));
+            let current = app.state::<AppState>().settings();
+            if current.paused_until == until {
+                tray::set_labels(&app, &current.lang, false);
+            }
+        });
+    }
+}
+
+fn store_settings(app: &AppHandle, state: &AppState, settings: Settings) -> Result<Settings, String> {
     let next = settings.validated();
     let previous = state.settings();
     settings::save(&state.dir, &next)?;
     if next.open_shortcut != previous.open_shortcut {
-        if let Err(e) = register_open(&app, &next.open_shortcut, Some(&previous.open_shortcut)) {
+        if let Err(e) = register_open(app, &next.open_shortcut, Some(&previous.open_shortcut)) {
             eprintln!("pastille: shortcut {}: {e}", next.open_shortcut);
         }
     }
-    apply_capture(&state, &next);
+    apply_capture(state, &next);
     if let Err(e) = login::apply(next.open_at_login) {
         eprintln!("pastille: open at login: {e}");
     }
     *state.settings.lock().map_err(|e| e.to_string())? = next.clone();
+    apply_tray(app, &next);
     Ok(next)
 }
 
@@ -114,7 +151,7 @@ async fn ocr(state: State<'_, AppState>, path: String, langs: String) -> Result<
 /// The interface has loaded and drawn itself.
 #[tauri::command]
 fn ready(app: AppHandle) {
-    wake::ready(&app);
+    interface::ready(&app);
 }
 
 #[tauri::command]
@@ -209,11 +246,6 @@ fn hide_window(app: AppHandle) {
 }
 
 #[tauri::command]
-fn tray_labels(app: AppHandle, labels: HashMap<String, String>) -> Result<(), String> {
-    tray::set_labels(&app, &labels)
-}
-
-#[tauri::command]
 fn tray_state(app: AppHandle, pasted: bool) -> Result<(), String> {
     if pasted { tray::show_pasted(&app) } else { Ok(()) }
 }
@@ -265,7 +297,7 @@ fn open_link(app: &AppHandle, url: &str) {
     window::show(app);
     if let Some(query) = rest.strip_prefix("search").and_then(|r| r.split_once("q=")).map(|(_, q)| q) {
         let q = percent_decode(query.split('&').next().unwrap_or(""));
-        wake::emit(app, "search", serde_json::json!({ "q": q }));
+        interface::emit(app, "search", serde_json::json!({ "q": q }));
     }
 }
 
@@ -306,6 +338,7 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState { store: Mutex::new(store), dir, settings: Mutex::new(current), rules });
 
     tray::setup(app.handle())?;
+    apply_tray(app.handle(), &app.state::<AppState>().settings());
     if let Err(e) = register_open(app.handle(), &shortcut, None) {
         eprintln!("pastille: shortcut {shortcut}: {e}");
     }
@@ -341,10 +374,6 @@ pub fn run() {
         .register_uri_scheme_protocol("pimg", |ctx, request| serve_image(ctx.app_handle(), &request))
         .setup(start)
         .on_window_event(|window, event| {
-            if let WindowEvent::Destroyed = event {
-                wake::note_destroyed();
-                return;
-            }
             if let WindowEvent::Focused(false) = event {
                 if !window::should_hide_on_blur() {
                     return;
@@ -371,7 +400,6 @@ pub fn run() {
             copy,
             paste,
             hide_window,
-            tray_labels,
             tray_state,
             report_open
         ])
