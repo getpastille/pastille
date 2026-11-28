@@ -19,11 +19,18 @@ import Testing
     #expect(p.contains("--hidden"))
 }
 
-@Test func settingsComeFromTheEngineNormalised() throws {
-    let engine = try bundledEngine()
-    try engine.load(stateJSON: "", settingsJSON: #"{"lang":"de","keepDays":3,"excludedApps":[{"name":"Bank","bundle":"com.bank"}]}"#)
-    let s = try Settings.decode(try engine.settingsJSON())
+@MainActor @Test func settingsAreNormalisedByThePaletteBeforeTheyAreSaved() throws {
+    let backend = FakeBackend()
+    backend.settings = ["lang": "de", "keepDays": 3, "excludedApps": [["name": "Bank", "bundle": "com.bank"]]]
+    let host = try startedHost(backend)
+    settle()
+    let s = try host.settings().settings
     #expect(s.lang == "en" && s.keepDays == 0 && s.openShortcut == "Cmd+Shift+V")
     #expect(s.captureRules.excluded == ["com.bank"])
+    var next = s
+    next.lang = "fr"
+    host.saveSettings(next)
+    settle()
+    #expect(backend.settings["lang"] as? String == "fr")
     #expect(prettyShortcut("Cmd+Shift+V") == "⌘⇧V")
 }

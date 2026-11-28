@@ -8,14 +8,13 @@ import {describeFilters} from '@clipdeck/core/query';
 import {MOD, type Palette} from './controller';
 import {h, icon} from './dom';
 import type {Entry, Section} from './entries';
-import {TIPS, plural, type Words} from './i18n';
 import {renderOverlay} from './overlays';
 import {hidePeek, showPeek} from './peek';
-import {ago, rowDetail, rowTitle, sectionTitle} from './rowtext';
+import {rowDetail, rowTitle, sectionTitle} from './rowtext';
+import {SAVED_MARK, burstWords, emptyMessage, numberKey as numberLabel, statusText} from './viewmodel';
 import type {Item, Kind, Tab} from './types';
 
 const TABS: Tab[] = ['history', 'boards'];
-const SAVED_MARK = '⌕ ';
 export const NEW_BOARD = '__new__';
 
 export const pretty = (accel: string) => accel
@@ -104,13 +103,7 @@ function list(p: Palette): HTMLElement {
 }
 
 function empty(p: Palette): HTMLElement {
-    const w = p.w;
-    const saved = p.v.tab === 'boards' ? p.store.activeBoard.query : undefined;
-    const [title, text] = p.v.query.trim()
-        ? [w('empty.search'), w('empty.searchText', {q: p.v.query})]
-        : p.v.tab === 'history' ? [w('empty.history'), w('empty.historyText')]
-            : typeof saved === 'string' ? [w('empty.saved'), w('empty.savedText', {q: saved})]
-                : [w('empty.board'), w('empty.boardText', {key: `${MOD}T`})];
+    const {title, text} = emptyMessage(p);
     return h('div', {class: 'empty'}, h('strong', {}, title), h('p', {}, text));
 }
 
@@ -123,7 +116,8 @@ function glyph(item: Item): HTMLElement {
 }
 
 function numberKey(index: number): HTMLElement | null {
-    return index < 9 ? h('kbd', {class: 'num', 'aria-hidden': 'true'}, `${MOD}${index + 1}`) : null;
+    const label = numberLabel(index);
+    return label ? h('kbd', {class: 'num', 'aria-hidden': 'true'}, label) : null;
 }
 
 function rowClasses(p: Palette, index: number, marked: boolean, extra = ''): string {
@@ -171,7 +165,7 @@ function groupRow(p: Palette, entry: Extract<Entry, {type: 'group'}>, index: num
         p.focusAt(index);
         p.setFold(!entry.open);
     };
-    const latest = entry.items[0];
+    const words = burstWords(entry, w);
     return h('div', {
         class: rowClasses(p, index, marked, entry.open ? 'burst open' : 'burst'), role: 'option', id: `row-${index}`,
         'aria-selected': String(marked), 'aria-expanded': String(entry.open), onMousemove: () => {
@@ -183,25 +177,9 @@ function groupRow(p: Palette, entry: Extract<Entry, {type: 'group'}>, index: num
     index === p.v.focus ? h('span', {class: 'pastille', 'aria-hidden': 'true'}) : null,
     h('span', {class: 'glyph fold'}, icon('chevron', 14)),
     h('span', {class: 'texts'},
-        h('span', {class: 'preview'}, w('burst', {n: entry.items.length})),
-        h('span', {class: 'detail'}, [entry.appName && w('burst.from', {app: entry.appName}), ago(latest.createdAt, w)]
-            .filter(Boolean).join(' · '))),
+        h('span', {class: 'preview'}, words.title),
+        h('span', {class: 'detail'}, words.detail)),
     numberKey(index));
-}
-
-/** One line, the most useful thing to say now: a confirmation, the selection, what was protected, or a tip. */
-export function statusText(p: Palette): string {
-    const w = p.w;
-    const {v} = p;
-    if (v.flash) return v.flash;
-    if (v.marks.ids.size) return w('status.marked', {n: v.marks.ids.size});
-    if (p.paused) return w('status.paused', {time: p.pausedUntilText()});
-    if (v.ignored.day === new Date().toDateString()) {
-        if (v.ignored.secret) return plural(w, 'status.ignored', v.ignored.secret);
-        if (v.ignored.excluded) return plural(w, 'status.excluded', v.ignored.excluded);
-    }
-    const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD});
-    return w('status.tip', {tip});
 }
 
 function footer(p: Palette): HTMLElement {

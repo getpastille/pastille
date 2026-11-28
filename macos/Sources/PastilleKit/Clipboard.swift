@@ -164,3 +164,21 @@ public final class Clipboard {
 }
 
 public enum PasteError: Error { case write, notTrusted }
+
+/// What goes on the clipboard for a paste or a copy, as the palette's code prepares it.
+public struct PasteContent: Codable, Equatable {
+    public var text: String?
+    public var html: String?
+    public var rtf: String?
+    public var imagePath: String?
+    public var files: [String]?
+
+    public init(text: String? = nil, html: String? = nil, rtf: String? = nil, imagePath: String? = nil, files: [String]? = nil) {
+        (self.text, self.html, self.rtf, self.imagePath, self.files) = (text, html, rtf, imagePath, files)
+    }
+
+    public init(json: [String: Any]) {
+        self.init(text: json["text"] as? String, html: json["html"] as? String, rtf: json["rtf"] as? String,
+                  imagePath: json["imagePath"] as? String, files: json["files"] as? [String])
+    }
+}

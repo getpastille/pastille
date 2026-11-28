@@ -1,40 +1,39 @@
 // SPDX-License-Identifier: MIT
-// The palette: one search field, the list, one line of hints. A non-activating panel, as Maccy
-// does it: the app you were in stays in front, so ⌘V lands there without any focus juggling.
+// The palette, drawn with AppKit from the view the palette's code describes (app/src/viewmodel.ts).
+// Keys go to the same routing as the web interface's (app/src/routing.ts); what it leaves alone
+// belongs to the field it was typed in. A non-activating panel, as Maccy does it: the app you were
+// in stays in front, so ⌘V lands there without any focus juggling.
 
 import AppKit
 import PastilleKit
 
 /// A borderless panel that takes the keyboard without activating Pastille.
 final class PalettePanel: NSPanel {
-    var onKeyEquivalent: (NSEvent) -> Bool = { _ in false }
-
     override var canBecomeKey: Bool { true }
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        onKeyEquivalent(event) || super.performKeyEquivalent(with: event)
-    }
 }
 
-final class Palette: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
-    private let controller: Controller
+final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
+    private let host: PaletteHost
+    private let backend: Backend
     let panel: PalettePanel
     private let search = NSTextField()
-    private let table = NSTableView()
-    private let scroll = NSScrollView()
-    private let foot = NSTextField(labelWithString: "")
+    private let chips = NSStackView()
+    private let tabs = NSStackView()
+    private let boardBar = BoardBar()
+    private let list = RowList()
     private let empty = NSTextField(wrappingLabelWithString: "")
-    private let access = AccessCard()
+    private let status = NSTextField(labelWithString: "")
+    private let actionsButton = NSButton(title: "", target: nil, action: nil)
+    private let overlay = OverlayView()
     private let peek = Peek()
-    private var rows: [Row] = []
-    /// Index in `rows` of the focused copy.
-    private var focus = 0
-    private var pendingPaste: (id: String, original: Bool)?
-    private var accessTimer: Timer?
+    private var keyMonitor: Any?
+    private var drawnOverlay: Overlay?
+    private var redrawPending = false
     var onSettings: () -> Void = {}
 
-    init(controller: Controller) {
-        self.controller = controller
+    init(host: PaletteHost, backend: Backend) {
+        self.host = host
+        self.backend = backend
         panel = PalettePanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 480),
                              styleMask: [.nonactivatingPanel, .borderless, .resizable], backing: .buffered, defer: false)
         super.init()
@@ -55,7 +54,6 @@ final class Palette: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableV
         panel.delegate = self
         panel.minSize = NSSize(width: 320, height: 360)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.onKeyEquivalent = { [weak self] in self?.keyEquivalent($0) ?? false }
 
         let background = NSVisualEffectView()
         background.material = .popover
@@ -76,40 +74,44 @@ final class Palette: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableV
         search.font = .systemFont(ofSize: 15)
         search.delegate = self
         search.cell?.isScrollable = true
+        chips.spacing = 6
+        tabs.spacing = 14
+        let headRule = NSBox()
+        headRule.boxType = .separator
 
-        let rule = NSBox()
-        rule.boxType = .separator
-
-        let column = NSTableColumn(identifier: .init("row"))
-        table.addTableColumn(column)
-        table.headerView = nil
-        table.backgroundColor = .clear
-        table.intercellSpacing = NSSize(width: 0, height: 0)
-        table.selectionHighlightStyle = .none
-        table.dataSource = self
-        table.delegate = self
-        table.target = self
-        table.action = #selector(clicked)
-        table.style = .plain
-        scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.contentInsets = NSEdgeInsets(top: 4, left: 6, bottom: 6, right: 6)
+        list.onHover = { [weak self] index, cell in self?.hovered(index, cell) }
+        list.onClick = { [weak self] index, shift, command in self?.host.click(index, shift: shift, command: command) }
+        list.onLeave = { [weak self] in self?.peek.hide() }
+        list.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
+        boardBar.onPick = { [weak self] in self?.host.setBoard($0) }
+        boardBar.onNew = { [weak self] in self?.host.newBoard() }
+        boardBar.onSnippet = { [weak self] in self?.host.addSnippet($0) }
 
         empty.alignment = .center
         empty.textColor = .secondaryLabelColor
-        foot.font = .systemFont(ofSize: 11)
-        foot.textColor = .tertiaryLabelColor
-        foot.lineBreakMode = .byTruncatingTail
+        status.font = .systemFont(ofSize: 11)
+        status.textColor = .tertiaryLabelColor
+        status.lineBreakMode = .byTruncatingTail
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        actionsButton.isBordered = false
+        actionsButton.target = self
+        actionsButton.action = #selector(openActions)
+        actionsButton.contentTintColor = .secondaryLabelColor
         let footRule = NSBox()
         footRule.boxType = .separator
 
-        access.isHidden = true
-        access.onOpen = { Accessibility.openSettings() }
-        access.onCopyOnly = { [weak self] in self?.copyOnly() }
+        overlay.isHidden = true
+        overlay.onQuery = { [weak self] in self?.host.setOverlayQuery($0) }
+        overlay.onChoose = { [weak self] in self?.host.choose($0) }
+        overlay.onOpenAccess = { [weak self] in self?.host.openAccessSettings() }
+        overlay.onCopyOnly = { [weak self] in self?.host.copyInstead() }
+        overlay.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
 
-        for v in [lens, search, rule, scroll, empty, footRule, foot, access] as [NSView] {
+        let head = NSStackView(views: [chips, tabs, boardBar])
+        head.orientation = .vertical
+        head.alignment = .leading
+        head.spacing = 8
+        for v in [lens, search, head, headRule, list, empty, footRule, status, actionsButton, overlay] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             background.addSubview(v)
         }
@@ -119,52 +121,59 @@ final class Palette: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableV
             search.leadingAnchor.constraint(equalTo: lens.trailingAnchor, constant: 8),
             search.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -12),
             search.topAnchor.constraint(equalTo: background.topAnchor, constant: 12),
-            rule.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 10),
-            rule.leadingAnchor.constraint(equalTo: background.leadingAnchor),
-            rule.trailingAnchor.constraint(equalTo: background.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: rule.bottomAnchor),
-            scroll.leadingAnchor.constraint(equalTo: background.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: background.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: footRule.topAnchor),
-            empty.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
+            head.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 8),
+            head.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 14),
+            head.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -14),
+            headRule.topAnchor.constraint(equalTo: head.bottomAnchor, constant: 6),
+            headRule.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            headRule.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            list.topAnchor.constraint(equalTo: headRule.bottomAnchor),
+            list.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            list.bottomAnchor.constraint(equalTo: footRule.topAnchor),
+            empty.centerYAnchor.constraint(equalTo: list.centerYAnchor),
             empty.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 32),
             empty.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -32),
             footRule.leadingAnchor.constraint(equalTo: background.leadingAnchor),
             footRule.trailingAnchor.constraint(equalTo: background.trailingAnchor),
-            footRule.bottomAnchor.constraint(equalTo: foot.topAnchor, constant: -8),
-            foot.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 14),
-            foot.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -14),
-            foot.bottomAnchor.constraint(equalTo: background.bottomAnchor, constant: -9),
-            access.topAnchor.constraint(equalTo: rule.bottomAnchor),
-            access.leadingAnchor.constraint(equalTo: background.leadingAnchor),
-            access.trailingAnchor.constraint(equalTo: background.trailingAnchor),
-            access.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+            footRule.bottomAnchor.constraint(equalTo: status.topAnchor, constant: -8),
+            status.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 14),
+            status.trailingAnchor.constraint(lessThanOrEqualTo: actionsButton.leadingAnchor, constant: -8),
+            status.bottomAnchor.constraint(equalTo: background.bottomAnchor, constant: -9),
+            actionsButton.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -12),
+            actionsButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            overlay.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 10),
+            overlay.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            overlay.bottomAnchor.constraint(equalTo: background.bottomAnchor),
         ])
-        column.width = 360
-        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
     }
 
     // MARK: Opening and closing
 
-    /// Opens under `anchor` (the menu bar icon), or centred; each opening starts fresh.
-    func open(under anchor: NSRect?, query: String = "") {
-        search.placeholderString = controller.word("search.placeholder")
-        search.stringValue = query
-        hideAccess()
-        reload(resetFocus: true)
+    /// Opens under `anchor` (the menu bar icon), or centred; the palette's code resets its view.
+    func open(under anchor: NSRect?) {
         place(under: anchor)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(search)
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, event.window === self.panel else { return event }
+                return self.key(event) ? nil : event
+            }
+        }
+        host.emit("opened", ["at": (Date().timeIntervalSince1970 * 1000).rounded()])
+        render()
     }
 
     func close() {
         peek.hide()
         panel.orderOut(nil)
-        hideAccess()
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        if access.isHidden { close() }
+        if case .access = drawnOverlay { return }
+        close()
     }
 
     private func place(under anchor: NSRect?) {
@@ -178,264 +187,145 @@ final class Palette: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableV
         panel.setFrameOrigin(NSPoint(x: x, y: anchor.minY - size.height - 6))
     }
 
-    // MARK: The list
+    // MARK: Drawing
 
-    func reload(resetFocus: Bool = false) {
-        rows = controller.rows(search.stringValue)
-        let items = itemIndexes
-        if resetFocus || !items.contains(focus) { focus = items.first ?? 0 }
-        table.reloadData()
-        let q = search.stringValue.trimmingCharacters(in: .whitespaces)
-        empty.isHidden = !items.isEmpty
-        empty.stringValue = q.isEmpty
-            ? "\(controller.word("empty.history"))\n\(controller.word("empty.historyText"))"
-            : "\(controller.word("empty.search"))\n\(controller.word("empty.searchText", ["q": q]))"
-        foot.stringValue = controller.paused ? NativeWords.paused(controller.settings.lang) : NativeWords.hints(controller.settings.lang)
-        if !items.isEmpty { table.scrollRowToVisible(focus) }
-    }
-
-    private var itemIndexes: [Int] { rows.indices.filter { if case .item = rows[$0] { return true } else { return false } } }
-
-    private func item(at index: Int) -> ItemRow? {
-        guard rows.indices.contains(index), case .item(let row) = rows[index] else { return nil }
-        return row
-    }
-
-    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
-
-    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        if case .section = rows[row] { return Style.sectionHeight }
-        return Style.rowHeight
-    }
-
-    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
-
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        switch rows[row] {
-        case .section(let title):
-            let cell = tableView.makeView(withIdentifier: .init("section"), owner: nil) as? SectionCell ?? SectionCell()
-            cell.identifier = .init("section")
-            cell.show(title)
-            return cell
-        case .item(let item):
-            let cell = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? ItemCell ?? ItemCell()
-            cell.identifier = .init("item")
-            cell.show(item, focused: row == focus, thumbnail: item.imagePath.flatMap(controller.thumbnail))
-            cell.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                                owner: self, userInfo: ["row": row]))
-            return cell
+    /// Draws again once the current change is complete (the palette's code may change several things).
+    func setNeedsRender() {
+        guard !redrawPending else { return }
+        redrawPending = true
+        DispatchQueue.main.async { [weak self] in
+            self?.redrawPending = false
+            self?.render()
         }
     }
 
-    func mouseEntered(with event: NSEvent) {
-        guard let row = event.trackingArea?.userInfo?["row"] as? Int, let item = item(at: row) else { return }
-        move(to: row)
-        if let path = item.imagePath, let image = controller.thumbnail(path), let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) {
+    private func render() {
+        let vm: ViewModel
+        do { vm = try host.view() } catch {
+            Log.error("palette not drawn: \(error)")
+            return
+        }
+        search.placeholderString = vm.placeholder
+        if search.stringValue != vm.query { search.stringValue = vm.query }
+        drawChips(vm.chips)
+        drawTabs(vm.tabs, active: vm.tab)
+        boardBar.show(vm.board)
+        list.show(vm.rows)
+        empty.isHidden = vm.empty == nil
+        empty.stringValue = vm.empty.map { "\($0.title)\n\($0.text)" } ?? ""
+        status.stringValue = vm.status
+        status.textColor = vm.flash ? .secondaryLabelColor : .tertiaryLabelColor
+        actionsButton.attributedTitle = NSAttributedString(string: "\(vm.actionsKeys)  \(vm.actionsLabel)",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+        drawOverlay(vm.overlay)
+    }
+
+    private func drawChips(_ items: [ViewModel.Chip]) {
+        chips.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        chips.isHidden = items.isEmpty
+        for chip in items {
+            let button = ClosureButton(title: "\(chip.token)  ×") { [weak self] in self?.host.setQuery(chip.without) }
+            button.bezelStyle = .inline
+            button.controlSize = .small
+            chips.addArrangedSubview(button)
+        }
+    }
+
+    private func drawTabs(_ items: [ViewModel.Tab], active: String) {
+        tabs.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for tab in items {
+            let button = ClosureButton(title: tab.label) { [weak self] in self?.host.setTab(tab.id) }
+            button.isBordered = false
+            button.attributedTitle = NSAttributedString(string: tab.label, attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+                .foregroundColor: tab.id == active ? NSColor.labelColor : NSColor.secondaryLabelColor,
+            ])
+            tabs.addArrangedSubview(button)
+        }
+    }
+
+    private func drawOverlay(_ next: Overlay?) {
+        if case .settings = next {
+            host.closeOverlay()
+            onSettings()
+            return
+        }
+        let opened = next != nil && (drawnOverlay == nil || !sameKind(next, drawnOverlay))
+        drawnOverlay = next
+        overlay.isHidden = next == nil
+        guard let next else {
+            if panel.firstResponder !== search.currentEditor() { panel.makeFirstResponder(search) }
+            return
+        }
+        overlay.show(next)
+        if opened { overlay.focus(in: panel) }
+    }
+
+    private func sameKind(_ a: Overlay?, _ b: Overlay?) -> Bool {
+        switch (a, b) {
+        case (.list(let k1, _, _, _, _, _), .list(let k2, _, _, _, _, _)): return k1 == k2
+        case (.preview, .preview), (.edit, .edit), (.access, .access), (.settings, .settings): return true
+        default: return false
+        }
+    }
+
+    private func hovered(_ index: Int, _ cell: NSView) {
+        host.hover(index)
+        if let path = list.imagePath(at: index), let image = backend.thumbnail(path) {
             peek.show(image, beside: cell, in: panel)
         } else {
             peek.hide()
         }
     }
 
-    func mouseExited(with event: NSEvent) { peek.hide() }
+    @objc private func openActions() { host.openActions() }
 
-    @objc private func clicked() {
-        guard item(at: table.clickedRow) != nil else { return }
-        focus = table.clickedRow
-        paste(original: NSEvent.modifierFlags.contains(.option))
-    }
-
-    private func move(to index: Int) {
-        guard index != focus, item(at: index) != nil else { return }
-        let old = focus
-        focus = index
-        table.reloadData(forRowIndexes: IndexSet([old, index]), columnIndexes: IndexSet(integer: 0))
-        table.scrollRowToVisible(index)
-    }
-
-    private func step(_ delta: Int) {
-        let items = itemIndexes
-        guard let at = items.firstIndex(of: focus) else { return }
-        move(to: items[max(0, min(items.count - 1, at + delta))])
-    }
-
-    // MARK: Keyboard
+    // MARK: Typing and keys
 
     func controlTextDidChange(_ obj: Notification) {
+        guard (obj.object as? NSTextField) === search else { return }
         peek.hide()
-        reload(resetFocus: true)
+        host.setQuery(search.stringValue)
     }
 
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        switch selector {
-        case #selector(NSResponder.moveUp(_:)): step(-1)
-        case #selector(NSResponder.moveDown(_:)): step(1)
-        case #selector(NSResponder.insertNewline(_:)): paste(original: false)
-        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): paste(original: true)
-        case #selector(NSResponder.cancelOperation(_:)):
-            if search.stringValue.isEmpty { close() } else { search.stringValue = ""; reload(resetFocus: true) }
-        default: return false
+    /// Sends the key to the palette's routing; true when it was the palette's.
+    private func key(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let press = Press(key: Palette.keyName(event), meta: flags.contains(.command), ctrl: flags.contains(.control),
+                          alt: flags.contains(.option), shift: flags.contains(.shift))
+        let editor = search.currentEditor()
+        let inSearch = panel.firstResponder === editor
+        let selected = inSearch && (editor?.selectedRange.length ?? 0) > 0
+        return host.key(press, typingElsewhere: boardBar.isTyping(in: panel), queryTextSelected: selected)
+    }
+
+    /// The name KeyboardEvent.key gives the key.
+    static func keyName(_ event: NSEvent) -> String {
+        switch Int(event.keyCode) {
+        case 125: return "ArrowDown"
+        case 126: return "ArrowUp"
+        case 123: return "ArrowLeft"
+        case 124: return "ArrowRight"
+        case 36, 76: return "Enter"
+        case 53: return "Escape"
+        case 48: return "Tab"
+        case 51: return "Backspace"
+        case 117: return "Delete"
+        default: return event.charactersIgnoringModifiers ?? ""
         }
-        return true
-    }
-
-    private func keyEquivalent(_ event: NSEvent) -> Bool {
-        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard mods == .command, let key = event.charactersIgnoringModifiers else { return false }
-        if let n = Int(key), (1...9).contains(n) {
-            let items = itemIndexes
-            guard items.count >= n else { return true }
-            focus = items[n - 1]
-            paste(original: false)
-            return true
-        }
-        switch key {
-        case ",": onSettings()
-        case "\u{7f}": if let id = item(at: focus)?.id { controller.remove(id); reload() }
-        case "s": if let id = item(at: focus)?.id { controller.toggleKeep(id); reload() }
-        default: return false
-        }
-        return true
-    }
-
-    // MARK: Pasting
-
-    private func paste(original: Bool) {
-        guard let id = item(at: focus)?.id else { return }
-        guard Accessibility.trusted else {
-            pendingPaste = (id, original)
-            showAccess()
-            return
-        }
-        close()
-        controller.paste(id, original: original)
-    }
-
-    private func copyOnly() {
-        if let p = pendingPaste { controller.paste(p.id, original: p.original, press: false) }
-        close()
-    }
-
-    private func showAccess() {
-        access.show(title: controller.word("access.title"), text: controller.word("access.text"),
-                    open: controller.word("access.open"), copy: controller.word("access.copy"),
-                    waiting: controller.word("access.waiting"))
-        accessTimer?.invalidate()
-        accessTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self, Accessibility.trusted, let p = self.pendingPaste else { return }
-            self.close()
-            self.controller.paste(p.id, original: p.original)
-        }
-    }
-
-    private func hideAccess() {
-        accessTimer?.invalidate()
-        accessTimer = nil
-        pendingPaste = nil
-        access.isHidden = true
     }
 }
 
-/// Asks once for the Accessibility permission, which pasting needs.
-final class AccessCard: NSView {
-    private let title = NSTextField(labelWithString: "")
-    private let text = NSTextField(wrappingLabelWithString: "")
-    private let openButton = NSButton(title: "", target: nil, action: nil)
-    private let copyButton = NSButton(title: "", target: nil, action: nil)
-    private let waiting = NSTextField(labelWithString: "")
-    var onOpen: () -> Void = {}
-    var onCopyOnly: () -> Void = {}
+/// An AppKit button whose action is a closure.
+final class ClosureButton: NSButton {
+    private var handler: () -> Void = {}
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-        title.font = .systemFont(ofSize: 14, weight: .semibold)
-        text.textColor = .secondaryLabelColor
-        waiting.textColor = .tertiaryLabelColor
-        waiting.font = .systemFont(ofSize: 11)
-        openButton.bezelStyle = .rounded
-        openButton.keyEquivalent = "\r"
-        openButton.target = self
-        openButton.action = #selector(open)
-        copyButton.bezelStyle = .rounded
-        copyButton.target = self
-        copyButton.action = #selector(copyOnly)
-        let buttons = NSStackView(views: [openButton, copyButton])
-        let stack = NSStackView(views: [title, text, buttons, waiting])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 12
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 18),
-        ])
+    convenience init(title: String, _ handler: @escaping () -> Void) {
+        self.init(title: title, target: nil, action: nil)
+        self.handler = handler
+        target = self
+        action = #selector(fire)
     }
 
-    required init?(coder: NSCoder) { fatalError("not from a nib") }
-
-    func show(title: String, text: String, open: String, copy: String, waiting: String) {
-        self.title.stringValue = title
-        self.text.stringValue = text
-        openButton.title = open
-        copyButton.title = copy
-        self.waiting.stringValue = waiting
-        isHidden = false
-    }
-
-    @objc private func open() { onOpen() }
-    @objc private func copyOnly() { onCopyOnly() }
-}
-
-/// An image copy shown larger while the pointer rests on its row.
-final class Peek {
-    private let window: NSPanel
-    private let imageView = NSImageView()
-
-    init() {
-        window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.level = .popUpMenu
-        window.hasShadow = true
-        window.ignoresMouseEvents = true
-        let box = NSVisualEffectView()
-        box.material = .popover
-        box.state = .active
-        box.wantsLayer = true
-        box.layer?.cornerRadius = 10
-        box.layer?.masksToBounds = true
-        imageView.imageScaling = .scaleProportionallyUpOrDown
-        imageView.wantsLayer = true
-        imageView.layer?.cornerRadius = 7
-        imageView.layer?.masksToBounds = true
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(imageView)
-        NSLayoutConstraint.activate([
-            imageView.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 4),
-            imageView.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -4),
-            imageView.topAnchor.constraint(equalTo: box.topAnchor, constant: 4),
-            imageView.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -4),
-        ])
-        window.contentView = box
-    }
-
-    /// Beside the palette, level with the row, at most 280 × 210.
-    func show(_ image: NSImage, beside cell: NSView, in parent: NSWindow) {
-        let fit = min(280 / max(image.size.width, 1), 210 / max(image.size.height, 1), 1)
-        let size = NSSize(width: max(image.size.width * fit, 40) + 8, height: max(image.size.height * fit, 40) + 8)
-        let rowOnScreen = parent.convertToScreen(cell.convert(cell.bounds, to: nil))
-        let screen = parent.screen?.visibleFrame ?? .infinite
-        var x = parent.frame.maxX + 8
-        if x + size.width > screen.maxX { x = parent.frame.minX - size.width - 8 }
-        let y = min(max(rowOnScreen.midY - size.height / 2, screen.minY), screen.maxY - size.height)
-        imageView.image = image
-        window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
-        window.orderFront(nil)
-    }
-
-    func hide() { window.orderOut(nil) }
+    @objc private func fire() { handler() }
 }

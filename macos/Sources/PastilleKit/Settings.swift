@@ -19,6 +19,16 @@ public struct Settings: Codable, Equatable {
         CaptureRules(pausedUntil: pausedUntil, excluded: Set(excludedApps.map(\.bundle)))
     }
 
+    public static func defaults(lang: String) -> Settings {
+        Settings(lang: lang, openShortcut: "Cmd+Shift+V", keepDays: 0, cleanLinks: true, rejoinPdf: true,
+                 hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0)
+    }
+
+    /// As a JSON object, for the palette's code.
+    public var dictionary: [String: Any] {
+        (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as? [String: Any]) ?? [:]
+    }
+
     public static func decode(_ json: String) throws -> Settings {
         try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
     }

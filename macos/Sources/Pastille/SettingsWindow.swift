@@ -6,17 +6,17 @@ import AppKit
 import PastilleKit
 
 final class SettingsWindow: NSObject, NSWindowDelegate {
-    private let controller: Controller
+    private let host: PaletteHost
     private var window: NSWindow?
     var onChange: () -> Void = {}
 
-    init(controller: Controller) { self.controller = controller }
+    init(host: PaletteHost) { self.host = host }
 
     func show() {
         window?.close()
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 400), styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
-        w.title = controller.word("settings.title")
+        w.title = host.word("settings.title")
         w.isReleasedWhenClosed = false
         w.delegate = self
         w.contentView = content()
@@ -27,8 +27,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     private func content() -> NSView {
-        let s = controller.settings
-        let w = { (key: String) in self.controller.word(key) }
+        guard let view = try? host.settings() else { return NSView() }
+        let s = view.settings
+        let w = { (key: String) in self.host.word(key) }
         // The window lives as long as the app: its controls may hold it strongly.
         let lang = popup([("en", "English"), ("fr", "Français")], selected: s.lang) { v in self.apply(rebuild: true) { $0.lang = v } }
         let shortcut = popup(openShortcuts.map { ($0, prettyShortcut($0)) }, selected: s.openShortcut) { v in
@@ -56,14 +57,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             excluded.append(muted(w("settings.noExcluded").replacingOccurrences(of: "{mod}", with: "⌘")))
         }
         for app in s.excludedApps {
-            let allow = Action(controller.word("settings.allow", ["app": app.name])) {
-                self.apply(rebuild: true) { $0.excludedApps.removeAll { $0.bundle == app.bundle } }
+            let allow = Action(host.word("settings.allow", ["app": app.name])) {
+                self.host.allow(app.bundle)
+                self.rebuild()
             }
             actions.append(allow)
             excluded.append(allow.button)
         }
-        let ocr = [heading(w("settings.ocr")), muted(w("ocr.vision"))]
-        let stack = NSStackView(views: [grid] + checks + excluded + ocr)
+        let ocr = [heading(w("settings.ocr")), muted(view.ocr)]
+        let stack = NSStackView(views: [grid] + checks + excluded + ocr + [muted(view.speed)])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -71,17 +73,20 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         return stack
     }
 
-    /// Saves a change; the window is drawn again when its words or its list change.
+    /// Saves a change through the palette, as its settings sheet does; the window is drawn again
+    /// when its words or its list change.
     private func apply(rebuild: Bool = false, _ change: (inout Settings) -> Void) {
-        var next = controller.settings
+        guard var next = try? host.settings().settings else { return }
         change(&next)
-        controller.save(settings: next)
+        host.saveSettings(next)
         onChange()
-        if rebuild {
-            window?.title = controller.word("settings.title")
-            actions.removeAll()
-            window?.contentView = content()
-        }
+        if rebuild { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.rebuild() } }
+    }
+
+    private func rebuild() {
+        window?.title = host.word("settings.title")
+        actions.removeAll()
+        window?.contentView = content()
     }
 
     // MARK: Controls

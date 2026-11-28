@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Entry point: events from the Rust side, the keyboard, and drawing.
 
-import {invoke} from '@tauri-apps/api/core';
-import {listen} from '@tauri-apps/api/event';
-
-import {Palette, MAC, type OcrEngine} from './controller';
+import {Palette} from './controller';
 import {words} from './i18n';
-import {command, type Overlay} from './keys';
-import {actionRows, boardRows} from './overlays';
+import type {Overlay} from './keys';
 import {installPeek} from './peek';
+import {routeKey} from './routing';
+import {start} from './startup';
 import {render} from './view';
-import type {Clip} from './types';
-
-const RETENTION_EVERY_MS = 5 * 60_000;
 
 const root = document.getElementById('panel') as HTMLElement;
 const p = new Palette(() => draw());
@@ -53,87 +48,23 @@ function schedule(): void {
     queueMicrotask(() => { scheduled = false; draw(); });
 }
 
-function listKeys(e: KeyboardEvent, rows: Array<{run: () => void}>): void {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const step = e.key === 'ArrowDown' ? 1 : -1;
-        p.v.overlayIndex = Math.max(0, Math.min(rows.length - 1, p.v.overlayIndex + step));
-        draw();
-    } else if (e.key === 'Enter') {
-        e.preventDefault();
-        rows[p.v.overlayIndex]?.run();
-    }
-}
-
-function overlayKeys(e: KeyboardEvent): void {
-    const mod = MAC ? e.metaKey : e.ctrlKey;
-    if (p.v.overlay === 'actions') listKeys(e, actionRows(p));
-    else if (p.v.overlay === 'boards') listKeys(e, boardRows(p));
-    else if (p.v.overlay === 'edit' && mod && e.key === 'Enter') {
-        e.preventDefault();
-        p.saveEdit(p.v.overlayQuery);
-    }
-}
-
 function onKey(e: KeyboardEvent): void {
     const target = e.target as HTMLElement | null;
     const input = document.getElementById('q') as HTMLInputElement | null;
-    const c = command(
-        {key: e.key, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey},
-        {
-            mac: MAC,
-            typingElsewhere: target?.id === 'snippet',
-            queryEmpty: !p.v.query,
-            queryTextSelected: Boolean(input && target === input && input.selectionStart !== input.selectionEnd),
-            hasMarks: p.v.marks.ids.size > 0,
-            overlay: p.v.overlay,
-            canUndo: p.store.canUndo,
-            onBoards: p.v.tab === 'boards',
-        });
-    if (c) {
+    const press = {key: e.key, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey};
+    const where = {
+        typingElsewhere: target?.id === 'snippet',
+        queryTextSelected: Boolean(input && target === input && input.selectionStart !== input.selectionEnd),
+    };
+    if (routeKey(p, press, where))
         e.preventDefault();
-        p.run(c);
-    } else if (p.v.overlay) {
-        overlayKeys(e);
-    }
-}
-
-/** The copies the Rust side kept since the last time, oldest first. */
-async function takeClips(): Promise<void> {
-    for (const clip of await invoke<Clip[]>('take_clips'))
-        p.store.addClip(clip);
 }
 
 async function main(): Promise<void> {
-    await p.loadSettings();
-    p.v.shortcut = await invoke<string>('open_shortcut');
-    p.v.ocrEngine = await invoke<OcrEngine>('ocr_engine');
-    p.store.ocrOn = p.v.ocrEngine !== 'none';
-    p.store.onChange(schedule);
-    await p.store.load();
-    await takeClips();
-    p.applyRetention();
-    window.setInterval(() => p.applyRetention(), RETENTION_EVERY_MS);
-    document.addEventListener('keydown', onKey);
-    installPeek();
-    await listen('clips', () => takeClips().catch(e => console.error('pastille: copies not taken', e)));
-    await listen<{at: number}>('opened', e => p.opened(e.payload?.at ?? Date.now()));
-    await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
-    await listen<{q: string}>('search', e => p.showSearch(e.payload.q));
-    await listen('open-settings', () => p.open('settings'));
-    // The menu's pause is done on the Rust side, which may run it before the interface loads.
-    await listen('settings-changed', async () => {
-        await p.loadSettings();
-        draw();
+    await start(p, draw, schedule, () => {
+        document.addEventListener('keydown', onKey);
+        installPeek();
     });
-    await listen('shortcuts-changed', async () => {
-        p.v.shortcut = await invoke<string>('open_shortcut');
-        draw();
-    });
-    draw();
-    // Drawn: the Rust side may show the palette now, if an opening waited for it.
-    await invoke('ready');
-    p.store.readUnreadImages().catch(e => console.error('pastille: OCR backlog', e));
 }
 
 main().catch(e => {

@@ -4,7 +4,7 @@
 import {convertFileSrc} from '@tauri-apps/api/core';
 import {recognize} from '@clipdeck/core/recognize';
 
-import {availableActions, filterActions} from './actions';
+import {actionRows, boardRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {h} from './dom';
 import {LANGS, words} from './i18n';
@@ -46,37 +46,10 @@ function choices(rows: Array<{label: string, keys?: string, run: () => void}>, i
         h('span', {}, r.label), r.keys ? h('kbd', {}, r.keys) : null)));
 }
 
-export function actionRows(p: Palette) {
-    return filterActions(availableActions(p), p.v.overlayQuery).map(a => ({
-        label: a.label, keys: a.keys, run: () => { p.closeOverlay(); a.run(); },
-    }));
-}
-
 function actionsMenu(p: Palette): HTMLElement {
     const w = p.w;
     return sheet(w('actions.title'), filterInput(p, w('actions.filter')),
         choices(actionRows(p), p.v.overlayIndex, w('actions.title')));
-}
-
-export function boardRows(p: Palette) {
-    const w = p.w;
-    const typed = p.v.overlayQuery.trim();
-    const needle = typed.toLowerCase();
-    if (p.v.boardGoto)
-        return p.store.allBoardsByUse().filter(b => p.boardName(b).toLowerCase().includes(needle)).map(b => ({
-            label: (typeof b.query === 'string' ? '⌕ ' : '') + p.boardName(b),
-            keys: typeof b.query === 'string' ? '' : String(b.items.length),
-            run: () => p.goToBoard(b.id),
-        }));
-    const boards = p.store.boardsByUse().filter(b => p.boardName(b).toLowerCase().includes(needle));
-    const rows = boards.map(b => ({
-        label: p.boardName(b), keys: String(b.items.length),
-        run: () => p.pinTo(b.id),
-    }));
-    const exact = boards.some(b => p.boardName(b).toLowerCase() === needle);
-    if (typed && !exact)
-        rows.push({label: w('boards.create', {name: typed}), keys: '', run: () => p.createBoardAndPin(typed)});
-    return rows;
 }
 
 function boardPicker(p: Palette): HTMLElement {

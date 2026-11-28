@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MIT
+// The palette without a screen, for the native macOS app: the same Palette as the web interface,
+// run by JavaScriptCore. The native side draws `view()` with AppKit and sends back what the user
+// does: keys, typing, clicks. Every feature of the palette is the same code on both sides.
+
+import {actionRows, boardRows} from './choices';
+import {Palette} from './controller';
+import type {Press} from './keys';
+import {routeKey, type Where} from './routing';
+import {median, normalizeSettings} from './settings';
+import {start} from './startup';
+import type {Tab} from './types';
+import {viewModel} from './viewmodel';
+
+/** What the native side provides: a way to be told the palette changed. */
+interface Native {
+    redraw(): void;
+}
+
+declare const __native: Native;
+
+let scheduled = false;
+const p = new Palette(schedule);
+
+function schedule(): void {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+        scheduled = false;
+        __native.redraw();
+    });
+}
+
+/**
+ * Every call from the native side starts from the list as it is now: the web interface recomputes
+ * it before each drawing, the native side may act before drawing.
+ */
+export const host = {
+    start: () => start(p, schedule, schedule),
+
+    /** The palette as plain data, freshly computed. */
+    view(): string {
+        p.refresh();
+        return JSON.stringify(viewModel(p));
+    },
+
+    /** True when the key was the palette's; false lets the field it was typed in have it. */
+    key(press: Press, where: Where): boolean {
+        p.refresh();
+        return routeKey(p, press, where);
+    },
+
+    setQuery(query: string): void {
+        p.setQuery(query);
+    },
+
+    /** Typing in an overlay's field: the filter of a list, or the text being edited. */
+    setOverlayQuery(text: string): void {
+        p.v.overlayQuery = text;
+        if (p.v.overlay === 'actions' || p.v.overlay === 'boards') {
+            p.v.overlayIndex = 0;
+            p.redraw();
+        }
+    },
+
+    choose(index: number): void {
+        p.refresh();
+        const rows = p.v.overlay === 'actions' ? actionRows(p) : p.v.overlay === 'boards' ? boardRows(p) : [];
+        rows[index]?.run();
+    },
+
+    hover(index: number): void {
+        p.refresh();
+        p.focusAt(index);
+    },
+
+    /** A click on a row: ⇧ extends the selection, ⌘ toggles it; otherwise it pastes, or folds a burst. */
+    click(index: number, shift: boolean, command: boolean): void {
+        p.refresh();
+        const entry = p.entries[index];
+        if (!entry) return;
+        if (shift) p.mark(index, 'extend');
+        else if (command) p.mark(index, 'toggle');
+        else if (entry.type === 'group') {
+            p.focusAt(index);
+            p.setFold(!entry.open);
+        } else p.paste(entry.item);
+    },
+
+    setTab(tab: Tab): void {
+        p.setTab(tab);
+    },
+
+    setBoard(id: string): void {
+        p.store.setActiveBoard(id);
+    },
+
+    newBoard(): void {
+        p.newBoard();
+    },
+
+    addSnippet(text: string): void {
+        if (text.trim()) p.store.addSnippet(text);
+    },
+
+    openActions(): void {
+        p.open('actions');
+    },
+
+    closeOverlay(): void {
+        p.closeOverlay();
+    },
+
+    saveEdit(): void {
+        p.saveEdit(p.v.overlayQuery);
+    },
+
+    openAccessSettings(): void {
+        p.openAccessSettings();
+    },
+
+    copyInstead(): void {
+        p.copyInstead();
+    },
+
+    /** The settings, and what the settings sheet says beside them. */
+    settings(): string {
+        const speed = median(p.v.openTimes);
+        return JSON.stringify({
+            settings: p.settings,
+            speed: speed === null ? p.w('settings.speedUnknown') : p.w('settings.speed', {ms: speed, n: p.v.openTimes.length}),
+            ocr: p.w(`ocr.${p.v.ocrEngine}`),
+        });
+    },
+
+    saveSettings(json: string): void {
+        p.saveSettings(normalizeSettings(JSON.parse(json)));
+    },
+
+    /** An app left out from the settings' list. */
+    allow(bundle: string): void {
+        p.allow(bundle);
+    },
+
+    word(key: string, vars?: Record<string, string | number>): string {
+        return p.w(key as Parameters<typeof p.w>[0], vars);
+    },
+};

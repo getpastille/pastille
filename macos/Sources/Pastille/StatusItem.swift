@@ -7,12 +7,12 @@ import PastilleKit
 
 final class StatusItem: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let controller: Controller
+    private let backend: Backend
     var onOpen: () -> Void = {}
     var onSettings: () -> Void = {}
 
-    init(controller: Controller) {
-        self.controller = controller
+    init(backend: Backend) {
+        self.backend = backend
         super.init()
         item.button?.image = StatusItem.glyph("tray")
         item.button?.target = self
@@ -47,7 +47,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     }
 
     private func showMenu() {
-        let words = NativeWords.menu(controller.settings.lang, paused: controller.paused)
+        let words = NativeWords.menu(backend.settings.lang, paused: backend.paused)
         let menu = NSMenu()
         menu.addItem(withTitle: words.open, action: #selector(open), keyEquivalent: "").target = self
         menu.addItem(withTitle: words.pause, action: #selector(pause), keyEquivalent: "").target = self
@@ -60,10 +60,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     }
 
     @objc private func open() { onOpen() }
-    @objc private func pause() { controller.togglePause() }
+    @objc private func pause() { backend.togglePause() }
     @objc private func settings() { onSettings() }
-    @objc private func quit() {
-        controller.saveNow()
-        NSApp.terminate(nil)
-    }
+    @objc private func quit() { NSApp.terminate(nil) }
 }
