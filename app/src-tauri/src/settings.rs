@@ -36,7 +36,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            lang: "en".into(),
+            lang: lang_from(&preferred_languages()).into(),
             open_shortcut: default_shortcut().into(),
             keep_days: 0,
             clean_links: true,
@@ -47,6 +47,28 @@ impl Default for Settings {
             paused_until: 0,
         }
     }
+}
+
+/// The interface language for the system's preferred languages: French when the first one is
+/// French, English otherwise.
+fn lang_from(preferred: &[String]) -> &'static str {
+    let first = preferred.first().map(|l| l.split(['-', '_']).next().unwrap_or_default());
+    if first == Some("fr") { "fr" } else { "en" }
+}
+
+#[cfg(target_os = "macos")]
+fn preferred_languages() -> Vec<String> {
+    crate::macos::preferred_languages()
+}
+
+/// Elsewhere the locale variables, e.g. LANG=fr_FR.UTF-8.
+#[cfg(not(target_os = "macos"))]
+fn preferred_languages() -> Vec<String> {
+    ["LC_ALL", "LC_MESSAGES", "LANG"].iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .find(|v| !v.is_empty())
+        .into_iter()
+        .collect()
 }
 
 /// ⇧⌘V on macOS, as Paste and Raycast use it; Ctrl+P elsewhere, where Ctrl+Shift+V pastes in terminals.
@@ -126,6 +148,18 @@ mod tests {
     }
 
     #[test]
+    fn the_interface_starts_in_the_first_language_of_the_system() {
+        let langs = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(lang_from(&langs(&["fr-FR", "en-US"])), "fr");
+        assert_eq!(lang_from(&langs(&["fr-CA"])), "fr");
+        assert_eq!(lang_from(&langs(&["fr"])), "fr");
+        assert_eq!(lang_from(&langs(&["en-US", "fr-FR"])), "en");
+        assert_eq!(lang_from(&langs(&["de-DE"])), "en");
+        assert_eq!(lang_from(&langs(&["frisian"])), "en");
+        assert_eq!(lang_from(&[]), "en");
+    }
+
+    #[test]
     fn out_of_range_values_fall_back() {
         let app = SourceApp { name: "A".into(), bundle: "a".into() };
         let s = Settings {
@@ -136,7 +170,7 @@ mod tests {
             ..Settings::default()
         }
         .validated();
-        assert_eq!(s.lang, "en");
+        assert_eq!(s.lang, Settings::default().lang);
         assert_eq!(s.open_shortcut, default_shortcut());
         assert_eq!(s.keep_days, 0);
         assert_eq!(s.excluded_apps, vec![app]);

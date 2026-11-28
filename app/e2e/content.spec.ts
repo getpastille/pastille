@@ -76,3 +76,19 @@ test('⌘Y shows the whole item; ⌘E edits it, then ⌘↵ pastes the edit', as
     await expect.poll(async () => (await lastPasted(page))?.text).toBe('edited text');
     await expect(rows(page).first()).toContainText('edited text');
 });
+
+test('hovering an image copy shows it larger; leaving the row hides it', async ({page}) => {
+    await start(page);
+    await copy(page, {text: 'Plain words'}, {kind: 'image', imagePath: '/tmp/pastille/shot.png'});
+    const image = rows(page).first();
+    const peek = page.locator('.peek');
+    await image.hover();
+    await expect(peek).toBeVisible();
+    await expect(peek.locator('img')).toHaveAttribute('src', (await image.locator('.thumb').getAttribute('src'))!);
+    await rows(page).nth(1).hover();
+    await expect(peek).toHaveCount(0);
+    await image.hover();
+    await expect(peek).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(peek).toHaveCount(0);
+});

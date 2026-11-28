@@ -11,7 +11,7 @@ use objc2_app_kit::{
     NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeHTML, NSPasteboardTypeRTF, NSPasteboardTypeString,
     NSPasteboardWriting, NSWorkspace,
 };
-use objc2_foundation::{NSArray, NSData, NSString, NSURL};
+use objc2_foundation::{NSArray, NSData, NSLocale, NSString, NSURL};
 
 use crate::clipboard::{PasteContent, Snapshot, Source};
 use crate::settings::SourceApp;
@@ -85,6 +85,11 @@ pub fn accessibility_trusted() -> bool {
 
 pub fn open_accessibility_settings() -> Result<(), String> {
     Command::new("open").arg(ACCESSIBILITY_PANE).status().map_err(|e| e.to_string()).map(|_| ())
+}
+
+/// The languages chosen in System Settings, most preferred first (e.g. "fr-FR").
+pub fn preferred_languages() -> Vec<String> {
+    NSLocale::preferredLanguages().iter().map(|l| l.to_string()).collect()
 }
 
 /// The app in front, and its process id for its window title.
@@ -205,6 +210,13 @@ mod tests {
 
     fn text(s: &str) -> PasteContent {
         PasteContent { text: s.into(), ..PasteContent::default() }
+    }
+
+    #[test]
+    fn the_system_lists_its_preferred_languages() {
+        let langs = preferred_languages();
+        assert!(!langs.is_empty());
+        assert!(langs.iter().all(|l| l.chars().next().is_some_and(|c| c.is_ascii_lowercase())), "{langs:?}");
     }
 
     #[test]

@@ -11,6 +11,7 @@ import {h, icon} from './dom';
 import type {Entry, Section} from './entries';
 import {TIPS, plural, type Words} from './i18n';
 import {renderOverlay} from './overlays';
+import {hidePeek, showPeek} from './peek';
 import type {Item, Kind, Tab} from './types';
 
 const TABS: Tab[] = ['history', 'boards'];
@@ -95,7 +96,7 @@ function boardBar(p: Palette): HTMLElement {
 
 function list(p: Palette): HTMLElement {
     const w = p.w;
-    const box = h('div', {class: 'list', role: 'listbox', 'aria-label': w(`tab.${p.v.tab}`), 'aria-multiselectable': 'true'});
+    const box = h('div', {class: 'list', onMouseleave: hidePeek, role: 'listbox', 'aria-label': w(`tab.${p.v.tab}`), 'aria-multiselectable': 'true'});
     if (!p.entries.length) {
         box.append(empty(p));
         return box;
@@ -176,11 +177,22 @@ function onRowClick(p: Palette, index: number, open: () => void) {
     };
 }
 
+/** An image copy shows larger while the pointer rests on it; any other row puts it away. */
+function peekAt(item: Item, rowId: string): void {
+    if (item.kind === 'image' && item.imagePath)
+        showPeek(rowId, convertFileSrc(item.imagePath, 'pimg'));
+    else
+        hidePeek();
+}
+
 function row(p: Palette, item: Item, index: number, inGroup: boolean): HTMLElement {
     const marked = p.v.marks.ids.has(item.id);
     return h('div', {
         class: rowClasses(p, index, marked, inGroup ? 'nested' : ''), role: 'option', id: `row-${index}`,
-        'aria-selected': String(marked), onMousemove: () => p.focusAt(index),
+        'aria-selected': String(marked), onMousemove: () => {
+            p.focusAt(index);
+            peekAt(item, `row-${index}`);
+        },
         onClick: onRowClick(p, index, () => p.paste(item)),
     },
     index === p.v.focus ? h('span', {class: 'pastille', 'aria-hidden': 'true'}) : null,
@@ -201,7 +213,10 @@ function groupRow(p: Palette, entry: Extract<Entry, {type: 'group'}>, index: num
     const latest = entry.items[0];
     return h('div', {
         class: rowClasses(p, index, marked, entry.open ? 'burst open' : 'burst'), role: 'option', id: `row-${index}`,
-        'aria-selected': String(marked), 'aria-expanded': String(entry.open), onMousemove: () => p.focusAt(index),
+        'aria-selected': String(marked), 'aria-expanded': String(entry.open), onMousemove: () => {
+            p.focusAt(index);
+            hidePeek();
+        },
         onClick: onRowClick(p, index, toggleFold),
     },
     index === p.v.focus ? h('span', {class: 'pastille', 'aria-hidden': 'true'}) : null,

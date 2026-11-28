@@ -57,3 +57,10 @@ jobs:
             This build is not notarised: the first time, macOS refuses to open it. Open
             System Settings → Privacy & Security and click "Open Anyway", or run
             `xattr -dr com.apple.quarantine /Applications/Pastille.app`.
+
+            Each version is a new app for the Accessibility permission. If pasting does not work
+            after an update, remove Pastille from System Settings → Privacy & Security →
+            Accessibility (–), then tick it again.
+
+      - name: Check that the app is signed as a bundle
+        run: scripts/check-macos-signature.sh app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Pastille.app

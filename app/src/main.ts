@@ -8,6 +8,7 @@ import {Palette, MAC} from './controller';
 import {words} from './i18n';
 import {command, type Overlay} from './keys';
 import {actionRows, boardRows} from './overlays';
+import {installPeek} from './peek';
 import {render} from './view';
 import type {Clip} from './types';
 
@@ -106,6 +107,7 @@ async function main(): Promise<void> {
     p.syncTray();
     window.setInterval(() => p.applyRetention(), RETENTION_EVERY_MS);
     document.addEventListener('keydown', onKey);
+    installPeek();
     await listen<Clip>('clip', e => p.store.addClip(e.payload));
     await listen<{at: number}>('opened', e => p.opened(e.payload?.at ?? Date.now()));
     await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
