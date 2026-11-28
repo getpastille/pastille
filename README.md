@@ -17,6 +17,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/perloudo/pastille/releases/latest"><strong>Download for macOS (.dmg)</strong></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshot-pastille.png" width="720" alt="The Pastille palette in light and dark appearance">
 </p>
 
@@ -229,6 +233,7 @@ core/     platform-independent logic (ES modules + .d.ts), shared by both front-
 app/      Tauri 2 app: Rust (clipboard, privacy filters, paste, tray, shortcut, login item) + TypeScript UI
 gnome/    GNOME Shell extension (GJS): panel menu, clipboard watcher, virtual-keyboard paste
 scripts/  macOS install script
+.github/  release workflow: the universal .dmg, built on each version tag
 ```
 
 ## Development
@@ -260,6 +265,18 @@ mkdir -p $XDG_DATA_HOME/gnome-shell/extensions && cp -r gnome/dist/clipdeck@perl
 dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[\"clipdeck@perloudo.github.io\"]";
   gnome-shell --nested --wayland'
 ```
+
+### Releasing
+
+Raise `version` in `app/src-tauri/tauri.conf.json`, commit, then push a matching tag:
+
+```bash
+git tag v0.2.1 && git push origin v0.2.1
+```
+
+The Release workflow builds `Pastille.app` and `Pastille_<version>_universal.dmg` (Apple silicon
+and Intel) on a macOS runner and attaches them to a draft GitHub release. It stops if the tag does
+not match the version. Check the draft, then publish it from the Releases page.
 
 ## Roadmap
 
