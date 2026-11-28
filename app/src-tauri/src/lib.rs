@@ -330,7 +330,6 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("pastille: open at login: {e}");
     }
     let shortcut = current.open_shortcut.clone();
-    window::restore_size(app.handle(), &dir);
     app.manage(AppState { store: Mutex::new(store), dir, settings: Mutex::new(current), rules });
 
     tray::setup(app.handle())?;

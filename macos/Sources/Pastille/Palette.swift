@@ -34,11 +34,14 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     init(host: PaletteHost, backend: Backend) {
         self.host = host
         self.backend = backend
-        panel = PalettePanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 480),
-                             styleMask: [.nonactivatingPanel, .borderless, .resizable], backing: .buffered, defer: false)
+        panel = PalettePanel(contentRect: NSRect(origin: .zero, size: Palette.size),
+                             styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         super.init()
         build()
     }
+
+    /// The palette's size, fixed: the web palette's.
+    static let size = NSSize(width: 360, height: 480)
 
     var isOpen: Bool { panel.isVisible }
 
@@ -52,7 +55,6 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.delegate = self
-        panel.minSize = NSSize(width: 320, height: 360)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
         let background = NSVisualEffectView()

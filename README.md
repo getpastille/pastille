@@ -152,7 +152,7 @@ Log out and back in: Wayland loads new extensions at login only.
 
 Open the palette with `⇧⌘V` or by clicking the menu bar icon; right-click the icon for its menu.
 The shortcut can be changed in the settings to `⌘P`, `⌥⌘V` or `⌃⌘V`. Every opening starts on the
-History tab with an empty search. Drag the palette's edges to resize it; it reopens at that size.
+History tab with an empty search. The palette keeps one size, 360 × 480.
 
 | Key | Action |
 |---|---|
@@ -202,7 +202,6 @@ The GNOME extension keeps its own paste stack. It opens with `Ctrl+P` and pastes
 | `~/Library/Application Support/io.github.perloudo.clipdeck/state.json` | History and boards, encrypted with ChaCha20-Poly1305 |
 | `~/Library/Application Support/io.github.perloudo.clipdeck/images/` | Copied images as PNG files, encrypted with the same key |
 | `~/Library/Application Support/io.github.perloudo.clipdeck/settings.json` | Settings |
-| `~/Library/Application Support/io.github.perloudo.clipdeck/window.json` | The palette's size |
 | Login keychain, service `io.github.perloudo.pastille` | The 32-byte history key |
 | `~/Library/LaunchAgents/io.github.perloudo.pastille.plist` | Open at login, restart after a crash |
 

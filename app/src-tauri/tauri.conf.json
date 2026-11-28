@@ -16,15 +16,13 @@
         "title": "Pastille",
         "width": 360,
         "height": 480,
-        "resizable": true,
+        "resizable": false,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "visible": false,
-        "center": true,
-        "minWidth": 320,
-        "minHeight": 360
+        "center": true
       }
     ],
     "macOSPrivateApi": true,
