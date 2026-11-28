@@ -47,7 +47,7 @@ Pastille was first published as Clipdeck. The GNOME extension keeps that name.
 ### Find anything you copied
 
 Text, links, code, images and files from the Finder all land in the history. Search shrugs off
-accents and the odd typo, and even reads the text inside screenshots when `tesseract` is installed.
+accents and the odd typo, and even reads the text inside screenshots, with Apple Vision on the Mac.
 
 Narrow things down with a few words; each filter turns into a little pastille under the search field,
 and a click takes it away:
@@ -138,8 +138,6 @@ keychain. After you change identity, remove the old entry once:
 tccutil reset Accessibility io.github.perloudo.clipdeck
 ```
 
-For search inside images, install tesseract: `brew install tesseract`.
-
 ### GNOME Shell 46 or later (Ubuntu 24.04, Fedora 40, …)
 
 ```bash
@@ -183,7 +181,7 @@ open "pastille://open"
 open "pastille://search?q=invoice"
 ```
 
-The GNOME extension, until the desktop app replaces it on Linux (PAS-40), keeps its own paste stack. It opens with `Ctrl+P` and pastes the next stack item with `Super+Shift+B`:
+The GNOME extension keeps its own paste stack. It opens with `Ctrl+P` and pastes the next stack item with `Super+Shift+B`:
 
 | Key | Action |
 |---|---|
@@ -211,17 +209,20 @@ The GNOME extension, until the desktop app replaces it on Linux (PAS-40), keeps 
 A `state.json` or images written in clear by an earlier version are read once and rewritten
 encrypted. If the key no longer opens the file, Pastille moves it to `state.json.unreadable` and
 starts an empty history. The interface reads images through Pastille's own `pimg:` address, which
-decrypts them in memory; text recognition receives them through a pipe. On Linux, the desktop app
-keeps its key in the Secret Service (GNOME Keyring, KWallet).
+decrypts them in memory.
 
 ## Architecture
 
-| | macOS 11+ (and Linux X11) | Linux, GNOME 46+ |
+| | macOS 11+ | Linux, GNOME 46+ |
 |---|---|---|
 | Package | Desktop app, Tauri 2 (`app/`) | GNOME Shell extension (`gnome/`) |
-| Opening shortcut | `⇧⌘V`, configurable (`Ctrl+P` on Linux) | `Ctrl+P` |
+| Opening shortcut | `⇧⌘V`, configurable | `Ctrl+P` |
 | Starts with the session | LaunchAgent, restarted after a crash | Enabled extension |
-| OCR | `tesseract` if installed | `tesseract` if installed |
+| OCR | Apple Vision | `tesseract` if installed |
+
+The desktop app is macOS-only for now. It ran on Linux under X11 through fallbacks scattered in the
+code, with gaps (no password-manager detection); Linux will come back as a platform module of its
+own, X11 and Wayland, rather than as the other branch of each condition.
 
 On Wayland, ordinary apps can neither watch the clipboard nor paste into other windows; only the
 compositor can, hence an extension. On macOS a native app is the only option. Both front-ends share
@@ -302,7 +303,8 @@ not match the version. Check the draft, then publish it from the Releases page.
 
 - Signed and notarised macOS releases (requires an Apple Developer ID)
 - The English interface and the paste tidying rules in the GNOME extension
-- OCR with Apple Vision on macOS, in place of tesseract
+- The desktop app on Linux again, as a platform module (X11, and Wayland outside GNOME)
+- The GNOME extension on GNOME 42–45 (Ubuntu 22.04)
 
 ## License
 

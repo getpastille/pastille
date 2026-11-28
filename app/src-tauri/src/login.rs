@@ -71,9 +71,6 @@ fn installed_executable() -> Option<String> {
 
 /// Writes or removes the LaunchAgent; nothing changes when it is already as wanted.
 pub fn apply(enabled: bool) -> Result<(), String> {
-    if !cfg!(target_os = "macos") {
-        return Ok(());
-    }
     let (Some(path), Some(dir), Some(log)) = (plist_path(), agents_dir(), log_path()) else { return Ok(()) };
     if let Ok(legacy) = fs::metadata(dir.join(LEGACY_PLIST)) {
         if legacy.is_file() {

@@ -109,8 +109,7 @@ pub fn hide(app: &AppHandle) {
         save_size(&w);
         let _ = w.hide();
     }
-    // macOS: gives the focus back to the previous app, which receives the paste.
-    #[cfg(target_os = "macos")]
+    // Gives the focus back to the previous app, which receives the paste.
     let _ = app.hide();
 }
 

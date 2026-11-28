@@ -11,14 +11,10 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
 
 /// The default browser opens the page.
 pub fn page(url: &str) -> Result<(), String> {
-    if cfg!(target_os = "macos") { run("open", &[url]) } else { run("xdg-open", &[url]) }
+    run("open", &[url])
 }
 
-/// The app comes to the front (macOS: by its bundle identifier).
+/// The app comes to the front, found by its bundle identifier.
 pub fn app(bundle: &str) -> Result<(), String> {
-    if cfg!(target_os = "macos") {
-        run("open", &["-b", bundle])
-    } else {
-        Err("opening an app by its identifier is not available on this system yet".into())
-    }
+    run("open", &["-b", bundle])
 }

@@ -200,14 +200,8 @@ fn read_clip(cb: &mut Clipboard, images: &Images, snapshot: Snapshot) -> Option<
     Some(clip)
 }
 
-#[cfg(target_os = "macos")]
 fn snapshot() -> Snapshot {
     crate::macos::snapshot()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn snapshot() -> Snapshot {
-    Snapshot::default()
 }
 
 struct Watcher {
@@ -293,14 +287,10 @@ fn write_image(images: &Images, path: &str) -> Result<(), String> {
 pub fn write(content: &PasteContent, images: &Images) -> Result<(), String> {
     if let Some(path) = &content.image_path {
         write_image(images, path)?;
-        #[cfg(target_os = "macos")]
         crate::macos::mark_own();
         return Ok(());
     }
-    #[cfg(target_os = "macos")]
-    return crate::macos::write(content);
-    #[cfg(not(target_os = "macos"))]
-    Clipboard::new().and_then(|mut cb| cb.set_text(content.text.clone())).map_err(|e| e.to_string())
+    crate::macos::write(content)
 }
 
 #[cfg(test)]

@@ -27,9 +27,6 @@ hex = "0.4"
 clipboard-master = "4"
 chacha20poly1305 = "0.10"
 
-[target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
-
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSArray", "NSURL", "NSData", "NSLocale", "NSDictionary", "NSError"] }
