@@ -3,33 +3,22 @@
 
 import {convertFileSrc} from '@tauri-apps/api/core';
 import {recognize} from '@clipdeck/core/recognize';
-import {looksOneTime, looksSecret, maskSecret} from '@clipdeck/core/secrets';
 import {describeFilters} from '@clipdeck/core/query';
 
 import {MOD, type Palette} from './controller';
 import {h, icon} from './dom';
 import type {Entry, Section} from './entries';
-import {TIPS, plural, type Words} from './i18n';
 import {renderOverlay} from './overlays';
 import {hidePeek, showPeek} from './peek';
-import {imageTitle} from './titles';
+import {rowDetail, rowTitle, sectionTitle} from './rowtext';
+import {SAVED_MARK, burstWords, emptyMessage, numberKey as numberLabel, statusText} from './viewmodel';
 import type {Item, Kind, Tab} from './types';
 
 const TABS: Tab[] = ['history', 'boards'];
-const SAVED_MARK = '⌕ ';
 export const NEW_BOARD = '__new__';
 
 export const pretty = (accel: string) => accel
-    .replace('CommandOrControl', MOD === '⌘' ? '⌘' : 'Ctrl')
-    .replace(/Cmd\+?/, '⌘').replace(/Shift\+?/, '⇧').replace(/Alt\+?/, '⌥').replace(/Ctrl\+?/, MOD === '⌘' ? '⌃' : 'Ctrl+');
-
-function ago(ts: number, w: Words): string {
-    const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-    if (s < 60) return w('ago.now');
-    if (s < 3600) return w('ago.min', {n: Math.floor(s / 60)});
-    if (s < 86400) return w('ago.hour', {n: Math.floor(s / 3600)});
-    return w('ago.day', {n: Math.floor(s / 86400)});
-}
+    .replace(/Cmd\+?/, '⌘').replace(/Shift\+?/, '⇧').replace(/Alt\+?/, '⌥').replace(/Ctrl\+?/, '⌃');
 
 export function render(root: HTMLElement, p: Palette): void {
     const overlay = renderOverlay(p);
@@ -112,34 +101,9 @@ function list(p: Palette): HTMLElement {
     return box;
 }
 
-function sectionTitle(s: Section, w: Words): string {
-    if (s.key === 'kept') return w('section.kept');
-    if (s.key === 'results') return plural(w, 'results', s.count);
-    if (s.key === 'plain') return '';
-    return w(`day.${s.key}`);
-}
-
 function empty(p: Palette): HTMLElement {
-    const w = p.w;
-    const saved = p.v.tab === 'boards' ? p.store.activeBoard.query : undefined;
-    const [title, text] = p.v.query.trim()
-        ? [w('empty.search'), w('empty.searchText', {q: p.v.query})]
-        : p.v.tab === 'history' ? [w('empty.history'), w('empty.historyText')]
-            : typeof saved === 'string' ? [w('empty.saved'), w('empty.savedText', {q: saved})]
-                : [w('empty.board'), w('empty.boardText', {key: `${MOD}T`})];
+    const {title, text} = emptyMessage(p);
     return h('div', {class: 'empty'}, h('strong', {}, title), h('p', {}, text));
-}
-
-function hidden(p: Palette, item: Item): boolean {
-    return p.settings.hideSecrets && looksSecret(item.text);
-}
-
-function preview(p: Palette, item: Item): string {
-    const w = p.w;
-    if (hidden(p, item)) return maskSecret(item.text);
-    if (item.kind === 'image') return imageTitle(item.ocrText) ?? w('kind.image');
-    if (item.kind === 'file') return recognize(item).fileNames?.join(', ') || item.text;
-    return item.text.replace(/\s+/g, ' ').trim().slice(0, 240);
 }
 
 function glyph(item: Item): HTMLElement {
@@ -150,20 +114,9 @@ function glyph(item: Item): HTMLElement {
     return h('span', {class: 'glyph'}, icon(item.kind as Kind, 14));
 }
 
-function detail(p: Palette, item: Item): string {
-    const w = p.w;
-    const seen = recognize(item);
-    const parts = [item.app?.name, item.source?.title, ago(item.createdAt, w), seen.domain, seen.email,
-        item.copies && item.copies > 1 ? w('detail.copies', {n: item.copies}) : '',
-        p.settings.hideSecrets && looksOneTime(item.text) && !item.starred ? w('detail.oneTime') : '',
-        seen.fileNames && seen.fileNames.length > 1 ? plural(w, 'detail.files', seen.fileNames.length) : '',
-        item.ocrText ? w('detail.ocr') : '', item.starred ? w('detail.kept') : '',
-        hidden(p, item) ? w('detail.secret') : ''];
-    return parts.filter(Boolean).join(' · ');
-}
-
 function numberKey(index: number): HTMLElement | null {
-    return index < 9 ? h('kbd', {class: 'num', 'aria-hidden': 'true'}, `${MOD}${index + 1}`) : null;
+    const label = numberLabel(index);
+    return label ? h('kbd', {class: 'num', 'aria-hidden': 'true'}, label) : null;
 }
 
 function rowClasses(p: Palette, index: number, marked: boolean, extra = ''): string {
@@ -199,8 +152,8 @@ function row(p: Palette, item: Item, index: number, inGroup: boolean): HTMLEleme
     index === p.v.focus ? h('span', {class: 'pastille', 'aria-hidden': 'true'}) : null,
     glyph(item),
     h('span', {class: 'texts'},
-        h('span', {class: item.kind === 'code' ? 'preview mono' : 'preview'}, preview(p, item)),
-        h('span', {class: 'detail'}, detail(p, item))),
+        h('span', {class: item.kind === 'code' ? 'preview mono' : 'preview'}, rowTitle(item, p.settings, p.w)),
+        h('span', {class: 'detail'}, rowDetail(item, p.settings, p.w))),
     numberKey(index));
 }
 
@@ -211,7 +164,7 @@ function groupRow(p: Palette, entry: Extract<Entry, {type: 'group'}>, index: num
         p.focusAt(index);
         p.setFold(!entry.open);
     };
-    const latest = entry.items[0];
+    const words = burstWords(entry, w);
     return h('div', {
         class: rowClasses(p, index, marked, entry.open ? 'burst open' : 'burst'), role: 'option', id: `row-${index}`,
         'aria-selected': String(marked), 'aria-expanded': String(entry.open), onMousemove: () => {
@@ -223,25 +176,9 @@ function groupRow(p: Palette, entry: Extract<Entry, {type: 'group'}>, index: num
     index === p.v.focus ? h('span', {class: 'pastille', 'aria-hidden': 'true'}) : null,
     h('span', {class: 'glyph fold'}, icon('chevron', 14)),
     h('span', {class: 'texts'},
-        h('span', {class: 'preview'}, w('burst', {n: entry.items.length})),
-        h('span', {class: 'detail'}, [entry.appName && w('burst.from', {app: entry.appName}), ago(latest.createdAt, w)]
-            .filter(Boolean).join(' · '))),
+        h('span', {class: 'preview'}, words.title),
+        h('span', {class: 'detail'}, words.detail)),
     numberKey(index));
-}
-
-/** One line, the most useful thing to say now: a confirmation, the selection, what was protected, or a tip. */
-export function statusText(p: Palette): string {
-    const w = p.w;
-    const {v} = p;
-    if (v.flash) return v.flash;
-    if (v.marks.ids.size) return w('status.marked', {n: v.marks.ids.size});
-    if (p.paused) return w('status.paused', {time: p.pausedUntilText()});
-    if (v.ignored.day === new Date().toDateString()) {
-        if (v.ignored.secret) return plural(w, 'status.ignored', v.ignored.secret);
-        if (v.ignored.excluded) return plural(w, 'status.excluded', v.ignored.excluded);
-    }
-    const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD});
-    return w('status.tip', {tip});
 }
 
 function footer(p: Palette): HTMLElement {

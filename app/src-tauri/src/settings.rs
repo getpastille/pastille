@@ -56,24 +56,13 @@ fn lang_from(preferred: &[String]) -> &'static str {
     if first == Some("fr") { "fr" } else { "en" }
 }
 
-#[cfg(target_os = "macos")]
 fn preferred_languages() -> Vec<String> {
     crate::macos::preferred_languages()
 }
 
-/// Elsewhere the locale variables, e.g. LANG=fr_FR.UTF-8.
-#[cfg(not(target_os = "macos"))]
-fn preferred_languages() -> Vec<String> {
-    ["LC_ALL", "LC_MESSAGES", "LANG"].iter()
-        .filter_map(|k| std::env::var(k).ok())
-        .find(|v| !v.is_empty())
-        .into_iter()
-        .collect()
-}
-
-/// ⇧⌘V on macOS, as Paste and Raycast use it; Ctrl+P elsewhere, where Ctrl+Shift+V pastes in terminals.
+/// ⇧⌘V, as Paste and Raycast use it.
 fn default_shortcut() -> &'static str {
-    if cfg!(target_os = "macos") { "Cmd+Shift+V" } else { "Ctrl+P" }
+    "Cmd+Shift+V"
 }
 
 impl Settings {

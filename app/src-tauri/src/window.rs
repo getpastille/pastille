@@ -1,54 +1,13 @@
 // SPDX-License-Identifier: MIT
 //! The palette window: dropped down under the menu bar icon, by the shortcut as by a click,
-//! hidden as soon as it loses the focus, and reopened at the size it was given.
+//! hidden as soon as it loses the focus. Its size is fixed.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, Rect, WebviewWindow};
+use tauri::{AppHandle, Manager, PhysicalPosition, Rect, WebviewWindow};
 
 use crate::interface::{self, LABEL};
-
-/// Where the palette's size is kept: <app data>/window.json.
-static SIZE_FILE: OnceLock<PathBuf> = OnceLock::new();
-const MIN_SIZE: (f64, f64) = (320.0, 360.0);
-const MAX_SIZE: (f64, f64) = (1200.0, 1400.0);
-
-/// A saved size, kept within what the palette can be; None when the file says nothing usable.
-pub fn parse_size(json: &str) -> Option<(f64, f64)> {
-    let v: serde_json::Value = serde_json::from_str(json).ok()?;
-    let (w, h) = (v.get("width")?.as_f64()?, v.get("height")?.as_f64()?);
-    (w.is_finite() && h.is_finite()).then(|| (w.clamp(MIN_SIZE.0, MAX_SIZE.0), h.clamp(MIN_SIZE.1, MAX_SIZE.1)))
-}
-
-/// Gives the palette the size it had when it was last closed.
-pub fn restore_size(app: &AppHandle, dir: &Path) {
-    SIZE_FILE.get_or_init(|| dir.join("window.json"));
-    if let Some(w) = app.get_webview_window(LABEL) {
-        apply_saved_size(&w);
-    }
-}
-
-/// The saved size, given to the palette at start.
-fn apply_saved_size(w: &WebviewWindow) {
-    let Some(file) = SIZE_FILE.get() else { return };
-    if let Some((width, height)) = fs::read_to_string(file).ok().as_deref().and_then(parse_size) {
-        let _ = w.set_size(LogicalSize::new(width, height));
-    }
-}
-
-fn save_size(w: &WebviewWindow) {
-    let (Some(file), Ok(size), Ok(scale)) = (SIZE_FILE.get(), w.inner_size(), w.scale_factor()) else { return };
-    let logical = size.to_logical::<f64>(scale);
-    let json = serde_json::json!({ "width": logical.width.round(), "height": logical.height.round() }).to_string();
-    if fs::read_to_string(file).ok().as_deref() != Some(json.as_str()) {
-        if let Err(e) = fs::write(file, json) {
-            eprintln!("pastille: window size not saved: {e}");
-        }
-    }
-}
 
 /// When the palette hid on losing the focus: a click on the menu bar icon first takes the focus
 /// away, and must not reopen at once what it has just closed.
@@ -106,19 +65,14 @@ fn open(app: &AppHandle, w: &WebviewWindow, opening: Opening, at: u128) {
 
 pub fn hide(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
-        save_size(&w);
         let _ = w.hide();
     }
-    // macOS: gives the focus back to the previous app, which receives the paste.
-    #[cfg(target_os = "macos")]
+    // Gives the focus back to the previous app, which receives the paste.
     let _ = app.hide();
 }
 
-/// The palette loses the focus: it closes, keeping its size, and leaves the focus where it went.
+/// The palette loses the focus: it closes, and leaves the focus where it went.
 pub fn forget_focus(w: &tauri::Window) {
-    if let Some(webview) = w.app_handle().get_webview_window(w.label()) {
-        save_size(&webview);
-    }
     let _ = w.hide();
 }
 
@@ -170,17 +124,4 @@ fn place_under(app: &AppHandle, w: &WebviewWindow, icon: Rect) {
         x = x.clamp(left, right.max(left));
     }
     let _ = w.set_position(PhysicalPosition::new(x, y));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::parse_size;
-
-    #[test]
-    fn a_saved_size_is_kept_within_bounds() {
-        assert_eq!(parse_size(r#"{"width":500,"height":600}"#), Some((500.0, 600.0)));
-        assert_eq!(parse_size(r#"{"width":10,"height":9000}"#), Some((320.0, 1400.0)));
-        assert_eq!(parse_size("{}"), None);
-        assert_eq!(parse_size("not json"), None);
-    }
 }

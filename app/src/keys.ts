@@ -21,7 +21,6 @@ export interface Press {
 }
 
 export interface Context {
-    mac: boolean;
     /** The focus is in a field of its own (a snippet, a board name): only Escape is ours. */
     typingElsewhere: boolean;
     /** The search field is empty, so ⌫ has no character to erase. */
@@ -40,7 +39,7 @@ const TOGGLES: Record<string, Overlay> = {k: 'actions', '/': 'actions', y: 'prev
 
 /** The command for a key press, or null to let the field or the open overlay handle it. */
 export function command(p: Press, c: Context): Command | null {
-    const mod = c.mac ? p.meta : p.ctrl;
+    const mod = p.meta;
     const key = p.key.length === 1 ? p.key.toLowerCase() : p.key;
     if (key === 'Escape')
         return c.overlay ? {kind: 'closeOverlay'} : c.hasMarks ? {kind: 'unmark'} : {kind: 'close'};

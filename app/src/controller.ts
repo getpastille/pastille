@@ -11,8 +11,8 @@ import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause}
 import {Store} from './store';
 import type {Item, Settings, SourceApp, Tab} from './types';
 
-export const MAC = typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac');
-export const MOD = MAC ? '⌘' : 'Ctrl+';
+/** The modifier of every shortcut, as the palette writes it. */
+export const MOD = '⌘';
 const TABS: Tab[] = ['history', 'boards'];
 const FLASH_MS = 1800;
 const OPEN_SAMPLES = 20;
@@ -46,7 +46,7 @@ export interface ViewState {
     ocrEngine: OcrEngine;
 }
 
-export type OcrEngine = 'vision' | 'tesseract' | 'none';
+export type OcrEngine = 'vision';
 
 const today = () => new Date().toDateString();
 
@@ -57,7 +57,7 @@ export class Palette {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS, unfolded: new Set(),
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, boardOnly: false, boardGoto: false,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
-        openTimes: [], shortcut: '', ocrEngine: 'none',
+        openTimes: [], shortcut: '', ocrEngine: 'vision',
     };
     sections: Section[] = [];
     entries: Entry[] = [];

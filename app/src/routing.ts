@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+// What a key press does in the palette, overlays included. Shared by the web interface (from a
+// keyboard event) and the native macOS palette (from an AppKit key event).
+
+import type {Palette} from './controller';
+import {actionRows, boardRows, type Choice} from './choices';
+import {command, type Press} from './keys';
+
+/** Where the key was typed, as only the interface drawing the palette knows it. */
+export interface Where {
+    /** In a field of its own (a snippet, a board name): only Escape is the palette's. */
+    typingElsewhere: boolean;
+    /** Some text of the search field is selected, so ⌘C and ⌘A belong to it. */
+    queryTextSelected: boolean;
+}
+
+/** Runs what the key means; false when the key belongs to the field it was typed in. */
+export function routeKey(p: Palette, press: Press, where: Where): boolean {
+    const c = command(press, {
+        typingElsewhere: where.typingElsewhere,
+        queryEmpty: !p.v.query,
+        queryTextSelected: where.queryTextSelected,
+        hasMarks: p.v.marks.ids.size > 0,
+        overlay: p.v.overlay,
+        canUndo: p.store.canUndo,
+        onBoards: p.v.tab === 'boards',
+    });
+    if (c) {
+        p.run(c);
+        return true;
+    }
+    return overlayKey(p, press);
+}
+
+function overlayKey(p: Palette, press: Press): boolean {
+    const mod = press.meta;
+    if (p.v.overlay === 'actions') return listKey(p, press, actionRows(p));
+    if (p.v.overlay === 'boards') return listKey(p, press, boardRows(p));
+    if (p.v.overlay === 'edit' && mod && press.key === 'Enter') {
+        p.saveEdit(p.v.overlayQuery);
+        return true;
+    }
+    return false;
+}
+
+function listKey(p: Palette, press: Press, rows: Choice[]): boolean {
+    if (press.key === 'ArrowDown' || press.key === 'ArrowUp') {
+        const step = press.key === 'ArrowDown' ? 1 : -1;
+        p.v.overlayIndex = Math.max(0, Math.min(rows.length - 1, p.v.overlayIndex + step));
+        p.redraw();
+        return true;
+    }
+    if (press.key === 'Enter') {
+        rows[p.v.overlayIndex]?.run();
+        return true;
+    }
+    return false;
+}

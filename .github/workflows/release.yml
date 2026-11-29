@@ -1,6 +1,6 @@
 name: Release
 
-# Builds a universal (Apple silicon + Intel) Pastille.app and Pastille.dmg and attaches them to a
+# Builds the native Pastille.app (macos/, Apple silicon + Intel) and its .dmg, and attaches it to a
 # draft GitHub release named after the version in app/src-tauri/tauri.conf.json.
 # Push a tag such as v0.2.0, or run it by hand from the Actions tab.
 
@@ -32,35 +32,34 @@ jobs:
           node-version: 22
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: app/src-tauri -> target
-
       - run: npm ci
 
-      - uses: tauri-apps/tauri-action@v0
+      - name: Test the native app
+        run: npm run macos:test
+
+      - name: Build the universal app and its disk image
+        run: macos/scripts/build-app.sh --dmg
+
+      - name: Attach them to a draft release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: app
-          args: --target universal-apple-darwin --bundles app,dmg
-          tagName: v__VERSION__
-          releaseName: Pastille v__VERSION__
-          releaseDraft: true
-          releaseBody: |
-            Download `Pastille_<version>_universal.dmg`, open it and drag Pastille to Applications.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="$(jq -r .version app/src-tauri/tauri.conf.json)"
+          dmg="macos/build/Pastille_${version}_universal.dmg"
+          cat > notes.md <<'NOTES'
+          Download `Pastille_<version>_universal.dmg`, open it and drag Pastille to Applications.
+          It replaces an earlier Pastille and keeps its history.
 
-            This build is not notarised: the first time, macOS refuses to open it. Open
-            System Settings → Privacy & Security and click "Open Anyway", or run
-            `xattr -dr com.apple.quarantine /Applications/Pastille.app`.
+          This build is not notarised: the first time, macOS refuses to open it. Open
+          System Settings → Privacy & Security and click "Open Anyway", or run
+          `xattr -dr com.apple.quarantine /Applications/Pastille.app`.
 
-            Each version is a new app for the Accessibility permission. If pasting does not work
-            after an update, remove Pastille from System Settings → Privacy & Security →
-            Accessibility (–), then tick it again.
-
-      - name: Check that the app is signed as a bundle
-        run: scripts/check-macos-signature.sh app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Pastille.app
+          Each version is a new app for the keychain and the Accessibility permission: macOS asks
+          once for the keychain (choose "Always Allow"), and if pasting does not work, remove
+          Pastille from System Settings → Privacy & Security → Accessibility (–), then tick it again.
+          NOTES
+          if gh release view "v$version" >/dev/null 2>&1; then
+            gh release upload "v$version" "$dmg" --clobber
+          else
+            gh release create "v$version" "$dmg" --draft --title "Pastille v$version" --notes-file notes.md
+          fi

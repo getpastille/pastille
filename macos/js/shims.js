@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: MIT
+// What the palette's code expects from a browser, given by the native side (`__native`, set by
+// Swift before the script runs): timers, console, crypto, and a navigator that says "Mac".
+// JavaScriptCore without a web page has none of them.
+
+const native = globalThis.__native;
+
+globalThis.window = globalThis;
+globalThis.navigator = {platform: 'MacIntel'};
+globalThis.document = {getElementById: () => null, documentElement: {}};
+
+globalThis.console = {
+    log: (...a) => native.log(a.map(String).join(' ')),
+    error: (...a) => native.log(a.map(String).join(' ')),
+    warn: (...a) => native.log(a.map(String).join(' ')),
+};
+
+globalThis.setTimeout = (fn, ms = 0, ...args) => native.timer(() => fn(...args), Number(ms) || 0, false);
+globalThis.setInterval = (fn, ms = 0, ...args) => native.timer(() => fn(...args), Number(ms) || 0, true);
+globalThis.clearTimeout = id => { if (id) native.clearTimer(id); };
+globalThis.clearInterval = globalThis.clearTimeout;
+globalThis.requestAnimationFrame = fn => globalThis.setTimeout(() => fn(Date.now()), 16);
+if (typeof globalThis.queueMicrotask !== 'function')
+    globalThis.queueMicrotask = fn => Promise.resolve().then(fn);
+
+/** UTF-8 bytes of a string. */
+class TextEncoderLite {
+    encode(s) {
+        return Uint8Array.from(unescape(encodeURIComponent(String(s))), c => c.charCodeAt(0));
+    }
+}
+if (typeof globalThis.TextEncoder === 'undefined')
+    globalThis.TextEncoder = TextEncoderLite;
+
+globalThis.crypto = {
+    randomUUID: () => native.uuid(),
+    subtle: {
+        digest: async (algorithm, data) => {
+            if (algorithm !== 'SHA-256') throw new Error(`unsupported digest ${algorithm}`);
+            const hex = native.sha256(Array.from(new Uint8Array(data.buffer ?? data)));
+            return Uint8Array.from(hex.match(/../g).map(h => parseInt(h, 16))).buffer;
+        },
+    },
+};

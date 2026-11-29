@@ -12,7 +12,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
-  <img src="https://img.shields.io/badge/macOS-11%2B-lightgrey" alt="macOS 11 or later">
+  <img src="https://img.shields.io/badge/macOS-12%2B-lightgrey" alt="macOS 12 or later">
   <img src="https://img.shields.io/badge/GNOME-46%2B-lightgrey" alt="GNOME 46 or later">
 </p>
 
@@ -47,7 +47,7 @@ Pastille was first published as Clipdeck. The GNOME extension keeps that name.
 ### Find anything you copied
 
 Text, links, code, images and files from the Finder all land in the history. Search shrugs off
-accents and the odd typo, and even reads the text inside screenshots when `tesseract` is installed.
+accents and the odd typo, and even reads the text inside screenshots, with Apple Vision on the Mac.
 
 Narrow things down with a few words; each filter turns into a little pastille under the search field,
 and a click takes it away:
@@ -106,25 +106,27 @@ can also clear out everything from one app, or from one day; the copies you chos
 
 ## Install
 
-### macOS 11 or later
+### macOS 12 or later
 
 Download `Pastille_<version>_universal.dmg` from the
 [latest release](https://github.com/perloudo/pastille/releases/latest) (Apple silicon and Intel),
 open it and drag Pastille to Applications. The build is not notarised: the first time, macOS refuses
 to open it. Open System Settings → Privacy & Security and click "Open Anyway", or run
 `xattr -dr com.apple.quarantine /Applications/Pastille.app`. Release builds are signed ad hoc, so
-the Accessibility permission (see below) has to be given again after each update.
+after each update macOS asks once more for the keychain (choose "Always Allow") and the
+Accessibility permission (see below) has to be given again. It replaces an earlier Pastille and
+keeps its history.
 
-Or build from source with Node.js 22, Rust and the Xcode command line tools:
+Or build from source with Node.js 22 and the Xcode command line tools:
 
 ```bash
 git clone https://github.com/perloudo/pastille && cd pastille
 npm ci
-APPLE_SIGNING_IDENTITY="<your code-signing identity>" scripts/install-macos.sh
+APPLE_SIGNING_IDENTITY="<your code-signing identity>" macos/scripts/install.sh
 ```
 
-The script builds `Pastille.app`, replaces any installed Pastille or Clipdeck, and registers a
-LaunchAgent. Pastille then opens at login, restarts if it stops abnormally, and stays closed after
+The script builds the native `Pastille.app`, replaces any installed Pastille (the earlier Tauri app
+included), and registers a LaunchAgent. Pastille then opens at login, restarts if it stops abnormally, and stays closed after
 you quit it from the menu bar.
 
 Pastille pastes by pressing `⌘V` in the app you were using, which requires the Accessibility
@@ -137,8 +139,6 @@ keychain. After you change identity, remove the old entry once:
 ```bash
 tccutil reset Accessibility io.github.perloudo.clipdeck
 ```
-
-For search inside images, install tesseract: `brew install tesseract`.
 
 ### GNOME Shell 46 or later (Ubuntu 24.04, Fedora 40, …)
 
@@ -154,7 +154,7 @@ Log out and back in: Wayland loads new extensions at login only.
 
 Open the palette with `⇧⌘V` or by clicking the menu bar icon; right-click the icon for its menu.
 The shortcut can be changed in the settings to `⌘P`, `⌥⌘V` or `⌃⌘V`. Every opening starts on the
-History tab with an empty search. Drag the palette's edges to resize it; it reopens at that size.
+History tab with an empty search. The palette keeps one size, 360 × 480.
 
 | Key | Action |
 |---|---|
@@ -183,7 +183,7 @@ open "pastille://open"
 open "pastille://search?q=invoice"
 ```
 
-The GNOME extension, until the desktop app replaces it on Linux (PAS-40), keeps its own paste stack. It opens with `Ctrl+P` and pastes the next stack item with `Super+Shift+B`:
+The GNOME extension keeps its own paste stack. It opens with `Ctrl+P` and pastes the next stack item with `Super+Shift+B`:
 
 | Key | Action |
 |---|---|
@@ -204,24 +204,26 @@ The GNOME extension, until the desktop app replaces it on Linux (PAS-40), keeps 
 | `~/Library/Application Support/io.github.perloudo.clipdeck/state.json` | History and boards, encrypted with ChaCha20-Poly1305 |
 | `~/Library/Application Support/io.github.perloudo.clipdeck/images/` | Copied images as PNG files, encrypted with the same key |
 | `~/Library/Application Support/io.github.perloudo.clipdeck/settings.json` | Settings |
-| `~/Library/Application Support/io.github.perloudo.clipdeck/window.json` | The palette's size |
 | Login keychain, service `io.github.perloudo.pastille` | The 32-byte history key |
 | `~/Library/LaunchAgents/io.github.perloudo.pastille.plist` | Open at login, restart after a crash |
 
 A `state.json` or images written in clear by an earlier version are read once and rewritten
 encrypted. If the key no longer opens the file, Pastille moves it to `state.json.unreadable` and
 starts an empty history. The interface reads images through Pastille's own `pimg:` address, which
-decrypts them in memory; text recognition receives them through a pipe. On Linux, the desktop app
-keeps its key in the Secret Service (GNOME Keyring, KWallet).
+decrypts them in memory.
 
 ## Architecture
 
-| | macOS 11+ (and Linux X11) | Linux, GNOME 46+ |
+| | macOS 12+ | Linux, GNOME 46+ |
 |---|---|---|
-| Package | Desktop app, Tauri 2 (`app/`) | GNOME Shell extension (`gnome/`) |
-| Opening shortcut | `⇧⌘V`, configurable (`Ctrl+P` on Linux) | `Ctrl+P` |
+| Package | Native app: AppKit, the palette's code run by JavaScriptCore (`macos/`, `app/src`) | GNOME Shell extension (`gnome/`) |
+| Opening shortcut | `⇧⌘V`, configurable | `Ctrl+P` |
 | Starts with the session | LaunchAgent, restarted after a crash | Enabled extension |
-| OCR | `tesseract` if installed | `tesseract` if installed |
+| OCR | Apple Vision | `tesseract` if installed |
+
+The desktop app is macOS-only for now. It ran on Linux under X11 through fallbacks scattered in the
+code, with gaps (no password-manager detection); Linux will come back as a platform module of its
+own, X11 and Wayland, rather than as the other branch of each condition.
 
 On Wayland, ordinary apps can neither watch the clipboard nor paste into other windows; only the
 compositor can, hence an extension. On macOS a native app is the only option. Both front-ends share
@@ -233,6 +235,7 @@ core/     platform-independent logic (ES modules + .d.ts), shared by both front-
 app/      Tauri 2 app: Rust (clipboard, privacy filters, paste, tray, shortcut, login item) + TypeScript UI
 gnome/    GNOME Shell extension (GJS): panel menu, clipboard watcher, virtual-keyboard paste
 scripts/  macOS install script
+macos/    native macOS app (preview): AppKit, the shared core run by JavaScriptCore, no web view
 .github/  release workflow: the universal .dmg, built on each version tag
 ```
 
@@ -266,6 +269,25 @@ dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[
   gnome-shell --nested --wayland'
 ```
 
+### Native macOS app (preview)
+
+`macos/` is Pastille for macOS without a web view. The palette's behaviour is the web palette's own
+code (`app/src/controller.ts` and everything under it, started by `app/src/host.ts`), run by
+JavaScriptCore; AppKit draws the view it describes (`app/src/viewmodel.ts`) and does what it asks of
+the system, as the Rust side does for the Tauri app. Every feature, shortcut and word is therefore
+the same in both. At rest it takes about 16 MB, against about 74 MB for the Tauri app and its web
+view processes. It reads and writes the same history, settings and keychain item, so it can
+replace the Tauri app on a Mac.
+
+```bash
+npm run macos:test                  # the Swift package's tests (the engine is bundled first)
+npm run macos:build                 # macos/build/Pastille.app, universal; add -- --dmg for a disk image
+macos/scripts/build-app.sh --dev    # "Pastille Dev": its own history, key in a file, pastille-dev://
+```
+
+The development build runs next to an installed Pastille and never asks for the keychain, however
+often it is rebuilt.
+
 ### Releasing
 
 Raise `version` in `app/src-tauri/tauri.conf.json`, commit, then push a matching tag:
@@ -282,7 +304,8 @@ not match the version. Check the draft, then publish it from the Releases page.
 
 - Signed and notarised macOS releases (requires an Apple Developer ID)
 - The English interface and the paste tidying rules in the GNOME extension
-- OCR with Apple Vision on macOS, in place of tesseract
+- The desktop app on Linux again, as a platform module (X11, and Wayland outside GNOME)
+- The GNOME extension on GNOME 42–45 (Ubuntu 22.04)
 
 ## License
 

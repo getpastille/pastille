@@ -1,0 +1,207 @@
+import Foundation
+import Testing
+@testable import PastilleKit
+
+/// Answers the palette's commands as the app does, in memory, and records what it was asked.
+final class FakeBackend: HostBackend {
+    var state = ""
+    var settings: [String: Any] = ["lang": "en"]
+    var waiting: [[String: Any]] = []
+    var asked: [(String, [String: Any])] = []
+    var redraws = 0
+    var trusted = true
+
+    func invoke(_ command: String, args: [String: Any], reply: @escaping (Result<Any?, Error>) -> Void) {
+        asked.append((command, args))
+        switch command {
+        case "load_state": reply(.success(state))
+        case "save_state": state = args["json"] as? String ?? ""; reply(.success(nil))
+        case "load_settings": reply(.success(settings))
+        case "save_settings": settings = args["settings"] as? [String: Any] ?? [:]; reply(.success(settings))
+        case "open_shortcut": reply(.success("Cmd+Shift+V"))
+        case "ocr_engine": reply(.success("vision"))
+        case "take_clips": reply(.success(waiting)); waiting = []
+        case "accessibility_status": reply(.success(trusted))
+        default: reply(.success(nil))
+        }
+    }
+
+    func redraw() { redraws += 1 }
+    func pasted() -> [String] { asked.filter { $0.0 == "paste" }.compactMap { ($0.1["clip"] as? [String: Any])?["text"] as? String } }
+}
+
+/// The bundled palette (macos/scripts/bundle-engine.sh) with a fake backend, started.
+@MainActor
+func startedHost(_ backend: FakeBackend) throws -> PaletteHost {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("build/engine.js")
+    let host = try PaletteHost(script: String(contentsOf: url, encoding: .utf8), backend: backend)
+    host.start()
+    return host
+}
+
+/// Lets timers and pending replies run.
+@MainActor
+func settle(_ seconds: Double = 0.05) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+
+func copy(_ text: String, ago: Double = 0) -> [String: Any] {
+    ["kind": "text", "text": text, "hash": "h-\(text)", "copiedAt": (Date().timeIntervalSince1970 - ago) * 1000]
+}
+
+@MainActor @Test func theWebPaletteRunsInJavaScriptCoreAndPastes() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("first", ago: 60), copy("second")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(backend.asked.contains { $0.0 == "ready" })
+    let view = try host.view()
+    #expect(view.empty == nil)
+    let titles = view.rows.compactMap { if case .item(let i) = $0 { return i.title } else { return nil } }
+    #expect(titles == ["second", "first"])
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    #expect(backend.pasted() == ["first"])
+}
+
+@MainActor @Test func commandKOpensTheActionsAndTheyRun() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("only")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(let kind, _, _, _, _, let choices) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(kind == "actions" && choices.contains { $0.label == "Paste" })
+    host.setOverlayQuery("delete")
+    guard case .list(_, _, _, _, _, let found) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(found.map(\.label) == ["Delete"])
+    host.choose(0)
+    settle()
+    #expect(try host.view().empty != nil)
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(try host.view().empty == nil)
+}
+
+@MainActor @Test func shiftArrowSelectsAndEnterPastesTheSelectionAsOneBlock() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a", ago: 2), copy("b", ago: 1), copy("c")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "ArrowDown", shift: true)))
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(_, _, _, _, _, let choices) = try host.view().overlay else { Issue.record("no actions"); return }
+    let joined = try #require(choices.firstIndex { $0.label.contains("2") })
+    host.choose(joined)
+    settle()
+    #expect(backend.pasted() == ["c\nb"])
+}
+
+@MainActor @Test func aKeyTypedInTheSearchFieldStaysThere() throws {
+    let host = try startedHost(FakeBackend())
+    settle()
+    #expect(!host.key(Press(key: "a")))
+    host.setQuery("app:mail")
+    #expect(try host.view().chips.map(\.token) == ["app:mail"])
+}
+
+// MARK: - Parity with the web palette: the same code, driven from Swift
+
+func items(_ view: ViewModel) -> [ViewRow.Item] {
+    view.rows.compactMap { if case .item(let i) = $0 { return i } else { return nil } }
+}
+
+@MainActor @Test func commandTPinsToANewBoardWhichTheBoardsTabShows() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("pin me")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "t", meta: true)))
+    host.setOverlayQuery("Work")
+    guard case .list(let kind, _, _, _, _, let choices) = try host.view().overlay else { Issue.record("no picker"); return }
+    #expect(kind == "boards" && choices.last?.label.contains("Work") == true)
+    host.choose(choices.count - 1)
+    settle()
+    #expect(host.key(Press(key: "Tab")))
+    let view = try host.view()
+    #expect(view.tab == "boards" && view.board?.boards.contains { $0.label == "Work" } == true)
+    #expect(items(view).map(\.title) == ["pin me"])
+}
+
+@MainActor @Test func burstsFoldAndUnfold() throws {
+    let backend = FakeBackend()
+    let mail = ["name": "Mail", "bundle": "com.apple.mail"]
+    backend.waiting = (1...3).map { i in copy("part \(i)", ago: Double(10 - i)).merging(["app": mail]) { a, _ in a } }
+    let host = try startedHost(backend)
+    settle()
+    guard case .group(let group) = try host.view().rows.first(where: { if case .group = $0 { return true } else { return false } })
+    else { Issue.record("no burst"); return }
+    #expect(!group.open && group.title.contains("3"))
+    #expect(host.key(Press(key: "ArrowRight")))
+    #expect(items(try host.view()).count == 3)
+    #expect(host.key(Press(key: "ArrowLeft")))
+    #expect(items(try host.view()).isEmpty)
+}
+
+@MainActor @Test func commandEEditsACopyAndCommandEnterSavesAndPastesIt() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("draft")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "e", meta: true)))
+    guard case .edit(_, _, let text) = try host.view().overlay else { Issue.record("no editor"); return }
+    #expect(text == "draft")
+    host.setOverlayQuery("final text")
+    #expect(!host.key(Press(key: "Enter")), "a plain ↵ makes a new line in the editor")
+    #expect(host.key(Press(key: "Enter", meta: true)))
+    settle()
+    #expect(backend.pasted() == ["final text"])
+}
+
+@MainActor @Test func commandYShowsTheCopyInFull() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("line one\nline two")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "y", meta: true)))
+    guard case .preview(_, _, let text, _, _, _) = try host.view().overlay else { Issue.record("no preview"); return }
+    #expect(text == "line one\nline two")
+    #expect(host.key(Press(key: "Escape")))
+    #expect(try host.view().overlay == nil)
+}
+
+@MainActor @Test func withoutTheAccessibilityPermissionEnterExplainsAndCanCopyInstead() throws {
+    let backend = FakeBackend()
+    backend.trusted = false
+    backend.waiting = [copy("needs permission")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    guard case .access = try host.view().overlay else { Issue.record("no permission card"); return }
+    host.copyInstead()
+    settle()
+    #expect(backend.asked.contains { $0.0 == "copy" })
+    #expect(backend.pasted().isEmpty)
+}
+
+@MainActor @Test func aSnippetOnABoardIsATemplateFilledWhenPasted() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("ACME-42")]
+    let host = try startedHost(backend)
+    settle()
+    host.setTab("boards")
+    host.addSnippet("Ticket {{clipboard}} is done")
+    settle()
+    _ = try host.view()
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    #expect(backend.pasted() == ["Ticket ACME-42 is done"])
+}
+
+@MainActor @Test func copiesLeftOutAreCountedWhereTheyCanBeSeen() throws {
+    let host = try startedHost(FakeBackend())
+    settle()
+    host.emit("ignored", ["reason": "secret"])
+    settle()
+    #expect(try host.view().status.contains("1"))
+}

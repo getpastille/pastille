@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: MIT
+// The palette, drawn with AppKit from the view the palette's code describes (app/src/viewmodel.ts).
+// Keys go to the same routing as the web interface's (app/src/routing.ts); what it leaves alone
+// belongs to the field it was typed in. A non-activating panel, as Maccy does it: the app you were
+// in stays in front, so ⌘V lands there without any focus juggling.
+
+import AppKit
+import PastilleKit
+
+/// A borderless panel that takes the keyboard without activating Pastille.
+final class PalettePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
+    private let host: PaletteHost
+    private let backend: Backend
+    let panel: PalettePanel
+    private let search = NSTextField()
+    private let chips = NSStackView()
+    private let tabs = NSStackView()
+    private let boardBar = BoardBar()
+    private let list = RowList()
+    private let empty = NSTextField(wrappingLabelWithString: "")
+    private let status = NSTextField(labelWithString: "")
+    private let actionsButton = NSButton(title: "", target: nil, action: nil)
+    private let overlay = OverlayView()
+    private let peek = Peek()
+    private var keyMonitor: Any?
+    private var drawnOverlay: Overlay?
+    private var redrawPending = false
+    var onSettings: () -> Void = {}
+
+    init(host: PaletteHost, backend: Backend) {
+        self.host = host
+        self.backend = backend
+        panel = PalettePanel(contentRect: NSRect(origin: .zero, size: Palette.size),
+                             styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        super.init()
+        build()
+    }
+
+    /// The palette's size, fixed: the web palette's.
+    static let size = NSSize(width: 360, height: 480)
+
+    var isOpen: Bool { panel.isVisible }
+
+    // MARK: Building
+
+    private func build() {
+        panel.isFloatingPanel = true
+        panel.level = .popUpMenu
+        panel.hidesOnDeactivate = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.delegate = self
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+        let background = NSVisualEffectView()
+        background.material = .popover
+        background.state = .active
+        background.blendingMode = .behindWindow
+        background.wantsLayer = true
+        background.layer?.cornerRadius = Style.radius
+        background.layer?.masksToBounds = true
+        background.layer?.borderWidth = 1
+        background.layer?.borderColor = Style.line.cgColor
+        panel.contentView = background
+
+        let lens = NSImageView(image: NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)!)
+        lens.contentTintColor = .tertiaryLabelColor
+        search.isBordered = false
+        search.drawsBackground = false
+        search.focusRingType = .none
+        search.font = .systemFont(ofSize: 15)
+        search.delegate = self
+        search.cell?.isScrollable = true
+        chips.spacing = 6
+        tabs.spacing = 14
+        let headRule = NSBox()
+        headRule.boxType = .separator
+
+        list.onHover = { [weak self] index, cell in self?.hovered(index, cell) }
+        list.onClick = { [weak self] index, shift, command in self?.host.click(index, shift: shift, command: command) }
+        list.onLeave = { [weak self] in self?.peek.hide() }
+        list.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
+        boardBar.onPick = { [weak self] in self?.host.setBoard($0) }
+        boardBar.onNew = { [weak self] in self?.host.newBoard() }
+        boardBar.onSnippet = { [weak self] in self?.host.addSnippet($0) }
+
+        empty.alignment = .center
+        empty.textColor = .secondaryLabelColor
+        status.font = .systemFont(ofSize: 11)
+        status.textColor = .tertiaryLabelColor
+        status.lineBreakMode = .byTruncatingTail
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        actionsButton.isBordered = false
+        actionsButton.target = self
+        actionsButton.action = #selector(openActions)
+        actionsButton.contentTintColor = .secondaryLabelColor
+        let footRule = NSBox()
+        footRule.boxType = .separator
+
+        overlay.isHidden = true
+        overlay.onQuery = { [weak self] in self?.host.setOverlayQuery($0) }
+        overlay.onChoose = { [weak self] in self?.host.choose($0) }
+        overlay.onOpenAccess = { [weak self] in self?.host.openAccessSettings() }
+        overlay.onCopyOnly = { [weak self] in self?.host.copyInstead() }
+        overlay.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
+
+        let head = NSStackView(views: [chips, tabs, boardBar])
+        head.orientation = .vertical
+        head.alignment = .leading
+        head.spacing = 8
+        for v in [lens, search, head, headRule, list, empty, footRule, status, actionsButton, overlay] as [NSView] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            background.addSubview(v)
+        }
+        NSLayoutConstraint.activate([
+            lens.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 14),
+            lens.centerYAnchor.constraint(equalTo: search.centerYAnchor),
+            search.leadingAnchor.constraint(equalTo: lens.trailingAnchor, constant: 8),
+            search.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -12),
+            search.topAnchor.constraint(equalTo: background.topAnchor, constant: 12),
+            head.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 8),
+            head.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 14),
+            head.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -14),
+            headRule.topAnchor.constraint(equalTo: head.bottomAnchor, constant: 6),
+            headRule.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            headRule.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            list.topAnchor.constraint(equalTo: headRule.bottomAnchor),
+            list.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            list.bottomAnchor.constraint(equalTo: footRule.topAnchor),
+            empty.centerYAnchor.constraint(equalTo: list.centerYAnchor),
+            empty.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 32),
+            empty.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -32),
+            footRule.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            footRule.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            footRule.bottomAnchor.constraint(equalTo: status.topAnchor, constant: -8),
+            status.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 14),
+            status.trailingAnchor.constraint(lessThanOrEqualTo: actionsButton.leadingAnchor, constant: -8),
+            status.bottomAnchor.constraint(equalTo: background.bottomAnchor, constant: -9),
+            actionsButton.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -12),
+            actionsButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            overlay.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 10),
+            overlay.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            overlay.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+        ])
+    }
+
+    // MARK: Opening and closing
+
+    /// Opens under `anchor` (the menu bar icon), or centred; the palette's code resets its view.
+    func open(under anchor: NSRect?) {
+        place(under: anchor)
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(search)
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, event.window === self.panel else { return event }
+                return self.key(event) ? nil : event
+            }
+        }
+        host.emit("opened", ["at": (Date().timeIntervalSince1970 * 1000).rounded()])
+        render()
+    }
+
+    func close() {
+        peek.hide()
+        panel.orderOut(nil)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if case .access = drawnOverlay { return }
+        close()
+    }
+
+    private func place(under anchor: NSRect?) {
+        let size = panel.frame.size
+        guard let anchor, let screen = NSScreen.screens.first(where: { $0.frame.intersects(anchor) }) ?? NSScreen.main else {
+            panel.center()
+            return
+        }
+        let visible = screen.visibleFrame
+        let x = min(max(anchor.midX - size.width / 2, visible.minX + 6), visible.maxX - size.width - 6)
+        panel.setFrameOrigin(NSPoint(x: x, y: anchor.minY - size.height - 6))
+    }
+
+    // MARK: Drawing
+
+    /// Draws again once the current change is complete (the palette's code may change several things).
+    func setNeedsRender() {
+        guard !redrawPending else { return }
+        redrawPending = true
+        DispatchQueue.main.async { [weak self] in
+            self?.redrawPending = false
+            self?.render()
+        }
+    }
+
+    private func render() {
+        let vm: ViewModel
+        do { vm = try host.view() } catch {
+            Log.error("palette not drawn: \(error)")
+            return
+        }
+        search.placeholderString = vm.placeholder
+        if search.stringValue != vm.query { search.stringValue = vm.query }
+        drawChips(vm.chips)
+        drawTabs(vm.tabs, active: vm.tab)
+        boardBar.show(vm.board)
+        list.show(vm.rows)
+        empty.isHidden = vm.empty == nil
+        empty.stringValue = vm.empty.map { "\($0.title)\n\($0.text)" } ?? ""
+        status.stringValue = vm.status
+        status.textColor = vm.flash ? .secondaryLabelColor : .tertiaryLabelColor
+        actionsButton.attributedTitle = NSAttributedString(string: "\(vm.actionsKeys)  \(vm.actionsLabel)",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+        drawOverlay(vm.overlay)
+    }
+
+    private func drawChips(_ items: [ViewModel.Chip]) {
+        chips.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        chips.isHidden = items.isEmpty
+        for chip in items {
+            let button = ClosureButton(title: "\(chip.token)  ×") { [weak self] in self?.host.setQuery(chip.without) }
+            button.bezelStyle = .inline
+            button.controlSize = .small
+            chips.addArrangedSubview(button)
+        }
+    }
+
+    private func drawTabs(_ items: [ViewModel.Tab], active: String) {
+        tabs.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for tab in items {
+            let button = ClosureButton(title: tab.label) { [weak self] in self?.host.setTab(tab.id) }
+            button.isBordered = false
+            button.attributedTitle = NSAttributedString(string: tab.label, attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+                .foregroundColor: tab.id == active ? NSColor.labelColor : NSColor.secondaryLabelColor,
+            ])
+            tabs.addArrangedSubview(button)
+        }
+    }
+
+    private func drawOverlay(_ next: Overlay?) {
+        if case .settings = next {
+            host.closeOverlay()
+            onSettings()
+            return
+        }
+        let opened = next != nil && (drawnOverlay == nil || !sameKind(next, drawnOverlay))
+        drawnOverlay = next
+        overlay.isHidden = next == nil
+        guard let next else {
+            if panel.firstResponder !== search.currentEditor() { panel.makeFirstResponder(search) }
+            return
+        }
+        overlay.show(next)
+        if opened { overlay.focus(in: panel) }
+    }
+
+    private func sameKind(_ a: Overlay?, _ b: Overlay?) -> Bool {
+        switch (a, b) {
+        case (.list(let k1, _, _, _, _, _), .list(let k2, _, _, _, _, _)): return k1 == k2
+        case (.preview, .preview), (.edit, .edit), (.access, .access), (.settings, .settings): return true
+        default: return false
+        }
+    }
+
+    private func hovered(_ index: Int, _ cell: NSView) {
+        host.hover(index)
+        if let path = list.imagePath(at: index), let image = backend.thumbnail(path) {
+            peek.show(image, beside: cell, in: panel)
+        } else {
+            peek.hide()
+        }
+    }
+
+    @objc private func openActions() { host.openActions() }
+
+    // MARK: Typing and keys
+
+    func controlTextDidChange(_ obj: Notification) {
+        guard (obj.object as? NSTextField) === search else { return }
+        peek.hide()
+        host.setQuery(search.stringValue)
+    }
+
+    /// Sends the key to the palette's routing; true when it was the palette's.
+    private func key(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let press = Press(key: Palette.keyName(event), meta: flags.contains(.command), ctrl: flags.contains(.control),
+                          alt: flags.contains(.option), shift: flags.contains(.shift))
+        let editor = search.currentEditor()
+        let inSearch = panel.firstResponder === editor
+        let selected = inSearch && (editor?.selectedRange.length ?? 0) > 0
+        return host.key(press, typingElsewhere: boardBar.isTyping(in: panel), queryTextSelected: selected)
+    }
+
+    /// The name KeyboardEvent.key gives the key.
+    static func keyName(_ event: NSEvent) -> String {
+        switch Int(event.keyCode) {
+        case 125: return "ArrowDown"
+        case 126: return "ArrowUp"
+        case 123: return "ArrowLeft"
+        case 124: return "ArrowRight"
+        case 36, 76: return "Enter"
+        case 53: return "Escape"
+        case 48: return "Tab"
+        case 51: return "Backspace"
+        case 117: return "Delete"
+        default: return event.charactersIgnoringModifiers ?? ""
+        }
+    }
+}
+
+/// An AppKit button whose action is a closure.
+final class ClosureButton: NSButton {
+    private var handler: () -> Void = {}
+
+    convenience init(title: String, _ handler: @escaping () -> Void) {
+        self.init(title: title, target: nil, action: nil)
+        self.handler = handler
+        target = self
+        action = #selector(fire)
+    }
+
+    @objc private func fire() { handler() }
+}

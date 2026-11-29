@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 //! Pastille desktop app: a palette opened by a global shortcut or the menu bar icon, clipboard
 //! watching with privacy filters, simulated paste, opening at login, pastille:// links.
+//! macOS only, for now: Linux comes back as a platform module of its own, not as fallbacks.
+
+#[cfg(not(target_os = "macos"))]
+compile_error!("Pastille's desktop app is macOS-only for now; on Linux, use the GNOME extension (gnome/).");
 
 mod clipboard;
 mod inbox;
@@ -8,7 +12,6 @@ mod interface;
 mod login;
 mod open;
 mod seal;
-#[cfg(target_os = "macos")]
 mod macos;
 mod settings;
 mod store;
@@ -186,18 +189,12 @@ fn check_image(state: &State<AppState>, clip: &PasteContent) -> Result<(), Strin
 
 #[tauri::command]
 fn accessibility_status() -> bool {
-    #[cfg(target_os = "macos")]
-    return macos::accessibility_trusted();
-    #[cfg(not(target_os = "macos"))]
-    true
+    macos::accessibility_trusted()
 }
 
 #[tauri::command]
 fn open_accessibility_settings() -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    return macos::open_accessibility_settings();
-    #[cfg(not(target_os = "macos"))]
-    Ok(())
+    macos::open_accessibility_settings()
 }
 
 /// Puts the item on the clipboard and nothing else.
@@ -234,7 +231,7 @@ fn paste(app: AppHandle, state: State<AppState>, clip: PasteContent) -> Result<(
 
 fn send_paste_keys() -> Result<(), String> {
     let mut enigo = Enigo::new(&enigo::Settings::default()).map_err(|e| e.to_string())?;
-    let modifier = if cfg!(target_os = "macos") { Key::Meta } else { Key::Control };
+    let modifier = Key::Meta;
     enigo.key(modifier, Direction::Press).map_err(|e| e.to_string())?;
     enigo.key(Key::Unicode('v'), Direction::Click).map_err(|e| e.to_string())?;
     enigo.key(modifier, Direction::Release).map_err(|e| e.to_string())
@@ -322,7 +319,6 @@ fn percent_decode(s: &str) -> String {
 }
 
 fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
     let dir = app.path().app_data_dir()?;
@@ -334,7 +330,6 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("pastille: open at login: {e}");
     }
     let shortcut = current.open_shortcut.clone();
-    window::restore_size(app.handle(), &dir);
     app.manage(AppState { store: Mutex::new(store), dir, settings: Mutex::new(current), rules });
 
     tray::setup(app.handle())?;

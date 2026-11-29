@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: MIT
+// The menu bar icon: a click opens the palette, a right click shows the menu; a check for a
+// moment after each paste.
+
+import AppKit
+import PastilleKit
+
+final class StatusItem: NSObject, NSMenuDelegate {
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let backend: Backend
+    var onOpen: () -> Void = {}
+    var onSettings: () -> Void = {}
+
+    init(backend: Backend) {
+        self.backend = backend
+        super.init()
+        item.button?.image = StatusItem.glyph("tray")
+        item.button?.target = self
+        item.button?.action = #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.toolTip = "Pastille"
+    }
+
+    /// Where the palette drops down from, on screen.
+    var frame: NSRect? {
+        guard let button = item.button, let window = button.window else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+
+    /// The template glyphs drawn for 18 pt (app/assets/tray*.svg).
+    static func glyph(_ name: String) -> NSImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) else {
+            return NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "Pastille")
+        }
+        image.size = NSSize(width: 18, height: 18)
+        image.isTemplate = true
+        return image
+    }
+
+    func showPasted() {
+        item.button?.image = StatusItem.glyph("tray-check")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.item.button?.image = StatusItem.glyph("tray") }
+    }
+
+    @objc private func clicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { onOpen() }
+    }
+
+    private func showMenu() {
+        let words = NativeWords.menu(backend.settings.lang, paused: backend.paused)
+        let menu = NSMenu()
+        menu.addItem(withTitle: words.open, action: #selector(open), keyEquivalent: "").target = self
+        menu.addItem(withTitle: words.pause, action: #selector(pause), keyEquivalent: "").target = self
+        menu.addItem(withTitle: words.settings, action: #selector(settings), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: words.quit, action: #selector(quit), keyEquivalent: "q").target = self
+        item.menu = menu
+        item.button?.performClick(nil)
+        item.menu = nil
+    }
+
+    @objc private func open() { onOpen() }
+    @objc private func pause() { backend.togglePause() }
+    @objc private func settings() { onSettings() }
+    @objc private func quit() { NSApp.terminate(nil) }
+}

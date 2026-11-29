@@ -1,6 +1,6 @@
 [package]
 name = "clipdeck"
-version = "0.3.1"
+version = "0.4.0"
 description = "Pastille: clipboard history and boards, kept on the machine"
 license = "MIT"
 edition = "2021"
@@ -26,9 +26,6 @@ sha2 = "0.10"
 hex = "0.4"
 clipboard-master = "4"
 chacha20poly1305 = "0.10"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

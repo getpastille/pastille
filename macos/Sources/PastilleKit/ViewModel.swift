@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: MIT
+// The palette as plain data (app/src/viewmodel.ts), decoded for AppKit to draw.
+
+import Foundation
+
+public struct ViewModel: Decodable {
+    public let lang: String
+    public let query: String
+    public let placeholder: String
+    public let chips: [Chip]
+    public let tab: String
+    public let tabs: [Tab]
+    public let board: Board?
+    public let rows: [ViewRow]
+    public let empty: Message?
+    public let status: String
+    public let flash: Bool
+    public let actionsKeys: String
+    public let actionsLabel: String
+    public let overlay: Overlay?
+
+    public struct Chip: Decodable, Equatable { public let token, type, without: String }
+    public struct Tab: Decodable, Equatable { public let id, label: String }
+    public struct Message: Decodable, Equatable { public let title, text: String }
+    public struct Board: Decodable, Equatable {
+        public let boards: [Choice]
+        public let active, newLabel, keys, snippetPlaceholder: String
+        public let saved: String?
+        public struct Choice: Decodable, Equatable { public let id, label: String }
+    }
+}
+
+public enum ViewRow: Decodable, Equatable {
+    case section(String)
+    case item(Item)
+    case group(Group)
+
+    public struct Item: Decodable, Equatable {
+        public let index: Int
+        public let id, title, detail, kind: String
+        public let mono, focused, marked, nested: Bool
+        public let imagePath, swatch, number: String?
+    }
+
+    public struct Group: Decodable, Equatable {
+        public let index: Int
+        public let id, title, detail: String
+        public let open, focused, marked: Bool
+        public let number: String?
+    }
+
+    private enum Keys: String, CodingKey { case type, title }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        switch try c.decode(String.self, forKey: .type) {
+        case "section": self = .section(try c.decode(String.self, forKey: .title))
+        case "group": self = .group(try Group(from: decoder))
+        default: self = .item(try Item(from: decoder))
+        }
+    }
+
+    public var index: Int? {
+        switch self {
+        case .section: return nil
+        case .item(let i): return i.index
+        case .group(let g): return g.index
+        }
+    }
+}
+
+public enum Overlay: Decodable, Equatable {
+    case list(kind: String, title: String, placeholder: String, query: String, index: Int, choices: [Choice])
+    case preview(title: String, keys: String, text: String?, imagePath: String?, files: [String]?, swatch: String?)
+    case edit(title: String, hint: String, text: String)
+    case access(title: String, text: String, open: String, copy: String, waiting: String)
+    case settings
+
+    public struct Choice: Decodable, Equatable { public let label, keys: String }
+
+    private enum Keys: String, CodingKey {
+        case kind, title, placeholder, query, index, choices, keys, text, imagePath, files, swatch, hint, open, copy, waiting
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let kind = try c.decode(String.self, forKey: .kind)
+        func s(_ k: Keys) throws -> String { try c.decode(String.self, forKey: k) }
+        switch kind {
+        case "actions", "boards":
+            self = .list(kind: kind, title: try s(.title), placeholder: try s(.placeholder), query: try s(.query),
+                         index: try c.decode(Int.self, forKey: .index), choices: try c.decode([Choice].self, forKey: .choices))
+        case "preview":
+            self = .preview(title: try s(.title), keys: try s(.keys), text: try c.decodeIfPresent(String.self, forKey: .text),
+                            imagePath: try c.decodeIfPresent(String.self, forKey: .imagePath),
+                            files: try c.decodeIfPresent([String].self, forKey: .files),
+                            swatch: try c.decodeIfPresent(String.self, forKey: .swatch))
+        case "edit": self = .edit(title: try s(.title), hint: try s(.hint), text: try s(.text))
+        case "access":
+            self = .access(title: try s(.title), text: try s(.text), open: try s(.open), copy: try s(.copy), waiting: try s(.waiting))
+        default: self = .settings
+        }
+    }
+}
+
+/// The settings and the lines the settings sheet shows beside them.
+public struct SettingsView: Decodable {
+    public let settings: Settings
+    public let speed: String
+    public let ocr: String
+}
