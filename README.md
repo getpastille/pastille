@@ -174,7 +174,7 @@ History tab with an empty search. The palette keeps one size, 360 × 480.
 | `⌘T` | Pin to a board, or to a new one |
 | `⌘S` | Keep (a kept copy never expires) |
 | `⌘C` | Copy without pasting |
-| `⌘A`, `⇧↑↓`, `⌘`-click | Select all, extend the selection, pick copies one by one |
+| `⌘A`, `⇧↑↓`, `⌘`-click | Select all (with something typed, `⌘A` selects the text first, then the copies), extend the selection, pick copies one by one |
 | `⌫` / `⌘Z` | Delete the selection / undo the deletions, one by one |
 | `→` / `←` | On Boards, go to the next / previous board; `←` also leaves `⌘K`, `⌘T` and `⌘Y`, as `Esc` does |
 | `Tab` | Switch between History and Boards |

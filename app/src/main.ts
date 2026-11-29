@@ -55,6 +55,8 @@ function onKey(e: KeyboardEvent): void {
     const where = {
         typingElsewhere: target?.id === 'snippet',
         queryTextSelected: Boolean(input && target === input && input.selectionStart !== input.selectionEnd),
+        queryAllSelected: Boolean(input && target === input && input.value.length > 0
+            && input.selectionStart === 0 && input.selectionEnd === input.value.length),
     };
     if (routeKey(p, press, where))
         e.preventDefault();

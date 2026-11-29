@@ -136,8 +136,10 @@ public final class PaletteHost {
     }
 
     /// True when the key was the palette's.
-    public func key(_ press: Press, typingElsewhere: Bool = false, queryTextSelected: Bool = false) -> Bool {
-        let where_: [String: Any] = ["typingElsewhere": typingElsewhere, "queryTextSelected": queryTextSelected]
+    public func key(_ press: Press, typingElsewhere: Bool = false, queryTextSelected: Bool = false,
+                    queryAllSelected: Bool = false) -> Bool {
+        let where_: [String: Any] = ["typingElsewhere": typingElsewhere, "queryTextSelected": queryTextSelected,
+                                     "queryAllSelected": queryAllSelected]
         let p: [String: Any] = ["key": press.key, "meta": press.meta, "ctrl": press.ctrl, "alt": press.alt, "shift": press.shift]
         return call("key", p, where_)?.toBool() ?? false
     }

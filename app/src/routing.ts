@@ -10,8 +10,10 @@ import {command, cycle, type Press} from './keys';
 export interface Where {
     /** In a field of its own (a snippet, a board name): only Escape is the palette's. */
     typingElsewhere: boolean;
-    /** Some text of the search field is selected, so ⌘C and ⌘A belong to it. */
+    /** Some text of the search field is selected, so ⌘C belongs to it. */
     queryTextSelected: boolean;
+    /** All of it is selected, so ⌘A goes on to the copies. */
+    queryAllSelected: boolean;
 }
 
 /** Runs what the key means; false when the key belongs to the field it was typed in. */
@@ -20,6 +22,7 @@ export function routeKey(p: Palette, press: Press, where: Where): boolean {
         typingElsewhere: where.typingElsewhere,
         queryEmpty: !p.v.query,
         queryTextSelected: where.queryTextSelected,
+        queryAllSelected: where.queryAllSelected,
         hasMarks: p.v.marks.ids.size > 0,
         overlay: p.v.overlay,
         overlayQueryEmpty: !p.v.overlayQuery,
