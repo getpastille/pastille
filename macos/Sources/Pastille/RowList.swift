@@ -59,6 +59,13 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         if followsFocus, let focused = rows.firstIndex(where: isFocused) { table.scrollRowToVisible(focused) }
     }
 
+    /// The focused copy's image and its row, when it has one.
+    func focusedImage() -> (path: String, cell: NSView)? {
+        guard let row = rows.firstIndex(where: isFocused), case .item(let item) = rows[row], let path = item.imagePath,
+              let cell = table.view(atColumn: 0, row: row, makeIfNecessary: true) else { return nil }
+        return (path, cell)
+    }
+
     func imagePath(at index: Int) -> String? {
         for row in rows { if case .item(let item) = row, item.index == index { return item.imagePath } }
         return nil

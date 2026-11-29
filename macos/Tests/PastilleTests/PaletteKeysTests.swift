@@ -101,3 +101,17 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     #expect(backend.thumbnail(fixture.path) != nil)
     #expect(backend.thumbnail(dir.appendingPathComponent("state.json").path) == nil)
 }
+
+/// ↑ and ↓ bring the larger look of an image along, as the pointer does.
+/// The palette is never shown, so the image is chosen but no window appears.
+@MainActor @Test func theArrowsShowTheImageOfTheFocusedCopy() throws {
+    let (p, host) = try hiddenPalette(count: 3)
+    let image = try #require(try host.view().rows.compactMap { if case .item(let i) = $0 { return i.imagePath } else { return nil } }.first)
+    #expect(p.debugPeeked == nil, "nothing shows at the opening")
+    #expect(p.debugKey(Press(key: "ArrowDown")))
+    p.debugRender()
+    #expect(p.debugPeeked == nil, "a text has no image")
+    #expect(p.debugKey(Press(key: "ArrowUp")))
+    p.debugRender()
+    #expect(p.debugPeeked == image)
+}

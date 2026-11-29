@@ -29,6 +29,10 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     private var keyMonitor: Any?
     private var drawnOverlay: Overlay?
     private var redrawPending = false
+    /// The image shown larger beside the palette, if any.
+    private var peeked: String?
+    /// ↑ or ↓ moved the focus: the next drawing shows the focused copy's image, as the pointer does.
+    private var peekFollowsKeys = false
     var onSettings: () -> Void = {}
     var onClosed: () -> Void = {}
 
@@ -54,6 +58,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     func debugRender() { render() }
     var debugOverlayContent: NSView? { overlay.subviews.first }
     func debugHover(_ index: Int) { pointed(at: index) }
+    var debugPeeked: String? { peeked }
     func debugKey(_ press: Press) -> Bool { send(press) }
     var debugScrollY: CGFloat {
         get { list.contentView.bounds.origin.y }
@@ -104,7 +109,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
         list.onHover = { [weak self] index, cell in self?.hovered(index, cell) }
         list.onClick = { [weak self] index, shift, command in self?.host.click(index, shift: shift, command: command) }
-        list.onLeave = { [weak self] in self?.peek.hide() }
+        list.onLeave = { [weak self] in self?.hidePeek() }
         list.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
         boardBar.onPick = { [weak self] in self?.host.setBoard($0) }
         boardBar.onNew = { [weak self] in self?.host.newBoard() }
@@ -196,7 +201,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     }
 
     func close() {
-        peek.hide()
+        hidePeek()
         panel.orderOut(nil)
         onClosed()
     }
@@ -204,7 +209,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// AppKit may keep the panel a while after it closes: its content goes now, with every view.
     deinit {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
-        peek.hide()
+        hidePeek()
         panel.delegate = nil
         panel.contentView = nil
         panel.close()
@@ -258,7 +263,24 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         actionsButton.attributedTitle = NSAttributedString(string: "\(vm.actionsKeys)  \(vm.actionsLabel)",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
         drawOverlay(vm.overlay)
+        if peekFollowsKeys {
+            peekFollowsKeys = false
+            let focused = drawnOverlay == nil ? list.focusedImage() : nil
+            showPeek(focused?.path, beside: focused?.cell)
+        }
     }
+
+    /// Shows `path` larger beside `cell`, or nothing. A palette not on screen shows no image.
+    private func showPeek(_ path: String?, beside cell: NSView?) {
+        peeked = path
+        guard let path, let cell, panel.isVisible, let image = backend.thumbnail(path) else {
+            peek.hide()
+            return
+        }
+        peek.show(image, beside: cell, in: panel)
+    }
+
+    private func hidePeek() { showPeek(nil, beside: nil) }
 
     private func drawChips(_ items: [ViewModel.Chip]) {
         chips.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -344,11 +366,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// The pointer over a row: ignored while an overlay covers the list, so ⌘K keeps its subject.
     private func hovered(_ index: Int, _ cell: NSView) {
         guard pointed(at: index) else { return }
-        if let path = list.imagePath(at: index), let image = backend.thumbnail(path) {
-            peek.show(image, beside: cell, in: panel)
-        } else {
-            peek.hide()
-        }
+        showPeek(list.imagePath(at: index), beside: cell)
     }
 
     /// The pointer focuses the row under it, where it is: the list does not scroll to it, or the
@@ -367,7 +385,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     func controlTextDidChange(_ obj: Notification) {
         guard (obj.object as? NSTextField) === search else { return }
-        peek.hide()
+        hidePeek()
         host.setQuery(search.stringValue)
     }
 
@@ -385,6 +403,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         let inSearch = panel.firstResponder === editor
         let selected = inSearch && (editor?.selectedRange.length ?? 0) > 0
         list.followsFocus = true
+        peekFollowsKeys = press.key == "ArrowUp" || press.key == "ArrowDown"
         return host.key(press, typingElsewhere: boardBar.isTyping(in: panel), queryTextSelected: selected)
     }
 
