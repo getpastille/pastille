@@ -127,9 +127,9 @@ Download `Pastille_<version>_universal.dmg` from the
 [latest release](https://github.com/perloudo/pastille/releases/latest) (Apple silicon and Intel),
 open it and drag Pastille to Applications. The build is not notarised: the first time, macOS refuses
 to open it. Open System Settings → Privacy & Security and click "Open Anyway", or run
-`xattr -dr com.apple.quarantine /Applications/Pastille.app`. Release builds are signed ad hoc, so
-after each update macOS asks once more for the keychain (choose "Always Allow") and the
-Accessibility permission (see below) has to be given again. It replaces an earlier Pastille and
+`xattr -dr com.apple.quarantine /Applications/Pastille.app`. Release builds are signed with
+Pastille's own certificate, the same for every version, so macOS asks for the keychain (choose
+"Always Allow") and the Accessibility permission (see below) once, and keeps them across updates. It replaces an earlier Pastille and
 keeps its history. From then on, Pastille updates itself: the second time it starts, it asks whether
 to check for updates, and "Check for Updates…" in the menu bar menu looks right away. An update is
 installed only if it carries the project's EdDSA signature.
