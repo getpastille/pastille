@@ -9,7 +9,7 @@ import {flatten, historySections, itemsOf} from '../src/entries.ts';
 import {imageTitle} from '../src/titles.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
-    mac: true, typingElsewhere: false, queryEmpty: true, queryTextSelected: false,
+    typingElsewhere: false, queryEmpty: true, queryTextSelected: false,
     hasMarks: false, overlay: null, canUndo: false, onBoards: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
@@ -54,11 +54,11 @@ test('keys: the search field keeps its own editing keys', () => {
     assert.equal(command(press('x'), ctx()), null);
 });
 
-test('keys: → and ← fold bursts; Ctrl replaces ⌘ off macOS', () => {
+test('keys: → and ← fold bursts; ⌘ is the modifier, Ctrl alone is not', () => {
     assert.deepEqual(command(press('ArrowRight'), ctx()), {kind: 'unfold'});
     assert.deepEqual(command(press('ArrowLeft'), ctx()), {kind: 'fold'});
     assert.equal(command(press('a', {ctrl: true}), ctx()), null);
-    assert.deepEqual(command(press('a', {ctrl: true}), ctx({mac: false})), {kind: 'selectAll'});
+    assert.equal(Object.hasOwn(ctx(), 'mac'), false);
     assert.deepEqual(command(cmd('3'), ctx()), {kind: 'pasteNth', index: 2});
 });
 

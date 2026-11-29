@@ -18,8 +18,7 @@ const TABS: Tab[] = ['history', 'boards'];
 export const NEW_BOARD = '__new__';
 
 export const pretty = (accel: string) => accel
-    .replace('CommandOrControl', MOD === '⌘' ? '⌘' : 'Ctrl')
-    .replace(/Cmd\+?/, '⌘').replace(/Shift\+?/, '⇧').replace(/Alt\+?/, '⌥').replace(/Ctrl\+?/, MOD === '⌘' ? '⌃' : 'Ctrl+');
+    .replace(/Cmd\+?/, '⌘').replace(/Shift\+?/, '⇧').replace(/Alt\+?/, '⌥').replace(/Ctrl\+?/, '⌃');
 
 export function render(root: HTMLElement, p: Palette): void {
     const overlay = renderOverlay(p);

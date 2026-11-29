@@ -2,7 +2,7 @@
 // What a key press does in the palette, overlays included. Shared by the web interface (from a
 // keyboard event) and the native macOS palette (from an AppKit key event).
 
-import {MAC, type Palette} from './controller';
+import type {Palette} from './controller';
 import {actionRows, boardRows, type Choice} from './choices';
 import {command, type Press} from './keys';
 
@@ -17,7 +17,6 @@ export interface Where {
 /** Runs what the key means; false when the key belongs to the field it was typed in. */
 export function routeKey(p: Palette, press: Press, where: Where): boolean {
     const c = command(press, {
-        mac: MAC,
         typingElsewhere: where.typingElsewhere,
         queryEmpty: !p.v.query,
         queryTextSelected: where.queryTextSelected,
@@ -34,7 +33,7 @@ export function routeKey(p: Palette, press: Press, where: Where): boolean {
 }
 
 function overlayKey(p: Palette, press: Press): boolean {
-    const mod = MAC ? press.meta : press.ctrl;
+    const mod = press.meta;
     if (p.v.overlay === 'actions') return listKey(p, press, actionRows(p));
     if (p.v.overlay === 'boards') return listKey(p, press, boardRows(p));
     if (p.v.overlay === 'edit' && mod && press.key === 'Enter') {
