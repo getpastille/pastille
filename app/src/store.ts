@@ -71,7 +71,12 @@ export class Store {
     }
 
     async load(): Promise<void> {
-        this.state = M.loadState(await invoke<string>('load_state'));
+        const loaded = M.loadState(await invoke<string>('load_state'));
+        const adopted = M.adoptKept(loaded, () => crypto.randomUUID());
+        if (adopted === loaded)
+            this.state = loaded;
+        else
+            this.update(adopted);
         this.activeBoardId = this.state.boards[0].id;
         this.emit();
     }
@@ -239,8 +244,6 @@ export class Store {
         return this.state.items.find(i => i.id === item.id) ?? {...item, text, hash};
     }
 
-    toggleStar = (id: string) => this.update(M.toggleStar(this.state, id));
-    setStarred = (ids: string[], starred: boolean) => this.update(M.setStarred(this.state, ids, starred));
     removeItems = (ids: string[]) => this.remove(M.removeItems(this.state, ids));
     clearHistory = () => this.remove(M.clearHistory(this.state));
     unpin = (boardId: string, ids: string[]) => this.remove(M.unpinItems(this.state, boardId, ids));
@@ -250,6 +253,31 @@ export class Store {
     /** What the active board shows: its pins, or what its saved search finds now. */
     get activeItems(): Item[] {
         return M.boardItems(this.state, this.activeBoard);
+    }
+
+    /** Every favourite, once each: the copies of the groups, without the saved searches. */
+    get favouriteItems(): Item[] {
+        const seen = new Set<string>();
+        return this.pinnableBoards.flatMap(b => b.items).filter(i => {
+            if (seen.has(i.hash)) return false;
+            seen.add(i.hash);
+            return true;
+        });
+    }
+
+    /** The contents of the favourites, by hash: a history copy of a favourite is one too. */
+    get favouriteHashes(): ReadonlySet<string> {
+        return new Set(this.favouriteItems.map(i => i.hash));
+    }
+
+    /** Whether a copy is a favourite: its template is then expanded on paste. */
+    isFavourite(item: Item): boolean {
+        return this.favouriteHashes.has(item.hash);
+    }
+
+    /** The group ⌘T adds to: the one added to last, else the first. */
+    get favouriteBoardId(): string {
+        return this.boardsByUse()[0]?.id ?? M.DEFAULT_BOARD_ID;
     }
 
     /** Boards that copies can be pinned to: saved searches fill themselves. */

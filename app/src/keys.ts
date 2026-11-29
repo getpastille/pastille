@@ -8,7 +8,7 @@ export type Command =
     | {kind: 'move', step: 1 | -1} | {kind: 'extend', step: 1 | -1}
     | {kind: 'paste', original: boolean} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'undo'}
-    | {kind: 'keep'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
+    | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
     | {kind: 'board', step: 1 | -1};
 
@@ -83,9 +83,9 @@ function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command
     case 'a': return !c.queryEmpty && !c.queryAllSelected ? null : {kind: 'selectAll'};
     case 'c': return c.queryTextSelected ? null : {kind: 'copy'};
     case 'z': return c.canUndo ? {kind: 'undo'} : null;
-    case 's': return {kind: 'keep'};
     case 'e': return {kind: 'open', overlay: 'edit'};
-    case 't': return {kind: 'open', overlay: 'boards'};
+    // ⌘S was Keep: a kept copy is now a favourite, so the old key does the same.
+    case 's': case 't': return {kind: 'favourite'};
     case 'f': return {kind: 'focusSearch'};
     case 'o': return {kind: 'openSource'};
     case 'Backspace': case 'Delete': return {kind: 'delete'};

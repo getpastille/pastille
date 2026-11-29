@@ -53,11 +53,24 @@ test('search forgives a typo; app: keeps one source; type: keeps one kind', asyn
     await expect(rows(page).first()).toContainText('example.org');
 });
 
-test('kept items stay on top, under their own heading', async ({page}) => {
+test('the latest copy stays on top; a copy kept before is now a favourite', async ({page}) => {
     const now = Date.now();
     await start(page, {state: {items: [item('recent', now), item('kept one', now - 86_400_000 * 3, {starred: true})]}});
-    await expect(page.locator('.section').first()).toHaveText('Kept');
+    await expect(rows(page).first()).toContainText('recent');
+    await page.getByRole('tab', {name: 'Favorites'}).click();
     await expect(rows(page).first()).toContainText('kept one');
+});
+
+test('typing finds a favourite before the history', async ({page}) => {
+    const now = Date.now();
+    const address = {id: 'f', kind: 'text', text: '12 rue des Lilas', hash: 'f', createdAt: 1};
+    await start(page, {state: {items: [item('git status', now), item('rue de la Paix', now - 1000)],
+        boards: [{id: 'favoris', name: 'Favoris', items: [address]}]}});
+    await expect(rows(page).first()).toContainText('git status');
+    await page.getByRole('searchbox').fill('rue');
+    await expect(page.locator('.section').first()).toHaveText('Favorites');
+    await expect(rows(page).first()).toContainText('12 rue des Lilas');
+    await expect(rows(page)).toHaveCount(2);
 });
 
 test('the status line gives one tip at a time and names ⌘K', async ({page}) => {
@@ -79,7 +92,7 @@ test('each opening starts fresh: empty search, History, first copy', async ({pag
     await start(page);
     await copy(page, {text: 'first'}, {text: 'second'});
     await page.getByRole('searchbox').fill('first');
-    await page.getByRole('tab', {name: 'Boards'}).click();
+    await page.getByRole('tab', {name: 'Favorites'}).click();
     await page.evaluate(() => window.pastille.open());
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await expect(page.getByRole('tab', {name: 'History'})).toHaveAttribute('aria-selected', 'true');

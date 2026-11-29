@@ -148,11 +148,6 @@ test('multi-selection: bulk delete, unpin and star', () => {
     assert.deepEqual(s.items.map(i => i.id), ['i2']);
     assert.equal(before.items.length, 3, "l'état d'origine n'est pas modifié");
 
-    s = M.setStarred(before, ['i1', 'i2'], true);
-    assert.deepEqual(s.items.filter(i => i.starred).map(i => i.id).sort(), ['i1', 'i2']);
-    s = M.setStarred(s, ['i1'], false);
-    assert.deepEqual(s.items.filter(i => i.starred).map(i => i.id), ['i2']);
-
     s = M.pinToBoard(before, M.DEFAULT_BOARD_ID, before.items[0], 'p1');
     s = M.pinToBoard(s, M.DEFAULT_BOARD_ID, before.items[1], 'p2');
     s = M.unpinItems(s, M.DEFAULT_BOARD_ID, ['p1', 'p2']);
@@ -172,4 +167,17 @@ test('editItem replaces the text and drops the formatting', () => {
     assert.deepEqual(next.items[0], {id: 'a', kind: 'text', text: 'new', hash: 'h3', createdAt: 1});
     assert.equal(next.items[1], state.items[1]);
     assert.equal(state.items[0].text, 'old');
+});
+
+test('adoptKept: kept copies become favourites, once, and the history row is no longer kept', () => {
+    let s = M.addItem(M.emptyState(), item('addr', {text: '12 rue des Lilas', starred: true}), 10);
+    s = M.addItem(s, item('other'), 10);
+    s = M.addItem(s, item('code', {text: 'npm test', starred: true}), 10);
+    s = M.pinToBoard(s, M.DEFAULT_BOARD_ID, s.items.find(i => i.id === 'code'), 'already');
+    let n = 0;
+    const next = M.adoptKept(s, () => `new${++n}`);
+    const favourites = next.boards.find(b => b.id === M.DEFAULT_BOARD_ID).items;
+    assert.deepEqual(favourites.map(i => i.text), ['npm test', '12 rue des Lilas'], 'one favourite each, no duplicate');
+    assert.ok(next.items.every(i => !i.starred), 'the history no longer keeps rows of its own');
+    assert.equal(M.adoptKept(next, () => 'x'), next, 'nothing left to adopt: the same state');
 });

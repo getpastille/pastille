@@ -35,12 +35,10 @@ export function availableActions(p: Palette): Action[] {
         has && !many && Boolean(one.ocrText) &&
             {id: 'pasteRead', label: w('action.pasteRead'), keys: '', run: () => p.pasteRead(one)},
         has && {id: 'copy', label: w('action.copy'), keys: `${MOD}C`, run: () => p.copy(targets)},
+        has && history && targets.some(i => !p.store.isFavourite(i)) &&
+            {id: 'pin', label: w('action.pin'), keys: `${MOD}T`, run: () => p.favourite()},
         has && !(p.v.tab === 'boards' && savedSearch) &&
-            {id: 'pin', label: w('action.pin'), keys: `${MOD}T`, run: () => p.open('boards')},
-        has && history && {
-            id: 'keep', label: targets.every(i => i.starred) ? w('action.unkeep') : w('action.keep'),
-            keys: `${MOD}S`, run: () => p.keep(targets),
-        },
+            {id: 'pinGroup', label: w('action.pinGroup'), keys: '', run: () => p.open('boards')},
         has && {id: 'preview', label: w('action.preview'), keys: `${MOD}Y`, run: () => p.open('preview')},
         has && targets.length === 1 && one.kind !== 'image' && one.kind !== 'file' &&
             {id: 'edit', label: w('action.edit'), keys: `${MOD}E`, run: () => p.open('edit')},

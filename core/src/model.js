@@ -68,11 +68,6 @@ export function removeItems(state, ids) {
     return {...state, items: state.items.filter(i => !drop.has(i.id))};
 }
 
-export function setStarred(state, ids, starred) {
-    const on = new Set(ids);
-    return {...state, items: state.items.map(i => on.has(i.id) ? {...i, starred} : i)};
-}
-
 /** Replaces an item's text; the edit is plain text, so its formatting goes. */
 export function editItem(state, id, text, hash) {
     const items = state.items.map(i => {
@@ -86,10 +81,6 @@ export function editItem(state, id, text, hash) {
 
 export function clearHistory(state) {
     return {...state, items: state.items.filter(i => i.starred)};
-}
-
-export function toggleStar(state, id) {
-    return {...state, items: state.items.map(i => i.id === id ? {...i, starred: !i.starred} : i)};
 }
 
 export function setOcr(state, id, ocrText) {
@@ -134,6 +125,24 @@ export function pinToBoard(state, boardId, item, newId) {
             return {...b, items: [...b.items, snapshot(item, newId)]};
         }),
     };
+}
+
+/**
+ * Kept copies become favourites: each starred history copy is pinned once to the default board
+ * (unless a favourite already holds it) and the history row is no longer kept. With nothing to
+ * adopt, the same state comes back.
+ * @param {() => string} newId
+ */
+export function adoptKept(state, newId) {
+    const kept = state.items.filter(i => i.starred);
+    if (!kept.length)
+        return state;
+    const board = state.boards.find(b => b.id === DEFAULT_BOARD_ID && typeof b.query !== 'string')
+        ?? state.boards.find(b => typeof b.query !== 'string');
+    if (!board)
+        return state;
+    const pinned = kept.reduce((s, item) => pinToBoard(s, board.id, item, newId()), state);
+    return {...pinned, items: pinned.items.map(i => i.starred ? {...i, starred: false} : i)};
 }
 
 export function unpinFromBoard(state, boardId, itemId) {

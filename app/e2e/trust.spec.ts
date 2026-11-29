@@ -22,15 +22,17 @@ test('an app is excluded from one of its copies, and allowed again from the sett
     await expect.poll(async () => (await settings(page)).excludedApps).toEqual([]);
 });
 
-test('old copies go after the chosen time, kept ones stay', async ({page}) => {
+test('old copies go after the chosen time; a kept one stays, as a favourite', async ({page}) => {
     const now = Date.now();
     const old = now - 3 * 86_400_000;
     await start(page, {
         settings: {keepDays: 1},
         state: {items: [item('fresh', now), item('stale', old), item('kept old', old, {starred: true})]},
     });
-    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page)).toHaveCount(1);
     await expect(page.locator('.row', {hasText: 'stale'})).toHaveCount(0);
+    await page.getByRole('tab', {name: 'Favorites'}).click();
+    await expect(rows(page).first()).toContainText('kept old');
 });
 
 test('a secret is forgotten after an hour', async ({page}) => {

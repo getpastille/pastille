@@ -9,7 +9,7 @@ import type {Item} from './types';
 export type Entry = {type: 'item', item: Item};
 
 export interface Section {
-    key: 'kept' | 'today' | 'yesterday' | 'older' | 'results' | 'plain';
+    key: 'favourites' | 'today' | 'yesterday' | 'older' | 'results' | 'plain';
     count: number;
     entries: Entry[];
 }
@@ -21,22 +21,33 @@ export interface Query {
 
 const asEntries = (items: Item[]): Entry[] => items.map((item): Entry => ({type: 'item', item}));
 
+/** How many pastes make a copy worth a favourite. */
+export const SUGGEST_AFTER = 3;
+
+/** A copy pasted again and again that is not a favourite yet: ⌘T would keep it at hand. */
+export function worthFavouriting(item: Item, favouriteHashes: ReadonlySet<string>): boolean {
+    return (item.uses ?? 0) >= SUGGEST_AFTER && !favouriteHashes.has(item.hash);
+}
+
 /**
- * History: kept copies first, then one section per day, each copy on its own row (with its source
- * and its ⌘ number). A search shows one list,
- * the copies used most and most lately first.
+ * History: one section per day, the latest copy first, each copy on its own row (with its source
+ * and its ⌘ number); nothing ever sits above it. A search shows the matching favourites first,
+ * then the history, the copies used most and most lately first, without a favourite twice.
  */
-export function historySections(items: Item[], q: Query): Section[] {
+export function historySections(items: Item[], q: Query, favourites: Item[] = []): Section[] {
     const now = q.now ?? Date.now();
     if (q.text.trim()) {
-        const found = rankByUse(findItems(items, q.text, now), now);
-        return found.length ? [{key: 'results', count: found.length, entries: asEntries(found)}] : [];
+        const favoured = findItems(favourites, q.text, now);
+        const hashes = new Set(favoured.map(i => i.hash));
+        const found = rankByUse(findItems(items, q.text, now), now).filter(i => !hashes.has(i.hash));
+        return [
+            ...(favoured.length ? [{key: 'favourites' as const, count: favoured.length, entries: asEntries(favoured)}] : []),
+            ...(found.length ? [{key: 'results' as const, count: found.length, entries: asEntries(found)}] : []),
+        ];
     }
-    const kept = items.filter(i => i.starred);
-    const rest = items.filter(i => !i.starred);
-    const sections: Section[] = kept.length ? [{key: 'kept', count: kept.length, entries: asEntries(kept)}] : [];
+    const sections: Section[] = [];
     for (const key of ['today', 'yesterday', 'older'] as const) {
-        const day = rest.filter(i => dayKey(i.createdAt, now) === key);
+        const day = items.filter(i => dayKey(i.createdAt, now) === key);
         if (day.length)
             sections.push({key, count: day.length, entries: asEntries(day)});
     }

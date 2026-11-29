@@ -13,16 +13,16 @@ export function addSavedSearch(state: State, id: string, name: string, query: st
 export function boardItems(state: State, board: Board, now?: number): Item[];
 export function removeItem(state: State, id: string): State;
 export function removeItems(state: State, ids: string[]): State;
-export function setStarred(state: State, ids: string[], starred: boolean): State;
 export function editItem(state: State, id: string, text: string, hash: string): State;
 export function clearHistory(state: State): State;
-export function toggleStar(state: State, id: string): State;
 export function setOcr(state: State, id: string, ocrText: string): State;
 export function setTitle(state: State, id: string, title: string): State;
 export function addBoard(state: State, id: string, name: string): State;
 export function removeBoard(state: State, id: string): State;
 export function pinToBoard(state: State, boardId: string, item: Item, newId: string): State;
 export function unpinFromBoard(state: State, boardId: string, itemId: string): State;
+/** Kept copies become favourites; the same state when none is kept. */
+export function adoptKept(state: State, newId: () => string): State;
 export function unpinItems(state: State, boardId: string, itemIds: string[]): State;
 export function referencedImages(state: State): Set<string>;
 export function exportBoard(board: Board): {format: 'pastille-board'; version: 1; name: string; items: Omit<Item, 'id' | 'imagePath'>[]};

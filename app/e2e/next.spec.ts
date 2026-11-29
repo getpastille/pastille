@@ -44,8 +44,8 @@ test('PAS-61: a search saved as a board fills itself with new copies', async ({p
     await page.keyboard.press('ControlOrMeta+k');
     await page.getByRole('dialog', {name: 'Actions'}).getByRole('textbox').fill('save this search');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('tab', {name: 'Boards'})).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByLabel('Board', {exact: true}).locator('option:checked')).toContainText('type:colour');
+    await expect(page.getByRole('tab', {name: 'Favorites'})).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByLabel('Group', {exact: true}).locator('option:checked')).toContainText('type:colour');
     await expect(rows(page)).toHaveCount(1);
     await copy(page, {text: '#00ff00'});
     await expect(rows(page)).toHaveCount(2);
@@ -99,7 +99,7 @@ test('PAS-53: a pause from ⌘K ends at a time the status line gives', async ({p
     await expect(status(page)).toContainText(/Paused until/);
 });
 
-test('PAS-55: nothing more is kept from one app, its copies go, kept copies stay', async ({page}) => {
+test('PAS-55: nothing more is kept from one app, its copies go, a kept copy stays a favourite', async ({page}) => {
     const now = Date.now();
     await start(page, {state: {items: [
         item('from notes', now, {app: notes}), item('kept note', now - 1000, {app: notes, starred: true}), item('other', now - 2000),
@@ -107,9 +107,11 @@ test('PAS-55: nothing more is kept from one app, its copies go, kept copies stay
     await page.keyboard.press('ControlOrMeta+k');
     await page.getByRole('dialog', {name: 'Actions'}).getByRole('textbox').fill('keep nothing from');
     await page.keyboard.press('Enter');
-    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page)).toHaveCount(1);
     await expect(page.locator('.row', {hasText: 'from notes'})).toHaveCount(0);
     await expect.poll(async () => (await settings(page)).excludedApps.map(a => a.bundle)).toEqual([notes.bundle]);
+    await page.getByRole('tab', {name: 'Favorites'}).click();
+    await expect(rows(page).first()).toContainText('kept note');
 });
 
 test('⌘K opens short: rare and destructive actions wait until they are typed', async ({page}) => {

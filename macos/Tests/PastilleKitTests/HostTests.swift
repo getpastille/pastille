@@ -119,12 +119,19 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     view.rows.compactMap { if case .item(let i) = $0 { return i } else { return nil } }
 }
 
-@MainActor @Test func commandTPinsToANewBoardWhichTheBoardsTabShows() throws {
+@MainActor @Test func commandTAddsToTheFavoritesAndCommandKPutsACopyInANewGroup() throws {
     let backend = FakeBackend()
     backend.waiting = [copy("pin me")]
     let host = try startedHost(backend)
     settle()
     #expect(host.key(Press(key: "t", meta: true)))
+    #expect(try host.view().overlay == nil)
+    #expect(host.key(Press(key: "k", meta: true)))
+    host.setOverlayQuery("add to a group")
+    guard case .list(_, _, _, _, _, let actions) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(actions.map(\.label) == ["Add to a group…"])
+    host.choose(0)
+    settle()
     host.setOverlayQuery("Work")
     guard case .list(let kind, _, _, _, _, let choices) = try host.view().overlay else { Issue.record("no picker"); return }
     #expect(kind == "boards" && choices.last?.label.contains("Work") == true)

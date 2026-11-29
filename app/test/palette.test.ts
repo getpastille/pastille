@@ -5,7 +5,7 @@ import {command, cycle, type Context, type Press} from '../src/keys.ts';
 import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from '../src/selection.ts';
 import {TIPS, isLang, plural, words} from '../src/i18n.ts';
 import {DEFAULT_SETTINGS, allowApp, excludeApp, isPaused, median, normalizeSettings, pauseEnd} from '../src/settings.ts';
-import {flatten, historySections, itemsOf} from '../src/entries.ts';
+import {SUGGEST_AFTER, flatten, historySections, itemsOf, worthFavouriting} from '../src/entries.ts';
 import {imageTitle} from '../src/titles.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
@@ -25,12 +25,11 @@ test('keys: ⌘O opens where the copy came from', () => {
     assert.deepEqual(command(cmd('o'), ctx()), {kind: 'openSource'});
 });
 
-test('keys: ⌘K, ⌘/, ⌘Y, ⌘E, ⌘T and ⌘, open their sheet; the same key closes it', () => {
+test('keys: ⌘K, ⌘/, ⌘Y, ⌘E and ⌘, open their sheet; the same key closes it', () => {
     assert.deepEqual(command(cmd('k'), ctx()), {kind: 'open', overlay: 'actions'});
     assert.deepEqual(command(cmd('/'), ctx()), {kind: 'open', overlay: 'actions'});
     assert.deepEqual(command(cmd('y'), ctx()), {kind: 'open', overlay: 'preview'});
     assert.deepEqual(command(cmd('e'), ctx()), {kind: 'open', overlay: 'edit'});
-    assert.deepEqual(command(cmd('t'), ctx()), {kind: 'open', overlay: 'boards'});
     assert.deepEqual(command(cmd(','), ctx()), {kind: 'open', overlay: 'settings'});
     assert.deepEqual(command(cmd('y'), ctx({overlay: 'preview'})), {kind: 'closeOverlay'});
     assert.equal(command(cmd('y'), ctx({overlay: 'actions'})), null);
@@ -145,7 +144,32 @@ test('settings: invalid values fall back; apps are excluded once and allowed aga
     assert.equal(median([30, 10, 20]), 20);
 });
 
-test('entries: kept first, days, one row per copy, app: filter, search results flat', () => {
+test('keys: ⌘T adds to the favourites at once; ⌘S, the old Keep, does the same', () => {
+    assert.deepEqual(command(cmd('t'), ctx()), {kind: 'favourite'});
+    assert.deepEqual(command(cmd('s'), ctx()), {kind: 'favourite'});
+});
+
+test('entries: the history starts with the latest copy; a search shows matching favourites first', () => {
+    const now = new Date(2026, 10, 27, 15).getTime();
+    const item = (id: string, text: string, at: number) => ({id, kind: 'text' as const, text, hash: text, createdAt: at});
+    const items = [item('last', 'git rebase -i', now - 1000), item('addr-copy', '12 rue des Lilas', now - 5000)];
+    const favourites = [item('addr', '12 rue des Lilas', now - 9 * 86_400_000), item('iban', 'FR76 1234', now - 9 * 86_400_000)];
+    const empty = historySections(items, {text: '', now}, favourites);
+    assert.deepEqual(empty.map(s => s.key), ['today'], 'favourites never push the latest copy down');
+    assert.equal(flatten(empty).flatMap(itemsOf)[0].id, 'last');
+    const typed = historySections(items, {text: 'rue', now}, favourites);
+    assert.deepEqual(typed.map(s => s.key), ['favourites']);
+    assert.deepEqual(flatten(typed).flatMap(itemsOf).map(i => i.id), ['addr'], 'the history copy of a favourite is not shown twice');
+});
+
+test('entries: a copy pasted again and again is worth a favourite, until it is one', () => {
+    const copy = (uses: number) => ({id: 'a', kind: 'text' as const, text: 'Merci', hash: 'h', createdAt: 1, uses});
+    assert.ok(!worthFavouriting(copy(SUGGEST_AFTER - 1), new Set()));
+    assert.ok(worthFavouriting(copy(SUGGEST_AFTER), new Set()));
+    assert.ok(!worthFavouriting(copy(SUGGEST_AFTER + 4), new Set(['h'])), 'already a favourite');
+});
+
+test('entries: days, one row per copy, app: filter, search results flat', () => {
     const now = new Date(2026, 10, 27, 15).getTime();
     const safari = {name: 'Safari', bundle: 'com.apple.Safari'};
     const item = (id: string, at: number, extra = {}) => ({id, kind: 'text' as const, text: id, hash: id, createdAt: at, ...extra});
@@ -154,8 +178,8 @@ test('entries: kept first, days, one row per copy, app: filter, search results f
         item('old', now - 3 * 86_400_000), item('kept', now - 5 * 86_400_000, {starred: true}),
     ];
     const sections = historySections(items, {text: '', now});
-    assert.deepEqual(sections.map(s => s.key), ['kept', 'today', 'older']);
-    assert.deepEqual(sections[1].entries.flatMap(itemsOf).map(i => i.id), ['s3', 's2', 's1'], 'copies in a row from one app stay apart');
+    assert.deepEqual(sections.map(s => s.key), ['today', 'older'], 'a kept copy no longer sits above the latest one');
+    assert.deepEqual(sections[0].entries.flatMap(itemsOf).map(i => i.id), ['s3', 's2', 's1'], 'copies in a row from one app stay apart');
     assert.equal(flatten(sections).length, 5);
     const safariOnly = historySections(items, {text: 'app:safari', now});
     assert.deepEqual(flatten(safariOnly).flatMap(itemsOf).map(i => i.id), ['s3', 's2', 's1']);

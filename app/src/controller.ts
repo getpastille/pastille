@@ -79,7 +79,7 @@ export class Palette {
     refresh(): void {
         const {store, v} = this;
         this.sections = v.tab === 'history'
-            ? historySections(store.state.items, {text: v.query})
+            ? historySections(store.state.items, {text: v.query}, store.favouriteItems)
             : plainSection(store.activeItems, v.query);
         this.entries = flatten(this.sections);
         v.focus = Math.min(v.focus, Math.max(0, this.entries.length - 1));
@@ -254,8 +254,10 @@ export class Palette {
 
     // ── Operations ──────────────────────────────────────────────────────────
 
-    private pasteOptions(original: boolean, target?: string) {
-        return {original, template: this.v.tab === 'boards', cleanLinks: this.settings.cleanLinks,
+    /** A favourite's template is expanded, in its tab or found by a search in the history. */
+    private pasteOptions(original: boolean, target?: string, item?: Item) {
+        const template = this.v.tab === 'boards' || (!!item && this.store.isFavourite(item));
+        return {original, template, cleanLinks: this.settings.cleanLinks,
             rejoinPdf: this.settings.rejoinPdf, tidyAi: this.settings.tidyAi, target};
     }
 
@@ -293,7 +295,7 @@ export class Palette {
         const target = await this.target();
         if (!confirmed && this.holdRisky([item], target, () => this.paste(item, original, true))) return;
         try {
-            await this.store.paste(item, this.pasteOptions(original, target));
+            await this.store.paste(item, this.pasteOptions(original, target, item));
             this.pastedTick();
         } catch (e) {
             if (String(e).includes('accessibility')) return this.askAccess(item, original);
@@ -333,7 +335,7 @@ export class Palette {
         const item = items[0];
         if (!item) return;
         try {
-            await this.store.copy(item, this.pasteOptions(original));
+            await this.store.copy(item, this.pasteOptions(original, undefined, item));
             this.flash(this.w('flash.copied'));
         } catch (e) {
             this.flash(this.w('flash.pasteFailed', {error: String(e)}));
@@ -416,11 +418,9 @@ export class Palette {
         if (this.store.undo()) this.flash(this.w('flash.restored'));
     }
 
-    keep(items = this.targets()): void {
-        if (this.v.tab !== 'history' || !items.length) return;
-        const starred = !items.every(i => i.starred);
-        this.store.setStarred(items.map(i => i.id), starred);
-        this.flash(this.w(starred ? 'flash.kept' : 'flash.unkept'));
+    /** ⌘T: the copies go to the favourites at once, in the group added to last; ⌘K picks another. */
+    favourite(): void {
+        this.pinTo(this.store.favouriteBoardId);
     }
 
     selectAll(): void {
@@ -505,7 +505,7 @@ export class Palette {
         case 'selectAll': this.selectAll(); break;
         case 'delete': this.remove(); break;
         case 'undo': this.undo(); break;
-        case 'keep': this.keep(); break;
+        case 'favourite': this.favourite(); break;
         case 'copy': this.copy(); break;
         case 'open': this.open(c.overlay); break;
         case 'tab': this.setTab(TABS[(TABS.indexOf(this.v.tab) + c.step + TABS.length) % TABS.length]); break;

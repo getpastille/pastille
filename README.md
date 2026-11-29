@@ -81,19 +81,26 @@ Need several things at once? Select them (`⇧↓`, `⌘A` or `⌘`-click) and `
 one per line. `⌘K` can join them with commas or spaces instead. And on a screenshot whose text was
 read, `⌘K` pastes the text rather than the picture.
 
-### Keep what matters on boards
+### Keep what you paste again and again in your favorites
 
-`⌘T` pins a copy to a board: your addresses, your replies, your snippets. Boards you use most sit at
-the top of the list. On Boards, `←` and `→` flip between them, and `⌘K` → *Go to a board…* jumps to
-one by name. Snippets can carry `{{date}}`, `{{time}}`, `{{datetime}}` and `{{clipboard}}`.
+Most of the time you paste what you just copied, so the history always opens on your latest copy and
+nothing sits above it. What you paste again and again, your address, your IBAN, a reply you send
+often, goes to your favorites: `⌘T` on a copy keeps it there for good, no question asked. Then type a
+few letters, `rue` or `iban`: a matching favorite comes first, before the history, without leaving it.
+A copy you have pasted three times gets a nudge in the status line.
 
-The fun part: any search can become a board. Type `app:figma type:colour`, then `⌘K` → *Save this
-search as a board*, and every colour you copy in Figma shows up there by itself. No rules to set up,
+Want some order? `⌘K` → *Add to a group…* sorts favorites into groups (Addresses, Replies, Code), and
+`⌘T` then adds to the group you used last. On Favorites, `←` and `→` flip between groups, and `⌘K` →
+*Go to a group…* jumps to one by name. Snippets can carry `{{date}}`, `{{time}}`, `{{datetime}}` and
+`{{clipboard}}`.
+
+The fun part: any search can become a group. Type `app:figma type:colour`, then `⌘K` → *Save this
+search as a group*, and every colour you copy in Figma shows up there by itself. No rules to set up,
 the search is the rule.
 
 Changed your mind? `⌫` deletes and `⌘Z` brings things back, as many times as you need. From `⌘K` you
-can also keep nothing more from one app (what it left goes too), or forget one day; the copies you
-chose to keep stay put. `⌘K` opens short: rare and destructive actions show up once you type them.
+can also keep nothing more from one app (what it left goes too), or forget one day; your favorites
+stay put. `⌘K` opens short: rare and destructive actions show up once you type them.
 
 ### Private by design
 
@@ -111,8 +118,8 @@ chose to keep stay put. `⌘K` opens short: rare and destructive actions show up
 - A command copied in a browser that would download and run a script, decode hidden text and run
   it, run an AppleScript or lift the quarantine of a download asks for a confirmation before it
   lands in a terminal: the "paste this to prove you are human" scam.
-- Choose how long copies stay: a day, a week, a month, three months or forever. Starred copies stay
-  until you say otherwise.
+- Choose how long copies stay: a day, a week, a month, three months or forever. Favorites stay
+  until you remove them.
 - Need a moment off the record? Pause for an hour from `⌘K` or the menu bar; type *pause* in `⌘K`
   for 5 minutes or until tomorrow. Recording picks up again by itself.
 - The history and the images are encrypted on disk. The only network request Pastille makes is the
@@ -171,13 +178,12 @@ History tab with an empty search. The palette keeps one size, 360 × 480.
 | `⌘K` or `⌘/` | List every action with its shortcut |
 | `⌘Y` | Show the copy in full |
 | `⌘E` | Edit the copy; `⌘↵` saves and pastes |
-| `⌘T` | Pin to a board, or to a new one |
-| `⌘S` | Keep (a kept copy never expires) |
+| `⌘T` | Add to your favorites (`⌘S` does the same); `⌘K` → *Add to a group…* picks the group |
 | `⌘C` | Copy without pasting |
 | `⌘A`, `⇧↑↓`, `⌘`-click | Select all (with something typed, `⌘A` selects the text first, then the copies), extend the selection, pick copies one by one |
 | `⌫` / `⌘Z` | Delete the selection / undo the deletions, one by one |
-| `→` / `←` | On Boards, go to the next / previous board; `←` also leaves `⌘K`, `⌘T` and `⌘Y`, as `Esc` does |
-| `Tab` | Switch between History and Boards |
+| `→` / `←` | On Favorites, go to the next / previous group; `←` also leaves `⌘K` and `⌘Y`, as `Esc` does |
+| `Tab` | Switch between History and Favorites |
 | `⌘,` | Settings |
 | `Esc` | Close a sheet, then clear the selection, then close the palette |
 
@@ -194,7 +200,7 @@ open "pastille://search?q=invoice"
 
 | Path | Content |
 |---|---|
-| `~/Library/Application Support/io.github.perloudo.pastille/state.json` | History and boards, encrypted with ChaCha20-Poly1305 |
+| `~/Library/Application Support/io.github.perloudo.pastille/state.json` | History and favorites, encrypted with ChaCha20-Poly1305 |
 | `~/Library/Application Support/io.github.perloudo.pastille/images/` | Copied images as PNG files, encrypted with the same key |
 | `~/Library/Application Support/io.github.perloudo.pastille/settings.json` | Settings |
 | Login keychain, service `io.github.perloudo.pastille` | The 32-byte history key |

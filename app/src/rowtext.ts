@@ -61,14 +61,14 @@ export function rowDetail(item: Item, s: RowSettings, w: Words, now = Date.now()
         item.copies && item.copies > 1 ? w('detail.copies', {n: item.copies}) : '',
         s.hideSecrets && looksOneTime(item.text) && !item.starred ? w('detail.oneTime') : '',
         seen.fileNames && seen.fileNames.length > 1 ? plural(w, 'detail.files', seen.fileNames.length) : '',
-        item.ocrText ? w('detail.ocr') : '', item.starred ? w('detail.kept') : '',
+        item.ocrText ? w('detail.ocr') : '',
         isHidden(item, s) ? w('detail.secret') : '',
         reading(item).hidden ? plural(w, 'detail.hidden', reading(item).hidden) : ''];
     return parts.filter(Boolean).join(' · ');
 }
 
 export function sectionTitle(section: Section, w: Words): string {
-    if (section.key === 'kept') return w('section.kept');
+    if (section.key === 'favourites') return w('section.favourites');
     if (section.key === 'results') return plural(w, 'results', section.count);
     if (section.key === 'plain') return '';
     return w(`day.${section.key}`);
