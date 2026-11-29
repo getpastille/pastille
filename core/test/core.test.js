@@ -109,7 +109,7 @@ test('export/import de tableau: format validé, nouveaux ids', () => {
     let s = M.addBoard(M.emptyState(), 'b', 'Snippets');
     s = M.pinToBoard(s, 'b', item('x', {text: 'Hello {{date}}'}), 'p');
     const data = M.exportBoard(s.boards.find(x => x.id === 'b'));
-    assert.equal(data.format, 'clipdeck-board');
+    assert.equal(data.format, 'pastille-board');
     const t = M.importBoard(M.emptyState(), JSON.parse(JSON.stringify(data)), (() => {
         let n = 0;
         return () => `new${n++}`;
@@ -119,7 +119,13 @@ test('export/import de tableau: format validé, nouveaux ids', () => {
     assert.equal(imported.items[0].text, 'Hello {{date}}');
     assert.notEqual(imported.id, 'b');
     assert.throws(() => M.importBoard(M.emptyState(), {format: 'autre'}, () => 'z'), /format/i);
-    assert.throws(() => M.importBoard(M.emptyState(), {format: 'clipdeck-board', version: 1, name: 'x', items: [{kind: 'bad'}]}, () => 'z'), /élément/i);
+    assert.throws(() => M.importBoard(M.emptyState(), {format: 'pastille-board', version: 1, name: 'x', items: [{kind: 'bad'}]}, () => 'z'), /élément/i);
+});
+
+test('import de tableau: un fichier exporté sous le premier nom (Clipdeck) s’importe encore', () => {
+    const legacy = {format: 'clipdeck-board', version: 1, name: 'Ancien', items: [{kind: 'text', text: 'Hello', hash: 'h', createdAt: 1}]};
+    const t = M.importBoard(M.emptyState(), legacy, () => 'n');
+    assert.equal(t.boards.find(x => x.name === 'Ancien').items[0].text, 'Hello');
 });
 
 test('referencedImages: images de l’historique, des tableaux et de la pile', () => {

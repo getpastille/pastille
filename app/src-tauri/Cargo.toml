@@ -1,12 +1,12 @@
 [package]
-name = "clipdeck"
+name = "pastille"
 version = "0.4.1"
 description = "Pastille: clipboard history and boards, kept on the machine"
 license = "MIT"
 edition = "2021"
 
 [lib]
-name = "clipdeck_lib"
+name = "pastille_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

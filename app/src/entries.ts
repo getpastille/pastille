@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // What the list shows, in order: sections and copies, one row each. Pure: no DOM, no IPC.
 
-import {dayKey, rankByUse} from '@clipdeck/core/search';
-import {findItems} from '@clipdeck/core/query';
+import {dayKey, rankByUse} from '@pastille/core/search';
+import {findItems} from '@pastille/core/query';
 
 import type {Item} from './types';
 

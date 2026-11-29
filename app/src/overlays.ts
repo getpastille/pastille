@@ -2,7 +2,7 @@
 // What opens over the list, one at a time: actions, boards, preview, editor, settings, permission.
 
 import {convertFileSrc} from '@tauri-apps/api/core';
-import {recognize} from '@clipdeck/core/recognize';
+import {recognize} from '@pastille/core/recognize';
 
 import {actionRows, boardRows} from './choices';
 import {MOD, type Palette} from './controller';

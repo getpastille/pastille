@@ -2,12 +2,12 @@
 // App state: the shared core's logic, saved to a local file by the Rust side.
 
 import {invoke} from '@tauri-apps/api/core';
-import * as M from '@clipdeck/core/model';
-import {classify} from '@clipdeck/core/classify';
-import {expandTemplate} from '@clipdeck/core/template';
-import {cleanModelTitle, wantsModelTitle} from '@clipdeck/core/autotitle';
-import {joinForPaste, prepareForPaste} from '@clipdeck/core/tidy';
-import {prune} from '@clipdeck/core/retention';
+import * as M from '@pastille/core/model';
+import {classify} from '@pastille/core/classify';
+import {expandTemplate} from '@pastille/core/template';
+import {cleanModelTitle, wantsModelTitle} from '@pastille/core/autotitle';
+import {joinForPaste, prepareForPaste} from '@pastille/core/tidy';
+import {prune} from '@pastille/core/retention';
 
 import {imageFileOf} from './images';
 import type {Clip, Item, PasteContent, State} from './types';

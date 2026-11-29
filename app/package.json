@@ -1,5 +1,5 @@
 {
-  "name": "@clipdeck/app",
+  "name": "@pastille/app",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -11,7 +11,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@clipdeck/core": "*",
+    "@pastille/core": "*",
     "@tauri-apps/api": "^2.12.1"
   },
   "devDependencies": {

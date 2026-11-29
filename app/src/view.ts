@@ -2,8 +2,8 @@
 // The palette: one search field, the list, one status line. Everything else waits behind ⌘K.
 
 import {convertFileSrc} from '@tauri-apps/api/core';
-import {recognize} from '@clipdeck/core/recognize';
-import {describeFilters} from '@clipdeck/core/query';
+import {recognize} from '@pastille/core/recognize';
+import {describeFilters} from '@pastille/core/query';
 
 import {MOD, type Palette} from './controller';
 import {h, icon} from './dom';

@@ -124,7 +124,7 @@ pub enum Ignored {
 }
 
 /// Pastille's own bundle identifier: kept from its first name so the history and permissions stay.
-pub const OWN_BUNDLE: &str = "io.github.perloudo.clipdeck";
+pub const OWN_BUNDLE: &str = "io.github.perloudo.pastille";
 
 /// Content Pastille wrote itself, or copied while its own palette was in front.
 pub fn is_own(snapshot: &Snapshot) -> bool {

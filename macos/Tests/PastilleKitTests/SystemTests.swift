@@ -46,7 +46,7 @@ import Testing
 }
 
 @Test func askingForAccessibilityForgetsOnlyThisAppsOwnEntry() {
-    #expect(Accessibility.forgetArguments("io.github.perloudo.clipdeck") == ["reset", "Accessibility", "io.github.perloudo.clipdeck"])
+    #expect(Accessibility.forgetArguments("io.github.perloudo.pastille") == ["reset", "Accessibility", "io.github.perloudo.pastille"])
 }
 
 @Test func anImageFileIsReadOnlyWhenItIsOne() throws {

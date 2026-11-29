@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Checks that a built Pastille.app is signed as a whole bundle, under its bundle identifier.
 # macOS ties the Accessibility permission to that identity: a binary signed only by the linker
-# (identifier "clipdeck", Info.plist not bound) is never trusted, even after the box is ticked.
+# (identifier = the binary's name, Info.plist not bound) is never trusted, even after the box is ticked.
 set -euo pipefail
 
 APP="${1:?usage: $0 path/to/Pastille.app}"
-EXPECTED=io.github.perloudo.clipdeck
+EXPECTED=io.github.perloudo.pastille
 
 codesign --verify --deep --strict "$APP"
 identifier=$(codesign -dv "$APP" 2>&1 | awk -F= '/^Identifier=/ {print $2}')

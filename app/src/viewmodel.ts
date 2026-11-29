@@ -2,9 +2,9 @@
 // Everything the palette shows, as plain data: what the web interface draws with the DOM
 // (view.ts) and the native macOS palette draws with AppKit. No DOM here.
 
-import {describeFilters} from '@clipdeck/core/query';
-import {recognize} from '@clipdeck/core/recognize';
-import {hiddenChars} from '@clipdeck/core/shield';
+import {describeFilters} from '@pastille/core/query';
+import {recognize} from '@pastille/core/recognize';
+import {hiddenChars} from '@pastille/core/shield';
 
 import {actionRows, boardRows} from './choices';
 import {MOD, type Palette} from './controller';

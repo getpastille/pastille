@@ -1,5 +1,5 @@
 {
-  "name": "@clipdeck/core",
+  "name": "@pastille/core",
   "version": "0.1.0",
   "description": "Platform-independent Pastille logic: history model, classification, fuzzy search, templates, paste tidying, retention.",
   "license": "MIT",

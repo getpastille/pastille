@@ -2,7 +2,7 @@
 // Every action of the palette, with its shortcut, for the ⌘K menu: one list to recognise, nothing to remember.
 
 import {MOD, type Palette} from './controller';
-import {normalize} from '@clipdeck/core/search';
+import {normalize} from '@pastille/core/search';
 import {PAUSES} from './settings';
 
 export interface Action {

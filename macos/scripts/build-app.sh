@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 ROOT=..
 BUILD=build
 if $DEV; then ID=io.github.perloudo.pastille-dev NAME="Pastille Dev" SCHEME=pastille-dev
-else ID=io.github.perloudo.clipdeck NAME=Pastille SCHEME=pastille; fi
+else ID=io.github.perloudo.pastille NAME=Pastille SCHEME=pastille; fi
 APP="$BUILD/$NAME.app"
 VERSION=$(node -p "require('$ROOT/app/src-tauri/tauri.conf.json').version")
 

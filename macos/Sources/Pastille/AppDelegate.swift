@@ -23,11 +23,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let bundle = Bundle.main.bundleIdentifier ?? ownBundle
         let dir = Store.defaultDir(bundle: bundle)
+        let dev = bundle.hasSuffix("-dev")
+        // Pastille was first published as Clipdeck: its history moves to the new name, once.
+        let legacy = Store.defaultDir(bundle: Store.legacyBundle)
+        let adopted = !dev && Store.adopt(legacy, into: dir)
         DispatchQueue.global(qos: .userInitiated).async {
-            let key = bundle.hasSuffix("-dev") ? try? Store.devKey(dir: dir) : Keychain.historyKey()
+            let key = dev ? try? Store.devKey(dir: dir) : Keychain.historyKey()
             DispatchQueue.main.async {
                 do {
-                    try self.start(dir: dir, key: key)
+                    try self.start(dir: dir, key: key, adoptedFrom: adopted ? legacy : nil)
                 } catch {
                     Log.error("could not start: \(error)")
                     NSApp.terminate(nil)
@@ -36,8 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func start(dir: URL, key: Data?) throws {
-        backend = try Backend(store: Store(dir: dir, key: key))
+    private func start(dir: URL, key: Data?, adoptedFrom legacy: URL?) throws {
+        let store = try Store(dir: dir, key: key)
+        if let legacy { try store.rehomeImages(from: legacy) }
+        backend = try Backend(store: store)
         guard let script = Bundle.main.url(forResource: "engine", withExtension: "js") else {
             throw HostError.script("engine.js missing from the app")
         }

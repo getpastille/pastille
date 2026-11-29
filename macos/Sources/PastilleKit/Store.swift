@@ -14,11 +14,38 @@ public final class Store {
     public let imagesDir: URL
     private let sealer: Sealer
 
-    /// ~/Library/Application Support/<bundle id>: io.github.perloudo.clipdeck, kept from the app's
-    /// first name so the history carries over; a development build has its own folder.
+    /// ~/Library/Application Support/<bundle id>; a development build has its own folder.
     public static func defaultDir(bundle: String) -> URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(bundle)
+    }
+
+    /// The bundle identifier of the app's first name, Clipdeck, whose folder held the history.
+    public static let legacyBundle = "io.github.perloudo.clipdeck"
+
+    /// Moves the folder of the app's first name to `dir`, once: only when it exists and `dir` does
+    /// not, so a history already under the new name is never replaced. True when it moved.
+    public static func adopt(_ legacy: URL, into dir: URL) -> Bool {
+        let files = FileManager.default
+        guard files.fileExists(atPath: legacy.path), !files.fileExists(atPath: dir.path) else { return false }
+        do {
+            try files.createDirectory(at: dir.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try files.moveItem(at: legacy, to: dir)
+            Log.info("history moved from \(legacy.lastPathComponent) to \(dir.lastPathComponent)")
+            return true
+        } catch {
+            Log.error("history not moved from \(legacy.path): \(error)")
+            return false
+        }
+    }
+
+    /// After `adopt`: the history names its images by their full path, so the paths under the old
+    /// folder now point into this one.
+    public func rehomeImages(from legacy: URL) throws {
+        let state = loadState()
+        let old = legacy.appendingPathComponent("images").path + "/"
+        guard state.contains(old) else { return }
+        try saveState(state.replacingOccurrences(of: old, with: imagesDir.path + "/"))
     }
 
     /// A development build keeps its key in a file next to its own history: rebuilding it many

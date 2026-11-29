@@ -176,6 +176,10 @@ export function popStack(state) {
     return [first, {...state, stack: rest}];
 }
 
+/** The format of an exported board; files exported under the app's first name still import. */
+const BOARD_FORMAT = 'pastille-board';
+const BOARD_FORMATS = [BOARD_FORMAT, 'clipdeck-board'];
+
 /** Ensemble des chemins d'images encore utilisés (pour le ménage disque). */
 export function referencedImages(state) {
     const all = [...state.items, ...state.stack, ...state.boards.flatMap(b => b.items)];
@@ -184,7 +188,7 @@ export function referencedImages(state) {
 
 export function exportBoard(board) {
     const items = board.items.map(({id: _id, imagePath: _p, ...rest}) => rest);
-    return {format: 'clipdeck-board', version: 1, name: board.name, items};
+    return {format: BOARD_FORMAT, version: 1, name: board.name, items};
 }
 
 function validateItem(raw) {
@@ -200,7 +204,7 @@ function validateItem(raw) {
  * @param {() => string} newId générateur d'identifiants
  */
 export function importBoard(state, data, newId) {
-    if (!data || data.format !== 'clipdeck-board' || data.version !== 1)
+    if (!data || !BOARD_FORMATS.includes(data.format) || data.version !== 1)
         throw new Error('Format de tableau inconnu');
     if (typeof data.name !== 'string' || !Array.isArray(data.items))
         throw new Error('Tableau invalide : nom ou éléments manquants');

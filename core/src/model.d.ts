@@ -30,6 +30,6 @@ export function removeStackItems(state: State, ids: string[]): State;
 export function clearStack(state: State): State;
 export function popStack(state: State): [Item | null, State];
 export function referencedImages(state: State): Set<string>;
-export function exportBoard(board: Board): {format: 'clipdeck-board'; version: 1; name: string; items: Omit<Item, 'id' | 'imagePath'>[]};
+export function exportBoard(board: Board): {format: 'pastille-board'; version: 1; name: string; items: Omit<Item, 'id' | 'imagePath'>[]};
 export function importBoard(state: State, data: unknown, newId: () => string): State;
 export function loadState(json: string): State;

@@ -152,7 +152,7 @@ again. Any stable identity works, including a self-signed code-signing certifica
 keychain. After you change identity, remove the old entry once:
 
 ```bash
-tccutil reset Accessibility io.github.perloudo.clipdeck
+tccutil reset Accessibility io.github.perloudo.pastille
 ```
 
 ### GNOME Shell 46 or later (Ubuntu 24.04, Fedora 40, …)
@@ -216,12 +216,14 @@ The GNOME extension keeps its own paste stack. It opens with `Ctrl+P` and pastes
 
 | Path | Content |
 |---|---|
-| `~/Library/Application Support/io.github.perloudo.clipdeck/state.json` | History and boards, encrypted with ChaCha20-Poly1305 |
-| `~/Library/Application Support/io.github.perloudo.clipdeck/images/` | Copied images as PNG files, encrypted with the same key |
-| `~/Library/Application Support/io.github.perloudo.clipdeck/settings.json` | Settings |
+| `~/Library/Application Support/io.github.perloudo.pastille/state.json` | History and boards, encrypted with ChaCha20-Poly1305 |
+| `~/Library/Application Support/io.github.perloudo.pastille/images/` | Copied images as PNG files, encrypted with the same key |
+| `~/Library/Application Support/io.github.perloudo.pastille/settings.json` | Settings |
 | Login keychain, service `io.github.perloudo.pastille` | The 32-byte history key |
 | `~/Library/LaunchAgents/io.github.perloudo.pastille.plist` | Open at login, restart after a crash |
 
+Pastille was first published as Clipdeck (`io.github.perloudo.clipdeck`): at its first start under
+its own name, it moves that folder to `io.github.perloudo.pastille` and its history comes along.
 A `state.json` or images written in clear by an earlier version are read once and rewritten
 encrypted. If the key no longer opens the file, Pastille moves it to `state.json.unreadable` and
 starts an empty history. The interface reads images through Pastille's own `pimg:` address, which

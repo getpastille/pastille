@@ -2,10 +2,10 @@
 // The words of a row: its title, its detail line, the heading of its section. Pure, shared by the
 // web interface and the native macOS palette (which runs it through JavaScriptCore).
 
-import {needsTitle, ruleTitle} from '@clipdeck/core/autotitle';
-import {recognize} from '@clipdeck/core/recognize';
-import {looksOneTime, looksSecret, maskSecret} from '@clipdeck/core/secrets';
-import {hiddenChars} from '@clipdeck/core/shield';
+import {needsTitle, ruleTitle} from '@pastille/core/autotitle';
+import {recognize} from '@pastille/core/recognize';
+import {looksOneTime, looksSecret, maskSecret} from '@pastille/core/secrets';
+import {hiddenChars} from '@pastille/core/shield';
 
 import type {Section} from './entries';
 import {plural, type Words} from './i18n.ts';
