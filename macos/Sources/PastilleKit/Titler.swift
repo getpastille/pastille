@@ -4,6 +4,7 @@
 // Apple Intelligence off, a build made with an older SDK), `available` is false and nothing is asked.
 
 import Foundation
+import NaturalLanguage
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -37,26 +38,22 @@ public enum Titler {
 
 #if canImport(FoundationModels)
 @available(macOS 26.0, *)
-@Generable(description: "A short title that names a piece of copied text")
-struct CopyTitle {
-    @Guide(description: "Three to six words, in the language of the text, naming what the text is about. No quotes, no final period.")
-    var title: String
-}
-
-@available(macOS 26.0, *)
 enum ModelTitler {
+    /// Plain text, not a generated type: the palette's code (cleanModelTitle) makes the answer fit
+    /// for a row, and the macros of guided generation ship with Xcode only, not with the command-line tools.
     static let instructions = """
         You name pieces of text that someone copied, so they can recognise each one in a list. \
-        Read the text and give it a title of three to six words, in the same language as the text. \
-        Name what it is about (a quote for a website, a meeting moved to Thursday), not its first words.
+        Answer with a title of three to six words, in the same language as the text, and nothing else: \
+        no quotes, no final period, no explanation. Name what the text is about \
+        (a quote for a website, a meeting moved to Thursday), not its first words.
         """
 
     /// One session per copy: a session answers one request at a time, and copies arrive together.
     static func title(for text: String) async -> String? {
         do {
-            let session = LanguageModelSession(instructions: instructions)
-            let response = try await session.respond(to: text, generating: CopyTitle.self)
-            return response.content.title
+            let session = LanguageModelSession(instructions: instructions + languageHint(for: text))
+            let response = try await session.respond(to: text, options: GenerationOptions(temperature: 0.2))
+            return response.content
         } catch {
             Log.error("title not written: \(error)")
             return nil
@@ -64,3 +61,11 @@ enum ModelTitler {
     }
 }
 #endif
+
+/// The language of the text, said to the model: left to itself, it answers in English. Found by
+/// rules (NaturalLanguage's recogniser), not by the model; empty when the language is unclear.
+func languageHint(for text: String) -> String {
+    guard let code = NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue, code != "und",
+          let name = Locale(identifier: "en").localizedString(forLanguageCode: code) else { return "" }
+    return " The text is in \(name): write the title in \(name)."
+}
