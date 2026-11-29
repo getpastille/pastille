@@ -50,7 +50,7 @@ export async function start(p: Palette, draw: () => void, schedule: () => void, 
     draw();
     // Drawn: the native side may show the palette now, if an opening waited for it.
     await invoke('ready');
-    p.store.readUnreadImages()
-        .then(() => p.store.nameUntitled())
-        .catch(e => console.error('pastille: backlog', e));
+    // Two engines, two queues: the titles do not wait for every image to be read.
+    for (const backlog of [p.store.readUnreadImages(), p.store.nameUntitled()])
+        backlog.catch(e => console.error('pastille: backlog', e));
 }

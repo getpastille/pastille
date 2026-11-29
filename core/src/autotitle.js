@@ -111,15 +111,24 @@ export function ruleTitle(item) {
 const MAX_MODEL_WORDS = 12;
 
 /**
- * What the model wrote, made fit for a row: its first line, without a "Title:" label, quotes or a
- * final period, shortened. Empty when it is nothing like a title (blank, or a sentence too long).
+ * What the model wrote, made fit for a row: its first line, without Markdown, a "Title:" label,
+ * quotes or a final period, shortened. Empty when it is nothing like a title (blank, or a sentence too long).
  */
 export function cleanModelTitle(raw) {
     const line = String(raw ?? '').split('\n').map(l => l.trim()).find(Boolean) ?? '';
-    const bare = line.replace(/^(?:titre|title)\s*:\s*/i, '').replace(/^[«"'“‘\s]+|[»"'”’\s]+$/g, '').replace(/[.。]+$/, '').trim();
+    const bare = unmark(line).replace(/^(?:titre|title)\s*:\s*/i, '').replace(/^[«"'“‘\s]+|[»"'”’\s]+$/g, '').replace(/[.。]+$/, '').trim();
     if (!bare || bare.split(/\s+/).length > MAX_MODEL_WORDS)
         return '';
     return shorten(bare);
+}
+
+/**
+ * The title to keep from the model's answer. null means it could not answer now (not ready,
+ * too many requests, too slow): the copy keeps no title and is asked again later. Any string is
+ * an answer, cleaned; an empty one marks the copy asked, so it is not asked again.
+ */
+export function titleFromModel(raw) {
+    return raw == null ? undefined : cleanModelTitle(raw);
 }
 
 /**

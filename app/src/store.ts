@@ -5,7 +5,7 @@ import {invoke} from '@tauri-apps/api/core';
 import * as M from '@pastille/core/model';
 import {classify} from '@pastille/core/classify';
 import {expandTemplate} from '@pastille/core/template';
-import {cleanModelTitle, wantsModelTitle} from '@pastille/core/autotitle';
+import {titleFromModel, wantsModelTitle} from '@pastille/core/autotitle';
 import {joinForPaste, prepareForPaste} from '@pastille/core/tidy';
 import {prune} from '@pastille/core/retention';
 
@@ -135,29 +135,47 @@ export class Store {
         if (ocrSource(item) && !known)
             this.runOcr(this.state.items[0]);
         else if (!known)
-            this.askTitle(this.state.items[0]);
+            void this.askTitle(this.state.items[0]).then(answered => answered ? this.nameUntitled() : undefined);
     }
 
     /** Whether the on-device model can name copies; off (no Apple Intelligence), none is asked about. */
     titlesOn = false;
 
-    /** Names, one at a time, the most recent long copies never named. */
-    async nameUntitled(limit = TITLE_BACKLOG): Promise<void> {
-        const waiting = this.state.items.filter(wantsModelTitle).slice(0, limit);
-        for (const item of waiting)
-            await this.askTitle(item);
+    /** The backlog being named, if one is: a second call joins it instead of asking twice. */
+    private naming: Promise<void> | null = null;
+
+    /**
+     * Names, one at a time, the most recent long copies never named. Stops at the first the model
+     * cannot answer now: the rest wait for the next launch or the next copy it names.
+     */
+    nameUntitled(limit = TITLE_BACKLOG): Promise<void> {
+        this.naming ??= (async () => {
+            const waiting = this.state.items.filter(wantsModelTitle).slice(0, limit);
+            for (const item of waiting)
+                if (!await this.askTitle(item))
+                    break;
+        })().finally(() => { this.naming = null; });
+        return this.naming;
     }
 
-    /** Asks the model to name a long copy no rule names; an empty answer marks it asked. */
-    private async askTitle(item: Item | undefined): Promise<void> {
+    /**
+     * Asks the model to name a long copy no rule names. Whether it answered: an answer, even empty,
+     * is kept (empty marks the copy asked); none (null, the model could not answer now) leaves the
+     * copy to ask again.
+     */
+    private async askTitle(item: Item | undefined): Promise<boolean> {
         if (!this.titlesOn || !item || !wantsModelTitle(item))
-            return;
+            return false;
         try {
-            const raw = await invoke<string | null>('title', {text: item.text.slice(0, TITLE_INPUT_CHARS)});
+            const title = titleFromModel(await invoke<string | null>('title', {text: item.text.slice(0, TITLE_INPUT_CHARS)}));
+            if (title === undefined)
+                return false;
             if (this.state.items.some(i => i.id === item.id && i.text === item.text))
-                this.update(M.setTitle(this.state, item.id, cleanModelTitle(raw)));
+                this.update(M.setTitle(this.state, item.id, title));
+            return true;
         } catch (e) {
             console.error('pastille: title failed', e);
+            return false;
         }
     }
 
