@@ -40,7 +40,7 @@ function haystack(item) {
             return u;
         }
     });
-    const text = normalize([item.text ?? '', item.ocrText ?? '', ...uris, item.kind].join('\n'));
+    const text = normalize([item.title ?? '', item.text ?? '', item.ocrText ?? '', ...uris, item.kind].join('\n'));
     return {text, tokens: [...new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean))]};
 }
 

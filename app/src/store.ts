@@ -5,6 +5,7 @@ import {invoke} from '@tauri-apps/api/core';
 import * as M from '@clipdeck/core/model';
 import {classify} from '@clipdeck/core/classify';
 import {expandTemplate} from '@clipdeck/core/template';
+import {cleanModelTitle, wantsModelTitle} from '@clipdeck/core/autotitle';
 import {joinForPaste, prepareForPaste} from '@clipdeck/core/tidy';
 import {prune} from '@clipdeck/core/retention';
 
@@ -25,11 +26,19 @@ export function ocrSource(item: Item): {command: 'ocr' | 'ocr_file', path: strin
 
 type Listener = () => void;
 
+/** How many long copies already in the history are named when the palette starts. */
+const TITLE_BACKLOG = 30;
+/** What the model reads of a copy: the start says what it is, and its context is short. */
+const TITLE_INPUT_CHARS = 3000;
+
 export interface PasteOptions {
     original?: boolean;
     template?: boolean;
     cleanLinks?: boolean;
     rejoinPdf?: boolean;
+    tidyAi?: boolean;
+    /** The bundle identifier of the app the paste goes to. */
+    target?: string;
 }
 
 export interface Retention {
@@ -123,6 +132,31 @@ export class Store {
         this.update(M.addItem(this.state, item, HISTORY_SIZE));
         if (ocrSource(item) && !known)
             this.runOcr(this.state.items[0]);
+        else if (!known)
+            this.askTitle(this.state.items[0]);
+    }
+
+    /** Whether the on-device model can name copies; off (no Apple Intelligence), none is asked about. */
+    titlesOn = false;
+
+    /** Names, one at a time, the most recent long copies never named. */
+    async nameUntitled(limit = TITLE_BACKLOG): Promise<void> {
+        const waiting = this.state.items.filter(wantsModelTitle).slice(0, limit);
+        for (const item of waiting)
+            await this.askTitle(item);
+    }
+
+    /** Asks the model to name a long copy no rule names; an empty answer marks it asked. */
+    private async askTitle(item: Item | undefined): Promise<void> {
+        if (!this.titlesOn || !item || !wantsModelTitle(item))
+            return;
+        try {
+            const raw = await invoke<string | null>('title', {text: item.text.slice(0, TITLE_INPUT_CHARS)});
+            if (this.state.items.some(i => i.id === item.id && i.text === item.text))
+                this.update(M.setTitle(this.state, item.id, cleanModelTitle(raw)));
+        } catch (e) {
+            console.error('pastille: title failed', e);
+        }
     }
 
     /** Whether an engine reads images; off, nothing is marked as read, so a later engine reads all. */

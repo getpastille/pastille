@@ -156,6 +156,7 @@ public final class PaletteHost {
     public func saveEdit() { call("saveEdit") }
     public func openAccessSettings() { call("openAccessSettings") }
     public func copyInstead() { call("copyInstead") }
+    public func pasteAnyway() { call("pasteAnyway") }
     public func allow(_ bundle: String) { call("allow", bundle) }
     public func word(_ key: String, _ vars: [String: Any] = [:]) -> String { call("word", key, vars)?.toString() ?? key }
 

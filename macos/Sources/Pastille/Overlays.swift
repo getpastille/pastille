@@ -101,6 +101,11 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
     var onChoose: (Int) -> Void = { _ in }
     var onOpenAccess: () -> Void = {}
     var onCopyOnly: () -> Void = {}
+    /// The two buttons of the card that holds back a risky command: don't paste (↵), paste anyway.
+    var onCancel: () -> Void = {}
+    var onProceed: () -> Void = {}
+    /// The card's buttons are those of the risk card, not of the permission card.
+    private var warning = false
     var thumbnail: (String) -> NSImage? = { _ in nil }
 
     override init(frame: NSRect) {
@@ -207,7 +212,20 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
             openButton.title = open
             copyButton.title = copy
             note.stringValue = waiting
+            warning = false
             arrange("access") {
+                stack([self.title, body, NSStackView(views: [openButton, copyButton]), note], fill: nil, inset: 18)
+            }
+            focusTarget = nil
+        case .warn(let title, let text, let cancel, let proceed, let footnote):
+            self.title.stringValue = title
+            body.stringValue = text
+            body.font = .systemFont(ofSize: 13)
+            openButton.title = cancel
+            copyButton.title = proceed
+            note.stringValue = footnote
+            warning = true
+            arrange("warn") {
                 stack([self.title, body, NSStackView(views: [openButton, copyButton]), note], fill: nil, inset: 18)
             }
             focusTarget = nil
@@ -272,8 +290,8 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
         fill?.setContentHuggingPriority(.defaultLow, for: .vertical)
     }
 
-    @objc private func openAccess() { onOpenAccess() }
-    @objc private func copyOnly() { onCopyOnly() }
+    @objc private func openAccess() { warning ? onCancel() : onOpenAccess() }
+    @objc private func copyOnly() { warning ? onProceed() : onCopyOnly() }
 
     func controlTextDidChange(_ obj: Notification) { onQuery(filter.stringValue) }
 

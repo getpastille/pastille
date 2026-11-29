@@ -25,6 +25,8 @@ export async function start(p: Palette, draw: () => void, schedule: () => void, 
     p.v.shortcut = await invoke<string>('open_shortcut');
     p.v.ocrEngine = await invoke<OcrEngine>('ocr_engine');
     p.store.ocrOn = true;
+    // Apple Intelligence names long copies when the Mac has it; without it, nothing changes.
+    p.store.titlesOn = await invoke<boolean>('title_engine').catch(() => false);
     p.store.onChange(schedule);
     await p.store.load();
     await takeClips(p);
@@ -48,5 +50,7 @@ export async function start(p: Palette, draw: () => void, schedule: () => void, 
     draw();
     // Drawn: the native side may show the palette now, if an opening waited for it.
     await invoke('ready');
-    p.store.readUnreadImages().catch(e => console.error('pastille: OCR backlog', e));
+    p.store.readUnreadImages()
+        .then(() => p.store.nameUntitled())
+        .catch(e => console.error('pastille: backlog', e));
 }

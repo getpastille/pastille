@@ -133,6 +133,8 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         overlay.onChoose = { [weak self] in self?.host.choose($0) }
         overlay.onOpenAccess = { [weak self] in self?.host.openAccessSettings() }
         overlay.onCopyOnly = { [weak self] in self?.host.copyInstead() }
+        overlay.onCancel = { [weak self] in self?.host.closeOverlay() }
+        overlay.onProceed = { [weak self] in self?.host.pasteAnyway() }
         overlay.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
 
         let head = NSStackView(views: [chips, tabs, boardBar])
@@ -358,7 +360,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     private func sameKind(_ a: Overlay?, _ b: Overlay?) -> Bool {
         switch (a, b) {
         case (.list(let k1, _, _, _, _, _), .list(let k2, _, _, _, _, _)): return k1 == k2
-        case (.preview, .preview), (.edit, .edit), (.access, .access), (.settings, .settings): return true
+        case (.preview, .preview), (.edit, .edit), (.access, .access), (.warn, .warn), (.settings, .settings): return true
         default: return false
         }
     }

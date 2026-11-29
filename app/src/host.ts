@@ -122,6 +122,11 @@ export const host = {
         p.copyInstead();
     },
 
+    /** "Paste anyway" on the card that holds back a risky command; "Don't paste" is closeOverlay. */
+    pasteAnyway(): void {
+        p.pasteAnyway();
+    },
+
     /** The settings, and what the settings sheet says beside them. */
     settings(): string {
         const speed = median(p.v.openTimes);

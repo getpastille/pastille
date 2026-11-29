@@ -64,12 +64,15 @@ public enum Overlay: Decodable, Equatable {
     case preview(title: String, keys: String, text: String?, imagePath: String?, files: [String]?, swatch: String?)
     case edit(title: String, hint: String, text: String)
     case access(title: String, text: String, open: String, copy: String, waiting: String)
+    /// A paste held back: a risky command on its way to a terminal.
+    case warn(title: String, text: String, cancel: String, proceed: String, note: String)
     case settings
 
     public struct Choice: Decodable, Equatable { public let label, keys: String }
 
     private enum Keys: String, CodingKey {
         case kind, title, placeholder, query, index, choices, keys, text, imagePath, files, swatch, hint, open, copy, waiting
+        case cancel, proceed, note
     }
 
     public init(from decoder: Decoder) throws {
@@ -88,6 +91,8 @@ public enum Overlay: Decodable, Equatable {
         case "edit": self = .edit(title: try s(.title), hint: try s(.hint), text: try s(.text))
         case "access":
             self = .access(title: try s(.title), text: try s(.text), open: try s(.open), copy: try s(.copy), waiting: try s(.waiting))
+        case "warn":
+            self = .warn(title: try s(.title), text: try s(.text), cancel: try s(.cancel), proceed: try s(.proceed), note: try s(.note))
         default: self = .settings
         }
     }

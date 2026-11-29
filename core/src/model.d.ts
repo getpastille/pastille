@@ -18,6 +18,7 @@ export function editItem(state: State, id: string, text: string, hash: string): 
 export function clearHistory(state: State): State;
 export function toggleStar(state: State, id: string): State;
 export function setOcr(state: State, id: string, ocrText: string): State;
+export function setTitle(state: State, id: string, title: string): State;
 export function addBoard(state: State, id: string, name: string): State;
 export function removeBoard(state: State, id: string): State;
 export function pinToBoard(state: State, boardId: string, item: Item, newId: string): State;

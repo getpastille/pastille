@@ -27,6 +27,8 @@ export interface Settings {
     keepDays: number;
     cleanLinks: boolean;
     rejoinPdf: boolean;
+    /** Take the courtesies and the Markdown off answers copied from an AI chat. */
+    tidyAi: boolean;
     hideSecrets: boolean;
     excludedApps: SourceApp[];
     openAtLogin: boolean;

@@ -11,6 +11,7 @@ import {LANGS, words} from './i18n';
 import {KEEP_DAYS, OPEN_SHORTCUTS, median} from './settings';
 import type {Settings} from './types';
 import {pretty} from './view';
+import {previewText, riskWords} from './viewmodel';
 
 export function renderOverlay(p: Palette): HTMLElement | null {
     switch (p.v.overlay) {
@@ -20,6 +21,7 @@ export function renderOverlay(p: Palette): HTMLElement | null {
     case 'edit': return editor(p);
     case 'settings': return settingsSheet(p);
     case 'access': return accessCard(p);
+    case 'risky': return riskyCard(p);
     default: return null;
     }
 }
@@ -68,7 +70,7 @@ function previewSheet(p: Palette): HTMLElement {
     else if (item?.kind === 'file')
         body = h('ul', {class: 'preview-files'}, ...(item.files ?? []).map(f => h('li', {}, f)));
     else if (item)
-        body = h('pre', {class: 'preview-text'}, item.text);
+        body = h('pre', {class: 'preview-text'}, previewText(item, w));
     const seen = item ? recognize(item) : {};
     return sheet(w('preview.title'),
         h('div', {class: 'sheet-head'}, h('strong', {}, w('preview.title')), h('kbd', {}, `${MOD}Y`)),
@@ -128,6 +130,7 @@ function settingsSheet(p: Palette): HTMLElement {
                 select(s.keepDays, KEEP_DAYS.map(d => [d, w(`keep.${d}`)]), keepDays => save({keepDays}))),
             toggleField(p, 'cleanLinks', w('settings.cleanLinks')),
             toggleField(p, 'rejoinPdf', w('settings.rejoinPdf')),
+            toggleField(p, 'tidyAi', w('settings.tidyAi')),
             toggleField(p, 'hideSecrets', w('settings.hideSecrets')),
             toggleField(p, 'openAtLogin', w('settings.openAtLogin')),
             h('div', {class: 'field stacked'}, h('span', {class: 'label'}, w('settings.excluded')), excluded),
@@ -149,4 +152,16 @@ function accessCard(p: Palette): HTMLElement {
                 h('button', {id: 'ov-primary', class: 'primary', onClick: () => p.openAccessSettings()}, w('access.open')),
                 h('button', {class: 'secondary', onClick: () => p.copyInstead()}, w('access.copy'))),
             h('p', {class: 'muted'}, w('access.waiting'))));
+}
+
+function riskyCard(p: Palette): HTMLElement {
+    const words = riskWords(p.v.risks, p.w);
+    return sheet(words.title,
+        h('div', {class: 'access'},
+            h('strong', {}, words.title),
+            h('p', {}, words.text),
+            h('div', {class: 'buttons'},
+                h('button', {id: 'ov-primary', class: 'primary', onClick: () => p.closeOverlay()}, words.cancel),
+                h('button', {class: 'secondary', onClick: () => p.pasteAnyway()}, words.proceed)),
+            h('p', {class: 'muted'}, words.note)));
 }

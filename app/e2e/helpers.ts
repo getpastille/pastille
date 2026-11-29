@@ -6,6 +6,10 @@ export interface Seed {
     state?: Partial<State>;
     settings?: Partial<Settings>;
     trusted?: boolean;
+    /** The app in front when pasting (bundle identifier). */
+    target?: string;
+    /** What the fake on-device model answers; absent, the Mac has no Apple Intelligence. */
+    title?: string;
 }
 
 /** Opens the palette with an optional saved state and settings, as the Rust side would hand them over. */
