@@ -57,3 +57,19 @@ import Testing
     #expect(ImageFile.read("/nowhere/capture.png") == nil, "gone")
     #expect(ImageFile.read("relative/capture.png") == nil, "not absolute")
 }
+
+@Test func passwordAppsAreProtectedFromTheStartAndOnlyOnce() {
+    let bitwarden = "com.bitwarden.desktop"
+    let fresh = Settings.restore("", lang: "fr")
+    #expect(fresh.defaultAppsAdded && fresh.lang == "fr")
+    #expect(Set(protectedApps.map(\.bundle)).isSubset(of: fresh.captureRules.excluded))
+
+    let older = Settings.restore(#"{"lang":"en","excludedApps":[{"name":"Bank","bundle":"com.bank"}]}"#, lang: "fr")
+    #expect(older.excludedApps.first?.bundle == "com.bank", "the person's own apps come first")
+    #expect(older.captureRules.excluded.contains(bitwarden) && older.defaultAppsAdded)
+    #expect(older.excludedApps.count == protectedApps.count + 1)
+
+    var letGo = older
+    letGo.excludedApps.removeAll { $0.bundle == bitwarden }
+    #expect(!Settings.restore(letGo.json(), lang: "fr").captureRules.excluded.contains(bitwarden), "an app let go is not added back")
+}

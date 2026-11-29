@@ -7,7 +7,7 @@ import {actionRows, boardRows} from './choices';
 import {Palette} from './controller';
 import type {Press} from './keys';
 import {routeKey, type Where} from './routing';
-import {median, normalizeSettings} from './settings';
+import {excludeApp, isApp, median, normalizeSettings} from './settings';
 import {start} from './startup';
 import type {Tab} from './types';
 import {viewModel} from './viewmodel';
@@ -139,6 +139,13 @@ export const host = {
 
     saveSettings(json: string): void {
         p.saveSettings(normalizeSettings(JSON.parse(json)));
+    },
+
+    /** An app picked in the settings: nothing more is kept from it. Its copies already kept stay:
+     * forgetting them is ⌘K's, in the palette, where ⌘Z can bring them back. */
+    exclude(json: string): void {
+        const app: unknown = JSON.parse(json);
+        if (isApp(app)) p.saveSettings(excludeApp(p.settings, {name: app.name, bundle: app.bundle}));
     },
 
     /** An app left out from the settings' list. */

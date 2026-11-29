@@ -9,7 +9,7 @@ export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
     lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
-    hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0,
+    hideSecrets: true, excludedApps: [], defaultAppsAdded: false, openAtLogin: true, pausedUntil: 0,
 };
 
 export const PAUSES = ['5min', '1h', 'tomorrow'] as const;
@@ -28,7 +28,7 @@ export function isPaused(settings: Settings, now: number): boolean {
     return settings.pausedUntil > now;
 }
 
-const isApp = (a: unknown): a is SourceApp =>
+export const isApp = (a: unknown): a is SourceApp =>
     typeof a === 'object' && a !== null &&
     typeof (a as SourceApp).bundle === 'string' && typeof (a as SourceApp).name === 'string';
 
@@ -45,6 +45,7 @@ export function normalizeSettings(raw: unknown): Settings {
         tidyAi: bool('tidyAi'),
         hideSecrets: bool('hideSecrets'),
         excludedApps: Array.isArray(r.excludedApps) ? r.excludedApps.filter(isApp) : [],
+        defaultAppsAdded: bool('defaultAppsAdded'),
         openAtLogin: bool('openAtLogin'),
         pausedUntil: typeof r.pausedUntil === 'number' && r.pausedUntil > 0 ? Math.floor(r.pausedUntil) : 0,
     };

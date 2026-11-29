@@ -61,18 +61,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             check(w("settings.hideSecrets"), s.hideSecrets) { on in self.apply { $0.hideSecrets = on } },
             check(w("settings.openAtLogin"), s.openAtLogin) { on in self.apply { $0.openAtLogin = on } },
         ]
-        var excluded: [NSView] = [heading(w("settings.excluded"))]
-        if s.excludedApps.isEmpty {
-            excluded.append(muted(w("settings.noExcluded").replacingOccurrences(of: "{mod}", with: "⌘")))
-        }
-        for app in s.excludedApps {
-            let allow = Action(host.word("settings.allow", ["app": app.name])) {
-                self.host.allow(app.bundle)
-                self.rebuild()
-            }
-            actions.append(allow)
-            excluded.append(allow.button)
-        }
+        let excluded = [heading(w("settings.excluded"))] + ExcludedAppsList.views(
+            s.excludedApps, host: host, width: SettingsWindow.inner,
+            retain: { self.actions.append($0) },
+            changed: { self.rebuild() })
         let ocr = [heading(w("settings.ocr")), muted(view.ocr)]
         let stack = NSStackView(views: [grid] + checks + excluded + ocr + [muted(view.speed)])
         stack.orientation = .vertical

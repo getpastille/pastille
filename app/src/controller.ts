@@ -462,10 +462,15 @@ export class Palette {
         await this.paste(edited);
     }
 
+    /** Nothing more is kept from this app, and what was kept from it is forgotten (⌘Z brings it back). */
     exclude(app: SourceApp | undefined): void {
         if (!app) return;
         this.saveSettings(excludeApp(this.settings, app));
-        this.flash(this.w('flash.excluded', {app: app.name}));
+        const before = this.store.state.items.length;
+        this.store.forgetApp(app.bundle);
+        this.v.marks = NO_MARKS;
+        const n = before - this.store.state.items.length;
+        this.flash(n ? this.w('flash.excludedForgot', {app: app.name, n, mod: MOD}) : this.w('flash.excluded', {app: app.name}));
     }
 
     allow(bundle: string): void {

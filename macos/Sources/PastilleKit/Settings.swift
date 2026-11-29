@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The settings as the engine normalises them (app/src/settings.ts), for what the native side acts
-// on: the shortcut, a pause, excluded apps, opening at login.
+// on: the shortcut, a pause, excluded apps (the password apps from the start), opening at login.
 
 import Foundation
 
@@ -13,6 +13,8 @@ public struct Settings: Codable, Equatable {
     public var tidyAi: Bool
     public var hideSecrets: Bool
     public var excludedApps: [SourceApp]
+    /// The password apps were added to `excludedApps` once; those the person let go stay out.
+    public var defaultAppsAdded: Bool
     public var openAtLogin: Bool
     public var pausedUntil: Double
 
@@ -22,7 +24,27 @@ public struct Settings: Codable, Equatable {
 
     public static func defaults(lang: String) -> Settings {
         Settings(lang: lang, openShortcut: "Cmd+Shift+V", keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
-                 hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0)
+                 hideSecrets: true, excludedApps: protectedApps, defaultAppsAdded: true, openAtLogin: true, pausedUntil: 0)
+    }
+
+    /// The settings on disk (empty or damaged: the defaults). A file from before the protected
+    /// apps gets them, after the apps the person excluded.
+    public static func restore(_ json: String, lang: String) -> Settings {
+        var raw = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
+        if raw["defaultAppsAdded"] == nil { raw["defaultAppsAdded"] = false }
+        let base = defaults(lang: lang)
+        let full = base.dictionary.merging(raw) { _, new in new }
+        let decoded = (try? JSONSerialization.data(withJSONObject: full)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+        return (decoded ?? base).addingProtectedApps()
+    }
+
+    func addingProtectedApps() -> Settings {
+        guard !defaultAppsAdded else { return self }
+        let kept = Set(excludedApps.map(\.bundle))
+        var next = self
+        next.excludedApps = excludedApps + protectedApps.filter { !kept.contains($0.bundle) }
+        next.defaultAppsAdded = true
+        return next
     }
 
     /// As a JSON object, for the palette's code.
@@ -38,6 +60,17 @@ public struct Settings: Codable, Equatable {
         (try? String(decoding: JSONEncoder().encode(self), as: UTF8.self)) ?? "{}"
     }
 }
+
+/// Apps whose copies are secrets more often than not, left out from the first launch, as
+/// Raycast and PasteNow do. Each can be let go in the settings.
+public let protectedApps = [
+    SourceApp(name: "Passwords", bundle: "com.apple.Passwords"),
+    SourceApp(name: "Keychain Access", bundle: "com.apple.keychainaccess"),
+    SourceApp(name: "1Password", bundle: "com.1password.1password"),
+    SourceApp(name: "1Password 7", bundle: "com.agilebits.onepassword7"),
+    SourceApp(name: "Bitwarden", bundle: "com.bitwarden.desktop"),
+    SourceApp(name: "KeePassXC", bundle: "org.keepassxc.keepassxc"),
+]
 
 /// The opening shortcuts offered, as the settings name them.
 public let openShortcuts = ["Cmd+P", "Cmd+Shift+V", "Cmd+Alt+V", "Cmd+Ctrl+V"]

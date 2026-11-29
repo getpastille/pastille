@@ -31,6 +31,8 @@ export interface Settings {
     tidyAi: boolean;
     hideSecrets: boolean;
     excludedApps: SourceApp[];
+    /** The password apps were added to the excluded ones once (macOS); those let go stay out. */
+    defaultAppsAdded: boolean;
     openAtLogin: boolean;
     /** Recording is paused until this time (epoch ms); 0 records. */
     pausedUntil: number;

@@ -17,14 +17,14 @@ final class Backend: HostBackend {
     private(set) var settings: Settings
     private var waiting: [[String: Any]] = []
     private var lastChange: Int
+    /// The next copy is let go, whatever it is (the menu's "don't keep the next copy").
+    private(set) var skipsNextCopy = false
     private let ocrQueue = DispatchQueue(label: "pastille.ocr", qos: .utility)
     private let thumbnails = NSCache<NSString, NSImage>()
 
     init(store: Store) throws {
         self.store = store
-        var raw = store.loadSettings()
-        if raw.isEmpty { raw = #"{"lang":"\#(Backend.systemLang())"}"# }
-        settings = (try? Settings.decode(Backend.complete(raw))) ?? Settings.defaults(lang: Backend.systemLang())
+        settings = Settings.restore(store.loadSettings(), lang: Backend.systemLang())
         lastChange = clipboard.changeCount
     }
 
@@ -47,6 +47,7 @@ final class Backend: HostBackend {
         lastChange = change
         let snapshot = clipboard.snapshot()
         if isOwn(snapshot) || settings.captureRules.paused(at: Date()) { return }
+        if skipsNextCopy { skipsNextCopy = false; return }
         if let reason = refusal(snapshot, settings.captureRules) {
             host?.emit("ignored", ["reason": reason.rawValue])
             return
@@ -150,6 +151,8 @@ final class Backend: HostBackend {
     }
 
     var paused: Bool { settings.captureRules.paused(at: Date()) }
+
+    func toggleSkipNextCopy() { skipsNextCopy.toggle() }
 
     private func readImage(_ path: String?, reply: @escaping (Result<Any?, Error>) -> Void) {
         guard let path else { reply(.failure(BackendError("no image"))); return }

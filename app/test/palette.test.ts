@@ -113,6 +113,8 @@ test('settings: invalid values fall back; apps are excluded once and allowed aga
     const once = excludeApp(DEFAULT_SETTINGS, safari);
     assert.equal(excludeApp(once, safari), once);
     assert.deepEqual(allowApp(once, safari.bundle).excludedApps, []);
+    assert.equal(DEFAULT_SETTINGS.defaultAppsAdded, false);
+    assert.equal(normalizeSettings({defaultAppsAdded: true}).defaultAppsAdded, true, 'the mark of the protected apps is kept');
     assert.equal(median([]), null);
     assert.equal(median([30, 10, 20]), 20);
 });

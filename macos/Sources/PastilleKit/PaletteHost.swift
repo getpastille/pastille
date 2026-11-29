@@ -158,6 +158,9 @@ public final class PaletteHost {
     public func copyInstead() { call("copyInstead") }
     public func pasteAnyway() { call("pasteAnyway") }
     public func allow(_ bundle: String) { call("allow", bundle) }
+    public func exclude(_ app: SourceApp) {
+        call("exclude", (try? JSONEncoder().encode(app)).map { String(decoding: $0, as: UTF8.self) } ?? "{}")
+    }
     public func word(_ key: String, _ vars: [String: Any] = [:]) -> String { call("word", key, vars)?.toString() ?? key }
 
     public func settings() throws -> SettingsView {
