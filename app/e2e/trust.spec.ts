@@ -14,11 +14,11 @@ test('an app is excluded from one of its copies, and allowed again from the sett
     await start(page);
     await copy(page, {text: 'from safari', app: safari});
     await page.keyboard.press('ControlOrMeta+k');
-    await page.keyboard.type('exclude');
+    await page.keyboard.type('keep nothing');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await settings(page)).excludedApps.map(a => a.bundle)).toEqual(['com.apple.Safari']);
     await page.keyboard.press('ControlOrMeta+,');
-    await page.getByRole('button', {name: 'Allow Safari again'}).click();
+    await page.getByRole('button', {name: 'Keep copies from Safari again'}).click();
     await expect.poll(async () => (await settings(page)).excludedApps).toEqual([]);
 });
 
