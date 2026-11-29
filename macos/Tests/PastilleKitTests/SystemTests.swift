@@ -11,6 +11,16 @@ import Testing
     #expect(OCR.text(png: Data("not an image".utf8)) == "")
 }
 
+@Test func appleVisionReadsAnImageFileButNoOtherFile() throws {
+    let lines = OCR.text(file: fixtures.appendingPathComponent("ocr-text.png").path).split(separator: "\n")
+    #expect(lines.first?.contains("Facture") == true)
+    let text = FileManager.default.temporaryDirectory.appendingPathComponent("pastille-\(UUID().uuidString).txt")
+    try Data("Facture".utf8).write(to: text)
+    #expect(OCR.text(file: text.path) == "", "not an image file")
+    #expect(OCR.text(file: "/nowhere/capture.png") == "", "gone")
+    #expect(OCR.text(file: "relative/capture.png") == "", "not absolute")
+}
+
 @Test func theLoginAgentRestartsAfterACrashOnlyAndLogs() {
     let p = LoginAgent.plist(executable: "/Applications/A & B.app/Contents/MacOS/Pastille", log: "/Users/me/Library/Logs/Pastille.log")
     #expect(p.contains("<string>/Applications/A &amp; B.app/Contents/MacOS/Pastille</string>"))

@@ -69,7 +69,9 @@ export const host = {
         rows[index]?.run();
     },
 
+    /** The pointer over a row focuses it, unless an overlay covers the list: then it targets the overlay's subject. */
     hover(index: number): void {
+        if (p.v.overlay) return;
         p.refresh();
         p.focusAt(index);
     },

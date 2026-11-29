@@ -89,6 +89,7 @@ final class Backend: HostBackend {
         case "open_shortcut": reply(.success(settings.openShortcut))
         case "ocr_engine": reply(.success("vision"))
         case "ocr": readImage(args["path"] as? String, reply: reply)
+        case "ocr_file": readImageFile(args["path"] as? String, reply: reply)
         case "accessibility_status": reply(.success(Accessibility.trusted))
         case "open_accessibility_settings": Accessibility.openSettings(); reply(.success(nil))
         case "paste": reply(paste(args["clip"], press: true))
@@ -150,6 +151,15 @@ final class Backend: HostBackend {
         guard let path else { reply(.failure(BackendError("no image"))); return }
         ocrQueue.async { [store] in
             let text = (try? store.readPNG(path: path)).map(OCR.text(png:)) ?? ""
+            DispatchQueue.main.async { reply(.success(text)) }
+        }
+    }
+
+    /// Reads an image file copied as a file (a capture, a Finder copy), where it lies.
+    private func readImageFile(_ path: String?, reply: @escaping (Result<Any?, Error>) -> Void) {
+        guard let path else { reply(.failure(BackendError("no file"))); return }
+        ocrQueue.async {
+            let text = OCR.text(file: path)
             DispatchQueue.main.async { reply(.success(text)) }
         }
     }

@@ -49,6 +49,11 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// For the lifetime tests.
     var debugList: NSView { list }
 
+    /// For the key tests: the row of the overlay's list drawn as chosen.
+    var debugChosenAction: Int? { overlay.drawnChoice }
+    func debugRender() { render() }
+    var debugOverlayContent: NSView? { overlay.subviews.first }
+
     // MARK: Building
 
     private func build() {
@@ -292,7 +297,9 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         }
     }
 
+    /// The pointer over a row: ignored while an overlay covers the list, so ⌘K keeps its subject.
     private func hovered(_ index: Int, _ cell: NSView) {
+        guard drawnOverlay == nil else { return }
         host.hover(index)
         if let path = list.imagePath(at: index), let image = backend.thumbnail(path) {
             peek.show(image, beside: cell, in: panel)

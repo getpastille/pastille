@@ -15,6 +15,15 @@ const HISTORY_SIZE = 500;
 const UNDO_DEPTH = 50;
 const SAVE_DELAY_MS = 400;
 const OCR_LANGS = 'fra+eng';
+/** The image files whose text is read when one is copied as a file (a capture, a Finder copy). */
+const IMAGE_FILE = /\.(png|jpe?g|heic|heif|tiff?|gif|webp|bmp)$/i;
+
+/** What Vision reads in a copy: its image, or the one image file copied; null for anything else. */
+export function ocrSource(item: Item): {command: 'ocr' | 'ocr_file', path: string} | null {
+    if (item.kind === 'image' && item.imagePath) return {command: 'ocr', path: item.imagePath};
+    const file = item.kind === 'file' && item.files?.length === 1 ? item.files[0] : undefined;
+    return file && IMAGE_FILE.test(file) ? {command: 'ocr_file', path: file} : null;
+}
 
 type Listener = () => void;
 
@@ -114,25 +123,26 @@ export class Store {
         const item: Item = {...rest, kind, id: crypto.randomUUID(), createdAt: copiedAt ?? Date.now()};
         const known = this.state.items.some(i => i.hash === item.hash);
         this.update(M.addItem(this.state, item, HISTORY_SIZE));
-        if (item.kind === 'image' && item.imagePath && !known)
+        if (ocrSource(item) && !known)
             this.runOcr(this.state.items[0]);
     }
 
     /** Whether an engine reads images; off, nothing is marked as read, so a later engine reads all. */
     ocrOn = false;
 
-    /** Reads, one at a time, the images never read: an empty text marks one read without text. */
+    /** Reads, one at a time, the images (and image files) never read: an empty text marks one read without text. */
     async readUnreadImages(): Promise<void> {
-        const unread = this.state.items.filter(i => i.kind === 'image' && i.imagePath && i.ocrText === undefined);
+        const unread = this.state.items.filter(i => ocrSource(i) && i.ocrText === undefined);
         for (const item of unread)
             await this.runOcr(item);
     }
 
     private async runOcr(item: Item): Promise<void> {
-        if (!this.ocrOn)
+        const source = ocrSource(item);
+        if (!this.ocrOn || !source)
             return;
         try {
-            const text = await invoke<string>('ocr', {path: item.imagePath, langs: OCR_LANGS});
+            const text = await invoke<string>(source.command, {path: source.path, langs: OCR_LANGS});
             this.update(M.setOcr(this.state, item.id, text));
         } catch (e) {
             console.error('pastille: OCR failed', e);

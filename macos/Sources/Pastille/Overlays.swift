@@ -95,6 +95,8 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
     private var choices: [Overlay.Choice] = []
     private var chosen = 0
     private var focusTarget: NSView?
+    private var arranged: String?
+    private let note = NSTextField(labelWithString: "")
     var onQuery: (String) -> Void = { _ in }
     var onChoose: (Int) -> Void = { _ in }
     var onOpenAccess: () -> Void = {}
@@ -135,6 +137,9 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
         image.imageScaling = .scaleProportionallyUpOrDown
         swatch.wantsLayer = true
         swatch.layer?.cornerRadius = 8
+        swatch.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        note.font = .systemFont(ofSize: 11)
+        note.textColor = .tertiaryLabelColor
         editor.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
         editor.isRichText = false
         editor.drawsBackground = false
@@ -157,7 +162,6 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
     func show(_ overlay: Overlay) {
-        subviews.forEach { $0.removeFromSuperview() }
         switch overlay {
         case .list(_, let title, let placeholder, let query, let index, let choices):
             self.title.stringValue = title
@@ -166,33 +170,30 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
             self.choices = choices
             chosen = index
             choicesTable.reloadData()
+            arrange("list") { stack([filter, rule(), choicesScroll], fill: choicesScroll, inset: 0) }
             if choices.indices.contains(index) { choicesTable.scrollRowToVisible(index) }
-            stack([filter, rule(), choicesScroll], fill: choicesScroll, inset: 0)
             focusTarget = filter
         case .preview(let title, let keys, let text, let imagePath, let files, let swatchHex):
             self.title.stringValue = title
             self.keys.stringValue = keys
-            var views: [NSView] = [header()]
-            if let hex = swatchHex, let color = NSColor(hex: hex) {
-                swatch.layer?.backgroundColor = color.cgColor
-                swatch.heightAnchor.constraint(equalToConstant: 56).isActive = true
-                views.append(swatch)
-            }
+            let color = swatchHex.flatMap(NSColor.init(hex:))
+            swatch.layer?.backgroundColor = color?.cgColor
             if let path = imagePath {
                 image.image = thumbnail(path)
-                views.append(image)
             } else {
                 body.stringValue = files?.joined(separator: "\n") ?? text ?? ""
                 body.font = files == nil ? .monospacedSystemFont(ofSize: 12, weight: .regular) : .systemFont(ofSize: 12)
-                views.append(body)
             }
-            stack(views, fill: views.last!, inset: 14)
+            arrange("preview \(color != nil) \(imagePath != nil)") {
+                let views = [header()] + (color != nil ? [swatch] : []) + [imagePath != nil ? image : body]
+                stack(views, fill: views.last!, inset: 14)
+            }
             focusTarget = nil
         case .edit(let title, let hint, let text):
             self.title.stringValue = title
             keys.stringValue = hint
             if editor.string != text { editor.string = text }
-            stack([header(), editorScroll], fill: editorScroll, inset: 0)
+            arrange("edit") { stack([header(), editorScroll], fill: editorScroll, inset: 0) }
             focusTarget = editor
         case .access(let title, let text, let open, let copy, let waiting):
             self.title.stringValue = title
@@ -200,14 +201,30 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
             body.font = .systemFont(ofSize: 13)
             openButton.title = open
             copyButton.title = copy
-            let note = NSTextField(labelWithString: waiting)
-            note.font = .systemFont(ofSize: 11)
-            note.textColor = .tertiaryLabelColor
-            let buttons = NSStackView(views: [openButton, copyButton])
-            stack([self.title, body, buttons, note], fill: nil, inset: 18)
+            note.stringValue = waiting
+            arrange("access") {
+                stack([self.title, body, NSStackView(views: [openButton, copyButton]), note], fill: nil, inset: 18)
+            }
             focusTarget = nil
         case .settings:
             break
+        }
+    }
+
+    /// Lays the overlay out again only when its shape changes: a field rebuilt while it is typed in
+    /// loses the keyboard, so the letters after the first went nowhere.
+    private func arrange(_ shape: String, _ build: () -> Void) {
+        guard shape != arranged else { return }
+        arranged = shape
+        subviews.forEach { $0.removeFromSuperview() }
+        build()
+    }
+
+    /// The row of the list drawn tinted, as a person sees it.
+    var drawnChoice: Int? {
+        layoutSubtreeIfNeeded()
+        return (0..<choicesTable.numberOfRows).first {
+            (choicesTable.view(atColumn: 0, row: $0, makeIfNecessary: true) as? ChoiceCell)?.layer?.backgroundColor != nil
         }
     }
 

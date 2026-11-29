@@ -10,6 +10,7 @@ final class FakeBackend: HostBackend {
     var asked: [(String, [String: Any])] = []
     var redraws = 0
     var trusted = true
+    var ocrText = ""
 
     func invoke(_ command: String, args: [String: Any], reply: @escaping (Result<Any?, Error>) -> Void) {
         asked.append((command, args))
@@ -22,6 +23,7 @@ final class FakeBackend: HostBackend {
         case "ocr_engine": reply(.success("vision"))
         case "take_clips": reply(.success(waiting)); waiting = []
         case "accessibility_status": reply(.success(trusted))
+        case "ocr", "ocr_file": reply(.success(ocrText))
         default: reply(.success(nil))
         }
     }
@@ -204,4 +206,72 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     host.emit("ignored", ["reason": "secret"])
     settle()
     #expect(try host.view().status.contains("1"))
+}
+
+@MainActor @Test func arrowsMoveThroughTheCommandKActions() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("only")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "k", meta: true)))
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(host.key(Press(key: "ArrowDown")))
+    guard case .list(_, _, _, _, let index, _) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(index == 2)
+    #expect(host.key(Press(key: "ArrowUp")))
+    guard case .list(_, _, _, _, let back, _) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(back == 1)
+}
+
+@MainActor @Test func thePointerOverTheListLeavesTheCommandKSubjectAlone() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a", ago: 2), copy("b", ago: 1), copy("c")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "k", meta: true)))
+    host.hover(2)
+    #expect(items(try host.view()).first(where: \.focused)?.title == "c")
+    host.choose(0)
+    settle()
+    #expect(backend.pasted() == ["c"])
+}
+
+@MainActor @Test func anImageCopiedIsReadAndCommandKOffersItsText() throws {
+    let backend = FakeBackend()
+    backend.ocrText = "Facture 42"
+    let host = try startedHost(backend)
+    settle()
+    backend.waiting = [["kind": "image", "text": "", "hash": "img1", "imagePath": "/tmp/img1.png",
+                        "copiedAt": Date().timeIntervalSince1970 * 1000]]
+    host.emit("clips")
+    settle(0.2)
+    #expect(backend.asked.contains { $0.0 == "ocr" })
+    #expect(items(try host.view()).first?.title == "Facture 42")
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(_, _, _, _, _, let choices) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(choices.contains { $0.label == "Paste the text read in the image" })
+}
+
+/// A capture copied as a file (CleanShot, the Finder): it stays a file, and its text is read too.
+@MainActor @Test func anImageFileCopiedIsReadAndCommandKOffersItsText() throws {
+    let backend = FakeBackend()
+    backend.ocrText = "Facture 42"
+    let host = try startedHost(backend)
+    settle()
+    let now = Date().timeIntervalSince1970 * 1000
+    backend.waiting = [["kind": "file", "text": "notes.pdf", "hash": "f1", "files": ["/Users/me/notes.pdf"], "copiedAt": now - 1000],
+                       ["kind": "file", "text": "CleanShot.png", "hash": "f2", "files": ["/Users/me/CleanShot.png"], "copiedAt": now]]
+    host.emit("clips")
+    settle(0.2)
+    let read = backend.asked.filter { $0.0 == "ocr_file" }.compactMap { $0.1["path"] as? String }
+    #expect(read == ["/Users/me/CleanShot.png"])
+    let first = try #require(items(try host.view()).first)
+    #expect(first.title == "CleanShot.png")
+    #expect(first.detail.contains("text read"))
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(_, _, _, _, _, let choices) = try host.view().overlay else { Issue.record("no actions"); return }
+    let pasteRead = try #require(choices.firstIndex { $0.label == "Paste the text read in the image" })
+    host.choose(pasteRead)
+    settle()
+    #expect(backend.pasted() == ["Facture 42"])
 }

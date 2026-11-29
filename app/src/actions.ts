@@ -28,7 +28,7 @@ export function availableActions(p: Palette): Action[] {
         many && {id: 'joined', label: w('action.pasteJoined', {n}), keys: '↵', run: () => p.pasteJoined('\n', false, targets)},
         many && {id: 'joinedComma', label: w('action.pasteJoinedComma', {n}), keys: '', run: () => p.pasteJoined(', ', false, targets)},
         many && {id: 'joinedSpace', label: w('action.pasteJoinedSpace', {n}), keys: '', run: () => p.pasteJoined(' ', false, targets)},
-        has && !many && one.kind === 'image' && Boolean(one.ocrText) &&
+        has && !many && Boolean(one.ocrText) &&
             {id: 'pasteRead', label: w('action.pasteRead'), keys: '', run: () => p.pasteRead(one)},
         has && !many && Boolean(one.source?.url || one.app?.bundle) &&
             {id: 'openSource', label: w('action.openSource'), keys: `${MOD}O`, run: () => p.openSource(one)},
