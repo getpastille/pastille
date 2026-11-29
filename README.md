@@ -275,7 +275,7 @@ dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[
 code (`app/src/controller.ts` and everything under it, started by `app/src/host.ts`), run by
 JavaScriptCore; AppKit draws the view it describes (`app/src/viewmodel.ts`) and does what it asks of
 the system, as the Rust side does for the Tauri app. Every feature, shortcut and word is therefore
-the same in both. At rest it takes about 16 MB, against about 74 MB for the Tauri app and its web
+the same in both. At rest it takes about 14 MB, against about 74 MB for the Tauri app and its web
 view processes. It reads and writes the same history, settings and keychain item, so it can
 replace the Tauri app on a Mac.
 

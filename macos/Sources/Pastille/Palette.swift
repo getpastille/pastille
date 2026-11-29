@@ -30,6 +30,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     private var drawnOverlay: Overlay?
     private var redrawPending = false
     var onSettings: () -> Void = {}
+    var onClosed: () -> Void = {}
 
     init(host: PaletteHost, backend: Backend) {
         self.host = host
@@ -45,9 +46,13 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     var isOpen: Bool { panel.isVisible }
 
+    /// For the lifetime tests.
+    var debugList: NSView { list }
+
     // MARK: Building
 
     private func build() {
+        panel.isReleasedWhenClosed = false
         panel.isFloatingPanel = true
         panel.level = .popUpMenu
         panel.hidesOnDeactivate = false
@@ -156,6 +161,11 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// Opens under `anchor` (the menu bar icon), or centred; the palette's code resets its view.
     func open(under anchor: NSRect?) {
         place(under: anchor)
+        present()
+    }
+
+    /// Shows the panel where it stands, with the keyboard, and draws it.
+    func present() {
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(search)
         if keyMonitor == nil {
@@ -171,6 +181,16 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     func close() {
         peek.hide()
         panel.orderOut(nil)
+        onClosed()
+    }
+
+    /// AppKit may keep the panel a while after it closes: its content goes now, with every view.
+    deinit {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        peek.hide()
+        panel.delegate = nil
+        panel.contentView = nil
+        panel.close()
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -192,8 +212,9 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     // MARK: Drawing
 
     /// Draws again once the current change is complete (the palette's code may change several things).
+    /// A closed palette is not drawn: the next opening draws it as it is then.
     func setNeedsRender() {
-        guard !redrawPending else { return }
+        guard isOpen, !redrawPending else { return }
         redrawPending = true
         DispatchQueue.main.async { [weak self] in
             self?.redrawPending = false
