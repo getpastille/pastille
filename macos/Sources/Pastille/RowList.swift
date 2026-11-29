@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The list of the palette: sections, copies and bursts as the view describes them. The pointer
+// The list of the palette: sections and copies as the view describes them. The pointer
 // focuses a row, a click acts on it (⇧ and ⌘ select), and the focused row stays in sight.
 
 import AppKit
@@ -65,7 +65,6 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private func isFocused(_ row: ViewRow) -> Bool {
         switch row {
         case .item(let i): return i.focused
-        case .group(let g): return g.focused
         case .section: return false
         }
     }
@@ -74,7 +73,6 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         switch (a, b) {
         case (.section(let x), .section(let y)): return x == y
         case (.item(let x), .item(let y)): return x.id == y.id
-        case (.group(let x), .group(let y)): return x.id == y.id && x.open == y.open
         default: return false
         }
     }
@@ -99,11 +97,6 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
             let cell = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? ItemCell ?? ItemCell()
             cell.identifier = .init("item")
             cell.show(item, thumbnail: item.imagePath.flatMap(thumbnail))
-            return cell
-        case .group(let group):
-            let cell = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? ItemCell ?? ItemCell()
-            cell.identifier = .init("item")
-            cell.show(group)
             return cell
         }
     }

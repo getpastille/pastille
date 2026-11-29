@@ -129,19 +129,17 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(items(view).map(\.title) == ["pin me"])
 }
 
-@MainActor @Test func burstsFoldAndUnfold() throws {
+/// Copies in a row from one app each keep their row, their source and their ⌘ number.
+@MainActor @Test func copiesInARowFromOneAppStayApart() throws {
     let backend = FakeBackend()
     let mail = ["name": "Mail", "bundle": "com.apple.mail"]
     backend.waiting = (1...3).map { i in copy("part \(i)", ago: Double(10 - i)).merging(["app": mail]) { a, _ in a } }
     let host = try startedHost(backend)
     settle()
-    guard case .group(let group) = try host.view().rows.first(where: { if case .group = $0 { return true } else { return false } })
-    else { Issue.record("no burst"); return }
-    #expect(!group.open && group.title.contains("3"))
-    #expect(host.key(Press(key: "ArrowRight")))
-    #expect(items(try host.view()).count == 3)
-    #expect(host.key(Press(key: "ArrowLeft")))
-    #expect(items(try host.view()).isEmpty)
+    let rows = items(try host.view())
+    #expect(rows.map(\.title) == ["part 3", "part 2", "part 1"])
+    #expect(rows.map(\.number) == ["⌘1", "⌘2", "⌘3"])
+    #expect(!host.key(Press(key: "ArrowRight")))
 }
 
 @MainActor @Test func commandEEditsACopyAndCommandEnterSavesAndPastesIt() throws {

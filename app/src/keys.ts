@@ -9,7 +9,7 @@ export type Command =
     | {kind: 'paste', original: boolean} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'undo'}
     | {kind: 'keep'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
-    | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'} | {kind: 'unfold'} | {kind: 'fold'}
+    | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
     | {kind: 'board', step: 1 | -1};
 
 export interface Press {
@@ -55,11 +55,8 @@ function arrows(key: string, shift: boolean, c: Context): Command | null {
         const step = key === 'ArrowDown' ? 1 : -1;
         return shift ? {kind: 'extend', step} : {kind: 'move', step};
     }
-    if (c.queryEmpty && (key === 'ArrowRight' || key === 'ArrowLeft')) {
-        const forward = key === 'ArrowRight';
-        if (c.onBoards) return {kind: 'board', step: forward ? 1 : -1};
-        return {kind: forward ? 'unfold' : 'fold'};
-    }
+    if (c.queryEmpty && c.onBoards && (key === 'ArrowRight' || key === 'ArrowLeft'))
+        return {kind: 'board', step: key === 'ArrowRight' ? 1 : -1};
     return null;
 }
 

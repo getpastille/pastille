@@ -27,17 +27,12 @@ test('the last board used comes first in the picker', async ({page}) => {
     await expect(page.getByRole('dialog', {name: 'Choose a board'}).getByRole('option').first()).toContainText('Work');
 });
 
-test('bursts of copies from one app fold into a group and unfold with →', async ({page}) => {
+test('copies in a row from one app each keep their own row', async ({page}) => {
     await start(page);
     await copy(page, {text: 'lone', app: {name: 'Mail', bundle: 'com.apple.mail'}},
         {text: 'r1', app: safari}, {text: 'r2', app: safari}, {text: 'r3', app: safari}, {text: 'r4', app: safari});
-    const group = page.locator('.burst');
-    await expect(group).toContainText('4 copies');
-    await expect(rows(page)).toHaveCount(2);
-    await page.keyboard.press('ArrowRight');
-    await expect(rows(page)).toHaveCount(6);
-    await page.keyboard.press('ArrowLeft');
-    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page)).toHaveCount(5);
+    await expect(rows(page).first()).toContainText('r4');
 });
 
 test('a paste shows a check in the menu bar', async ({page}) => {

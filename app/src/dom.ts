@@ -35,7 +35,6 @@ const PATHS: Record<string, string> = {
     plus: 'M12 5v14M5 12h14',
     trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
     stack: 'M4 7h16M4 12h16M4 17h16',
-    chevron: 'M9 6l6 6-6 6',
     check: 'M5 12l5 5L20 7',
     command: 'M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z',
 };

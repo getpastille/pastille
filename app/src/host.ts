@@ -76,17 +76,14 @@ export const host = {
         p.focusAt(index);
     },
 
-    /** A click on a row: ⇧ extends the selection, ⌘ toggles it; otherwise it pastes, or folds a burst. */
+    /** A click on a row: ⇧ extends the selection, ⌘ toggles it; otherwise it pastes. */
     click(index: number, shift: boolean, command: boolean): void {
         p.refresh();
         const entry = p.entries[index];
         if (!entry) return;
         if (shift) p.mark(index, 'extend');
         else if (command) p.mark(index, 'toggle');
-        else if (entry.type === 'group') {
-            p.focusAt(index);
-            p.setFold(!entry.open);
-        } else p.paste(entry.item);
+        else p.paste(entry.item);
     },
 
     setTab(tab: Tab): void {

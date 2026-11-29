@@ -62,8 +62,8 @@ and a click takes it away:
 Every row tells you what it is at a glance: a colour shows its swatch, a link its site, files their
 names. It also remembers where you copied it, the web page (from Chrome, Arc, Edge and Brave) or the
 window (with the Accessibility permission), and `⌘O` takes you straight back there. Copy the same
-thing five times and you still get one tidy row that says so. A burst of copies from the same app
-folds into a single row until you open it.
+thing five times and you still get one tidy row that says so. Every copy keeps its own row, its
+source and its `⌘` number, even ten in a row from the same app.
 
 ### Paste it right
 
@@ -169,7 +169,7 @@ History tab with an empty search. The palette keeps one size, 360 × 480.
 | `⌘C` | Copy without pasting |
 | `⌘A`, `⇧↑↓`, `⌘`-click | Select all, extend the selection, pick copies one by one |
 | `⌫` / `⌘Z` | Delete the selection / undo the deletions, one by one |
-| `→` / `←` | Unfold / fold a group of copies; on Boards, go to the next / previous board |
+| `→` / `←` | On Boards, go to the next / previous board |
 | `Tab` | Switch between History and Boards |
 | `⌘,` | Settings |
 | `Esc` | Close a sheet, then clear the selection, then close the palette |

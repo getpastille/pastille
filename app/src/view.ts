@@ -11,7 +11,7 @@ import type {Entry, Section} from './entries';
 import {renderOverlay} from './overlays';
 import {hidePeek, showPeek} from './peek';
 import {rowDetail, rowTitle, sectionTitle} from './rowtext';
-import {SAVED_MARK, burstWords, emptyMessage, numberKey as numberLabel, statusText} from './viewmodel';
+import {SAVED_MARK, emptyMessage, numberKey as numberLabel, statusText} from './viewmodel';
 import type {Item, Kind, Tab} from './types';
 
 const TABS: Tab[] = ['history', 'boards'];
@@ -96,7 +96,7 @@ function list(p: Palette): HTMLElement {
         const title = sectionTitle(section, w);
         if (title) box.append(h('div', {class: 'section', role: 'presentation'}, title));
         for (const entry of section.entries)
-            box.append(entry.type === 'group' ? groupRow(p, entry, index++) : row(p, entry.item, index++, Boolean(entry.inGroup)));
+            box.append(row(p, entry.item, index++));
     }
     return box;
 }
@@ -139,10 +139,10 @@ function peekAt(item: Item, rowId: string): void {
         hidePeek();
 }
 
-function row(p: Palette, item: Item, index: number, inGroup: boolean): HTMLElement {
+function row(p: Palette, item: Item, index: number): HTMLElement {
     const marked = p.v.marks.ids.has(item.id);
     return h('div', {
-        class: rowClasses(p, index, marked, inGroup ? 'nested' : ''), role: 'option', id: `row-${index}`,
+        class: rowClasses(p, index, marked, ''), role: 'option', id: `row-${index}`,
         'aria-selected': String(marked), onMousemove: () => {
             p.focusAt(index);
             peekAt(item, `row-${index}`);
@@ -154,30 +154,6 @@ function row(p: Palette, item: Item, index: number, inGroup: boolean): HTMLEleme
     h('span', {class: 'texts'},
         h('span', {class: item.kind === 'code' ? 'preview mono' : 'preview'}, rowTitle(item, p.settings, p.w)),
         h('span', {class: 'detail'}, rowDetail(item, p.settings, p.w))),
-    numberKey(index));
-}
-
-function groupRow(p: Palette, entry: Extract<Entry, {type: 'group'}>, index: number): HTMLElement {
-    const w = p.w;
-    const marked = entry.items.every(i => p.v.marks.ids.has(i.id));
-    const toggleFold = () => {
-        p.focusAt(index);
-        p.setFold(!entry.open);
-    };
-    const words = burstWords(entry, w);
-    return h('div', {
-        class: rowClasses(p, index, marked, entry.open ? 'burst open' : 'burst'), role: 'option', id: `row-${index}`,
-        'aria-selected': String(marked), 'aria-expanded': String(entry.open), onMousemove: () => {
-            p.focusAt(index);
-            hidePeek();
-        },
-        onClick: onRowClick(p, index, toggleFold),
-    },
-    index === p.v.focus ? h('span', {class: 'pastille', 'aria-hidden': 'true'}) : null,
-    h('span', {class: 'glyph fold'}, icon('chevron', 14)),
-    h('span', {class: 'texts'},
-        h('span', {class: 'preview'}, words.title),
-        h('span', {class: 'detail'}, words.detail)),
     numberKey(index));
 }
 

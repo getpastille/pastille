@@ -54,9 +54,9 @@ test('keys: the search field keeps its own editing keys', () => {
     assert.equal(command(press('x'), ctx()), null);
 });
 
-test('keys: → and ← fold bursts; ⌘ is the modifier, Ctrl alone is not', () => {
-    assert.deepEqual(command(press('ArrowRight'), ctx()), {kind: 'unfold'});
-    assert.deepEqual(command(press('ArrowLeft'), ctx()), {kind: 'fold'});
+test('keys: → and ← do nothing in History; ⌘ is the modifier, Ctrl alone is not', () => {
+    assert.equal(command(press('ArrowRight'), ctx()), null);
+    assert.equal(command(press('ArrowLeft'), ctx()), null);
     assert.equal(command(press('a', {ctrl: true}), ctx()), null);
     assert.equal(Object.hasOwn(ctx(), 'mac'), false);
     assert.deepEqual(command(cmd('3'), ctx()), {kind: 'pasteNth', index: 2});
@@ -108,7 +108,7 @@ test('settings: invalid values fall back; apps are excluded once and allowed aga
     assert.equal(median([30, 10, 20]), 20);
 });
 
-test('entries: kept first, days, bursts folded, app: filter, search results flat', () => {
+test('entries: kept first, days, one row per copy, app: filter, search results flat', () => {
     const now = new Date(2026, 10, 27, 15).getTime();
     const safari = {name: 'Safari', bundle: 'com.apple.Safari'};
     const item = (id: string, at: number, extra = {}) => ({id, kind: 'text' as const, text: id, hash: id, createdAt: at, ...extra});
@@ -116,13 +116,11 @@ test('entries: kept first, days, bursts folded, app: filter, search results flat
         item('s3', now - 1000, {app: safari}), item('s2', now - 2000, {app: safari}), item('s1', now - 3000, {app: safari}),
         item('old', now - 3 * 86_400_000), item('kept', now - 5 * 86_400_000, {starred: true}),
     ];
-    const sections = historySections(items, {text: '', unfolded: new Set(), now});
+    const sections = historySections(items, {text: '', now});
     assert.deepEqual(sections.map(s => s.key), ['kept', 'today', 'older']);
-    assert.equal(sections[1].entries[0].type, 'group');
-    assert.equal(itemsOf(sections[1].entries[0]).length, 3);
-    const open = historySections(items, {text: '', unfolded: new Set(['s3']), now});
-    assert.equal(flatten(open).length, 1 + 4 + 1);
-    const safariOnly = historySections(items, {text: 'app:safari', unfolded: new Set(), now});
+    assert.deepEqual(sections[1].entries.flatMap(itemsOf).map(i => i.id), ['s3', 's2', 's1'], 'copies in a row from one app stay apart');
+    assert.equal(flatten(sections).length, 5);
+    const safariOnly = historySections(items, {text: 'app:safari', now});
     assert.deepEqual(flatten(safariOnly).flatMap(itemsOf).map(i => i.id), ['s3', 's2', 's1']);
 });
 
@@ -130,7 +128,7 @@ test('entries: a search puts the copies pasted most and most lately first', () =
     const now = new Date(2026, 10, 27, 15).getTime();
     const item = (id: string, extra = {}) => ({id, kind: 'text' as const, text: `facture ${id}`, hash: id, createdAt: now - 60_000, ...extra});
     const items = [item('fresh'), item('used', {uses: 6, usedAt: now - 3_600_000, createdAt: now - 20 * 86_400_000})];
-    const found = flatten(historySections(items, {text: 'facture', unfolded: new Set(), now})).flatMap(itemsOf);
+    const found = flatten(historySections(items, {text: 'facture', now})).flatMap(itemsOf);
     assert.deepEqual(found.map(i => i.id), ['used', 'fresh']);
 });
 
@@ -146,11 +144,11 @@ test('settings: ⇧⌘V opens by default; a pause ends on its own', () => {
     assert.equal(normalizeSettings({paused: true}).pausedUntil, 0, 'an old endless pause is not kept');
 });
 
-test('keys: on Boards, ← and → switch boards; in History they still fold bursts', () => {
+test('keys: on Boards, ← and → switch boards; in History they do nothing', () => {
     assert.deepEqual(command(press('ArrowRight'), ctx({onBoards: true})), {kind: 'board', step: 1});
     assert.deepEqual(command(press('ArrowLeft'), ctx({onBoards: true})), {kind: 'board', step: -1});
     assert.equal(command(press('ArrowRight'), ctx({onBoards: true, queryEmpty: false})), null, 'the caret moves in the search');
-    assert.deepEqual(command(press('ArrowRight'), ctx()), {kind: 'unfold'});
+    assert.equal(command(press('ArrowRight'), ctx()), null);
 });
 
 test('an image is named after its first meaningful line of text', () => {

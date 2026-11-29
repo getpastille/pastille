@@ -19,9 +19,7 @@ const TABS: Tab[] = ['history', 'boards'];
 export type ViewRow =
     | {type: 'section', title: string}
     | {type: 'item', index: number, id: string, title: string, detail: string, kind: string, mono: boolean,
-        focused: boolean, marked: boolean, nested: boolean, imagePath?: string, swatch?: string, number?: string}
-    | {type: 'group', index: number, id: string, title: string, detail: string, open: boolean,
-        focused: boolean, marked: boolean, number?: string};
+        focused: boolean, marked: boolean, imagePath?: string, swatch?: string, number?: string};
 
 export type ViewOverlay =
     | {kind: 'actions' | 'boards', title: string, placeholder: string, query: string, index: number,
@@ -76,15 +74,6 @@ export function statusText(p: Palette): string {
     return w('status.tip', {tip});
 }
 
-/** The words of a burst's row: how many copies, from which app, when. */
-export function burstWords(entry: Extract<Entry, {type: 'group'}>, w: Words): {title: string, detail: string} {
-    const latest = entry.items[0];
-    return {
-        title: w('burst', {n: entry.items.length}),
-        detail: [entry.appName && w('burst.from', {app: entry.appName}), ago(latest.createdAt, w)].filter(Boolean).join(' · '),
-    };
-}
-
 export const numberKey = (index: number): string | undefined => index < 9 ? `${MOD}${index + 1}` : undefined;
 
 function rows(p: Palette): ViewRow[] {
@@ -95,22 +84,16 @@ function rows(p: Palette): ViewRow[] {
         if (title) out.push({type: 'section', title});
         for (const entry of section.entries) {
             const at = index++;
-            const focused = at === p.v.focus;
-            if (entry.type === 'group') {
-                out.push({type: 'group', index: at, id: entry.id, ...burstWords(entry, p.w), open: entry.open, focused,
-                    marked: entry.items.every(i => p.v.marks.ids.has(i.id)), number: numberKey(at)});
-            } else {
-                out.push(itemRow(p, entry.item, at, focused, Boolean(entry.inGroup)));
-            }
+            out.push(itemRow(p, entry.item, at, at === p.v.focus));
         }
     }
     return out;
 }
 
-function itemRow(p: Palette, item: Item, index: number, focused: boolean, nested: boolean): ViewRow {
+function itemRow(p: Palette, item: Item, index: number, focused: boolean): ViewRow {
     const seen = recognize(item);
     return {
-        type: 'item', index, id: item.id, kind: item.kind, mono: item.kind === 'code', focused, nested,
+        type: 'item', index, id: item.id, kind: item.kind, mono: item.kind === 'code', focused,
         marked: p.v.marks.ids.has(item.id),
         title: rowTitle(item, p.settings, p.w), detail: rowDetail(item, p.settings, p.w),
         ...(item.imagePath ? {imagePath: item.imagePath} : {}),

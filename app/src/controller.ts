@@ -24,7 +24,6 @@ export interface ViewState {
     query: string;
     focus: number;
     marks: Marks;
-    unfolded: ReadonlySet<string>;
     overlay: Overlay | null;
     /** The filter typed in an overlay list (actions, boards). */
     overlayQuery: string;
@@ -54,7 +53,7 @@ export class Palette {
     readonly store = new Store();
     settings: Settings = normalizeSettings({});
     v: ViewState = {
-        tab: 'history', query: '', focus: 0, marks: NO_MARKS, unfolded: new Set(),
+        tab: 'history', query: '', focus: 0, marks: NO_MARKS,
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, boardOnly: false, boardGoto: false,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision',
@@ -75,7 +74,7 @@ export class Palette {
     refresh(): void {
         const {store, v} = this;
         this.sections = v.tab === 'history'
-            ? historySections(store.state.items, {text: v.query, unfolded: v.unfolded})
+            ? historySections(store.state.items, {text: v.query})
             : plainSection(store.activeItems, v.query);
         this.entries = flatten(this.sections);
         v.focus = Math.min(v.focus, Math.max(0, this.entries.length - 1));
@@ -157,7 +156,7 @@ export class Palette {
     /** Each opening starts from the same place: History, an empty search, the latest copy. */
     opened(at: number): void {
         this.reset();
-        Object.assign(this.v, {tab: 'history', query: '', unfolded: new Set()});
+        Object.assign(this.v, {tab: 'history', query: ''});
         this.v.tip += 1;
         this.redraw();
         requestAnimationFrame(() => {
@@ -197,45 +196,21 @@ export class Palette {
     }
 
     mark(index: number, how: 'toggle' | 'extend'): void {
-        const ids = this.entries.map(e => e.type === 'item' ? e.item.id : e.id);
-        const entry = this.entries[index];
-        if (!entry) return;
-        if (how === 'extend') {
-            this.v.marks = this.markRange(this.v.focus, index);
-        } else {
-            const items = itemsOf(entry);
-            this.v.marks = items.length === 1 ? toggle(this.v.marks, ids[index], index)
-                : {ids: new Set([...this.v.marks.ids, ...items.map(i => i.id)]), anchor: index};
-        }
+        if (!this.entries[index]) return;
+        this.v.marks = how === 'extend' ? this.markRange(this.v.focus, index)
+            : toggle(this.v.marks, this.entries[index].item.id, index);
         this.v.focus = index;
         this.redraw();
     }
 
     private markRange(from: number, to: number): Marks {
-        const ids = this.entries.map(e => e.type === 'item' ? e.item.id : e.id);
-        const range = extend(this.v.marks, ids, from, to);
-        const expanded = this.entries.filter(e => range.ids.has(e.type === 'item' ? e.item.id : e.id)).flatMap(itemsOf);
-        return {ids: new Set(expanded.map(i => i.id)), anchor: range.anchor};
-    }
-
-    setFold(open: boolean): void {
-        const entry = this.focused;
-        const groupId = entry?.type === 'group' ? entry.id : entry?.inGroup;
-        if (!groupId) return;
-        const unfolded = new Set(this.v.unfolded);
-        if (open) unfolded.add(groupId);
-        else unfolded.delete(groupId);
-        this.v.unfolded = unfolded;
-        this.refresh();
-        this.v.focus = Math.max(0, this.entries.findIndex(e => e.type === 'group' && e.id === groupId));
-        this.redraw();
+        return extend(this.v.marks, this.entries.map(e => e.item.id), from, to);
     }
 
     // ── Overlays ────────────────────────────────────────────────────────────
 
     open(overlay: Overlay): void {
         if ((overlay === 'preview' || overlay === 'edit') && !this.focused) return;
-        if (overlay === 'edit' && this.focused?.type !== 'item') return;
         const subject = overlay === 'edit' || overlay === 'preview' ? itemsOf(this.focused)[0] ?? null : this.v.subject;
         Object.assign(this.v, {overlay, overlayIndex: 0, subject, overlayQuery: overlay === 'edit' ? subject?.text ?? '' : ''});
         this.redraw();
@@ -295,7 +270,6 @@ export class Palette {
         if (this.v.marks.ids.size > 1)
             return this.pasteJoined('\n', original);
         const entry = this.focused;
-        if (entry?.type === 'group') return this.paste(entry.items[0], original);
         return this.paste(itemsOf(entry)[0], original);
     }
 
@@ -505,8 +479,6 @@ export class Palette {
             break;
         }
         case 'board': this.stepBoard(c.step); break;
-        case 'unfold': this.setFold(true); break;
-        case 'fold': this.setFold(false); break;
         }
     }
 }

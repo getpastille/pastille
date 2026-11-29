@@ -87,14 +87,11 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .row { position: relative; display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 14px; border-radius: 8px; cursor: default; min-height: 40px; }
 .row.focused { background: var(--soft); }
 .row.marked { background: var(--marked); }
-.row.nested { padding-left: 30px; }
 .pastille { position: absolute; left: 4px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); }
 .glyph { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--soft); color: var(--muted); }
 .glyph svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .glyph.swatch { border-radius: 50%; width: 18px; height: 18px; margin: 3px; box-shadow: inset 0 0 0 1px var(--line); }
 .glyph.thumb { object-fit: cover; background: none; }
-.glyph.fold { background: none; }
-.burst.open .glyph.fold svg { transform: rotate(90deg); }
 .texts { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview.mono { font: 12px ui-monospace, "SF Mono", Menlo, monospace; }

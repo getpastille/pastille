@@ -54,7 +54,6 @@ final class ItemCell: NSTableCellView {
     private let detail = NSTextField(labelWithString: "")
     private let number = NSTextField(labelWithString: "")
     private let dot = NSView()
-    private var indent: NSLayoutConstraint!
 
     init() {
         super.init(frame: .zero)
@@ -83,9 +82,8 @@ final class ItemCell: NSTableCellView {
         number.font = .monospacedSystemFont(ofSize: 10.5, weight: .medium)
         number.textColor = .tertiaryLabelColor
         for f in [title, detail] { f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
-        indent = glyph.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14)
         NSLayoutConstraint.activate([
-            indent,
+            glyph.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             dot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 5),
             dot.centerYAnchor.constraint(equalTo: centerYAnchor),
             dot.widthAnchor.constraint(equalToConstant: 6), dot.heightAnchor.constraint(equalToConstant: 6),
@@ -114,7 +112,6 @@ final class ItemCell: NSTableCellView {
         detail.stringValue = row.detail
         number.stringValue = row.number ?? ""
         number.textColor = focused ? .secondaryLabelColor : .tertiaryLabelColor
-        indent.constant = row.nested ? 32 : 14
         if let swatch = row.swatch, let color = NSColor(hex: swatch) {
             self.swatch.isHidden = false
             self.swatch.layer?.backgroundColor = color.cgColor
@@ -137,22 +134,6 @@ final class ItemCell: NSTableCellView {
         dot.layer?.backgroundColor = focused ? Style.accent.cgColor : nil
     }
 
-    /// A burst: several copies from one app in a short while, folded behind a chevron.
-    func show(_ group: ViewRow.Group) {
-        title.stringValue = group.title
-        title.font = .systemFont(ofSize: 13)
-        detail.stringValue = group.detail
-        number.stringValue = group.number ?? ""
-        number.textColor = group.focused ? .secondaryLabelColor : .tertiaryLabelColor
-        indent.constant = 14
-        swatch.isHidden = true
-        glyph.image = NSImage(systemSymbolName: group.open ? "chevron.down" : "chevron.right", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
-        glyph.imageScaling = .scaleNone
-        glyph.layer?.backgroundColor = nil
-        layer?.backgroundColor = group.marked ? Style.marked.cgColor : group.focused ? Style.soft.cgColor : nil
-        dot.layer?.backgroundColor = group.focused ? Style.accent.cgColor : nil
-    }
 }
 
 extension NSColor {

@@ -33,20 +33,12 @@ public struct ViewModel: Decodable {
 public enum ViewRow: Decodable, Equatable {
     case section(String)
     case item(Item)
-    case group(Group)
 
     public struct Item: Decodable, Equatable {
         public let index: Int
         public let id, title, detail, kind: String
-        public let mono, focused, marked, nested: Bool
+        public let mono, focused, marked: Bool
         public let imagePath, swatch, number: String?
-    }
-
-    public struct Group: Decodable, Equatable {
-        public let index: Int
-        public let id, title, detail: String
-        public let open, focused, marked: Bool
-        public let number: String?
     }
 
     private enum Keys: String, CodingKey { case type, title }
@@ -55,7 +47,6 @@ public enum ViewRow: Decodable, Equatable {
         let c = try decoder.container(keyedBy: Keys.self)
         switch try c.decode(String.self, forKey: .type) {
         case "section": self = .section(try c.decode(String.self, forKey: .title))
-        case "group": self = .group(try Group(from: decoder))
         default: self = .item(try Item(from: decoder))
         }
     }
@@ -64,7 +55,6 @@ public enum ViewRow: Decodable, Equatable {
         switch self {
         case .section: return nil
         case .item(let i): return i.index
-        case .group(let g): return g.index
         }
     }
 }

@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import {cleanUrl, rejoinLines, prepareForPaste, PDF_READERS} from '../src/tidy.js';
 import {looksSecret, maskSecret} from '../src/secrets.js';
 import {recognize} from '../src/recognize.js';
-import {groupBursts} from '../src/bursts.js';
 import {prune} from '../src/retention.js';
 
 const HOUR = 3_600_000;
@@ -66,19 +65,6 @@ test('recognize: colour swatch, link domain, file names, e-mail', () => {
     assert.deepEqual(recognize({kind: 'link', text: 'mailto:ana@example.org'}), {email: 'ana@example.org'});
     assert.deepEqual(recognize({kind: 'text', text: 'plain words'}), {});
     assert.deepEqual(recognize({kind: 'text', text: '#notacolour'}), {});
-});
-
-test('groupBursts folds three or more close copies from one app', () => {
-    const at = (id, t, bundle) => ({id, createdAt: t, app: bundle ? {bundle, name: bundle} : undefined});
-    const items = [at('a', 100_000, 'mail'), at('b', 90_000, 's'), at('c', 60_000, 's'), at('d', 20_000, 's'), at('e', 10_000, 'x')];
-    const out = groupBursts(items);
-    assert.deepEqual(out.map(e => e.type), ['item', 'group', 'item']);
-    assert.deepEqual(out[1].items.map(i => i.id), ['b', 'c', 'd']);
-    assert.equal(out[1].id, 'b');
-    const far = [at('a', 1_000_000, 's'), at('b', 500_000, 's'), at('c', 100_000, 's')];
-    assert.deepEqual(groupBursts(far).map(e => e.type), ['item', 'item', 'item']);
-    const unknown = [at('a', 3), at('b', 2), at('c', 1)];
-    assert.deepEqual(groupBursts(unknown).map(e => e.type), ['item', 'item', 'item']);
 });
 
 test('prune drops items past the chosen age and secrets past an hour, never kept ones', () => {

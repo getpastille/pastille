@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: MIT
-// What the list shows, in order: sections, single copies and bursts. Pure: no DOM, no IPC.
+// What the list shows, in order: sections and copies, one row each. Pure: no DOM, no IPC.
 
 import {dayKey, rankByUse} from '@clipdeck/core/search';
 import {findItems} from '@clipdeck/core/query';
-import {groupBursts} from '@clipdeck/core/bursts';
 
 import type {Item} from './types';
 
-export type Entry =
-    | {type: 'item', item: Item, inGroup?: string}
-    | {type: 'group', id: string, items: Item[], appName: string, open: boolean};
+export type Entry = {type: 'item', item: Item};
 
 export interface Section {
     key: 'kept' | 'today' | 'yesterday' | 'older' | 'results' | 'plain';
@@ -19,24 +16,14 @@ export interface Section {
 
 export interface Query {
     text: string;
-    unfolded: ReadonlySet<string>;
     now?: number;
-}
-
-function withBursts(items: Item[], unfolded: ReadonlySet<string>): Entry[] {
-    return groupBursts(items).flatMap((e): Entry[] => {
-        if (e.type === 'item')
-            return [{type: 'item', item: e.item}];
-        const open = unfolded.has(e.id);
-        const group: Entry = {type: 'group', id: e.id, items: e.items, appName: e.app?.name ?? '', open};
-        return open ? [group, ...e.items.map((item): Entry => ({type: 'item', item, inGroup: e.id}))] : [group];
-    });
 }
 
 const asEntries = (items: Item[]): Entry[] => items.map((item): Entry => ({type: 'item', item}));
 
 /**
- * History: kept copies first, then one section per day; bursts fold. A search shows one list,
+ * History: kept copies first, then one section per day, each copy on its own row (with its source
+ * and its ⌘ number). A search shows one list,
  * the copies used most and most lately first.
  */
 export function historySections(items: Item[], q: Query): Section[] {
@@ -51,7 +38,7 @@ export function historySections(items: Item[], q: Query): Section[] {
     for (const key of ['today', 'yesterday', 'older'] as const) {
         const day = rest.filter(i => dayKey(i.createdAt, now) === key);
         if (day.length)
-            sections.push({key, count: day.length, entries: withBursts(day, q.unfolded)});
+            sections.push({key, count: day.length, entries: asEntries(day)});
     }
     return sections;
 }
@@ -64,6 +51,5 @@ export function plainSection(items: Item[], text: string, now = Date.now()): Sec
 
 export const flatten = (sections: Section[]): Entry[] => sections.flatMap(s => s.entries);
 
-/** The copies an entry stands for: itself, or every copy of a burst. */
-export const itemsOf = (entry: Entry | undefined): Item[] =>
-    !entry ? [] : entry.type === 'item' ? [entry.item] : entry.items;
+/** The copy an entry stands for, as a list (none for no entry). */
+export const itemsOf = (entry: Entry | undefined): Item[] => entry ? [entry.item] : [];
