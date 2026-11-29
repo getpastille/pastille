@@ -128,19 +128,51 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     #expect(p.debugPeeked == image)
 }
 
+/// The settings' content in the given language, laid out in a window built in memory, never shown.
+@MainActor
+func settingsStack(_ host: PaletteHost, lang: String) throws -> (NSWindow, NSStackView) {
+    var settings = try host.settings().settings
+    settings.lang = lang
+    host.saveSettings(settings)
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 400),
+                          styleMask: [.titled], backing: .buffered, defer: true)
+    window.contentView = SettingsWindow(host: host).debugContent
+    window.contentView?.layoutSubtreeIfNeeded()
+    return (window, try #require(window.contentView as? NSStackView))
+}
+
+/// Where a view's text sits, in its superview's coordinates.
+@MainActor
+func baseline(_ view: NSView) -> CGFloat {
+    let rect = view.alignmentRect(forFrame: view.frame)
+    let flipped = view.superview?.isFlipped ?? false
+    return flipped ? rect.minY + view.firstBaselineOffsetFromTop : rect.maxY - view.firstBaselineOffsetFromTop
+}
+
+/// Each label of the settings grid sits on the same line as its menu's text, and the menus share
+/// one width, in both languages.
+@MainActor @Test func theSettingsLabelsLineUpWithTheirMenus() throws {
+    let (_, host) = try hiddenPalette(count: 1)
+    for lang in ["en", "fr"] {
+        let (_, stack) = try settingsStack(host, lang: lang)
+        let grid = try #require(stack.arrangedSubviews.first as? NSGridView)
+        let menus = try (0..<grid.numberOfRows).map { try #require(grid.cell(atColumnIndex: 1, rowIndex: $0).contentView) }
+        for row in 0..<grid.numberOfRows {
+            let label = try #require(grid.cell(atColumnIndex: 0, rowIndex: row).contentView)
+            #expect(abs(baseline(label) - baseline(menus[row])) <= 1,
+                    "\(lang): row \(row) label at \(baseline(label)), its menu at \(baseline(menus[row]))")
+        }
+        let widths = Set(menus.map { $0.alignmentRect(forFrame: $0.frame).width.rounded() })
+        #expect(widths.count == 1, "\(lang): the menus share one width, not \(widths.sorted())")
+    }
+}
+
 /// Every setting lines up on the same left margin and stays inside the window, in both
 /// languages, however long its label. The window is built in memory, never shown.
 @MainActor @Test func theSettingsLineUpInsideTheWindow() throws {
     let (_, host) = try hiddenPalette(count: 1)
     for lang in ["en", "fr"] {
-        var settings = try host.settings().settings
-        settings.lang = lang
-        host.saveSettings(settings)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 400),
-                              styleMask: [.titled], backing: .buffered, defer: true)
-        window.contentView = SettingsWindow(host: host).debugContent
-        window.contentView?.layoutSubtreeIfNeeded()
-        let stack = try #require(window.contentView as? NSStackView)
+        let (window, stack) = try settingsStack(host, lang: lang)
         for view in stack.arrangedSubviews {
             let frame = view.alignmentRect(forFrame: view.frame)
             #expect(abs(frame.minX - 24) <= 2, "\(lang): \(type(of: view)) starts at the margin, not \(frame.minX)")

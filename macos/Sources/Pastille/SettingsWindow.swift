@@ -52,7 +52,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             [label(w("settings.keep")), keep],
         ])
         grid.rowSpacing = 10
+        // Each label on its menu's text line, and the menus as wide as the widest one.
+        grid.rowAlignment = .firstBaseline
         grid.column(at: 0).xPlacement = .trailing
+        grid.column(at: 1).xPlacement = .fill
 
         let checks = [
             check(w("settings.cleanLinks"), s.cleanLinks) { on in self.apply { $0.cleanLinks = on } },
