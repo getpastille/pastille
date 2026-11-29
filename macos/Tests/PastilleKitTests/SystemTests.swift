@@ -44,3 +44,7 @@ import Testing
     #expect(backend.settings["lang"] as? String == "fr")
     #expect(prettyShortcut("Cmd+Shift+V") == "⌘⇧V")
 }
+
+@Test func askingForAccessibilityForgetsOnlyThisAppsOwnEntry() {
+    #expect(Accessibility.forgetArguments("io.github.perloudo.clipdeck") == ["reset", "Accessibility", "io.github.perloudo.clipdeck"])
+}

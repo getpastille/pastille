@@ -91,7 +91,7 @@ final class Backend: HostBackend {
         case "ocr": readImage(args["path"] as? String, reply: reply)
         case "ocr_file": readImageFile(args["path"] as? String, reply: reply)
         case "accessibility_status": reply(.success(Accessibility.trusted))
-        case "open_accessibility_settings": Accessibility.openSettings(); reply(.success(nil))
+        case "open_accessibility_settings": Accessibility.request(); reply(.success(nil))
         case "paste": reply(paste(args["clip"], press: true))
         case "copy": reply(paste(args["clip"], press: false))
         case "hide_window": onHide(); reply(.success(nil))

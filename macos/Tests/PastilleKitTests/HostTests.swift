@@ -275,3 +275,17 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     settle()
     #expect(backend.pasted() == ["Facture 42"])
 }
+
+/// The Accessibility card covers the list: the pointer over a row changes nothing.
+@MainActor @Test func thePointerOverTheListLeavesTheAccessCardAlone() throws {
+    let backend = FakeBackend()
+    backend.trusted = false
+    backend.waiting = [copy("a", ago: 1), copy("b")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    guard case .access = try host.view().overlay else { Issue.record("no access card"); return }
+    host.hover(1)
+    #expect(items(try host.view()).first(where: \.focused)?.title == "b")
+}

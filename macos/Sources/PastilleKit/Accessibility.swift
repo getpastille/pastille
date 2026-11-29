@@ -9,6 +9,33 @@ public enum Accessibility {
     /// Whether macOS lets Pastille press keys in other apps. Asks nothing, shows nothing.
     public static var trusted: Bool { AXIsProcessTrusted() }
 
+    /// Asks for the permission, then shows it in System Settings. An entry left by an earlier build,
+    /// signed differently, still shows as allowed there but no longer applies, and turning it on
+    /// changes nothing: while Pastille is not allowed, its entry is removed first, so the one the
+    /// person turns on is this build's. Nothing is lost: an entry that worked would have allowed it.
+    public static func request(bundle: String? = Bundle.main.bundleIdentifier) {
+        if !trusted, let bundle { forget(bundle) }
+        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(prompt)
+        openSettings()
+    }
+
+    /// `tccutil reset Accessibility <bundle>`: removes this app's entry, and only its own.
+    static func forgetArguments(_ bundle: String) -> [String] { ["reset", "Accessibility", bundle] }
+
+    private static func forget(_ bundle: String) {
+        let tccutil = Process()
+        tccutil.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        tccutil.arguments = forgetArguments(bundle)
+        do {
+            try tccutil.run()
+            tccutil.waitUntilExit()
+            if tccutil.terminationStatus != 0 { Log.error("tccutil reset failed: \(tccutil.terminationStatus)") }
+        } catch {
+            Log.error("tccutil reset not run: \(error)")
+        }
+    }
+
     public static func openSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)

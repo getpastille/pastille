@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         backend.onSettings = { [weak self] in self?.apply($0) }
         status.onOpen = { [weak self] in self?.toggle() }
         status.onSettings = { [weak self] in self?.openSettings() }
+        status.onMenu = { [weak self] in self?.palette?.close() }
         settingsWindow.onChange = { [weak self] in self?.palette?.setNeedsRender() }
 
         apply(backend.settings)

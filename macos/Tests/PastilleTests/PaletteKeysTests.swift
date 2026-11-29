@@ -59,3 +59,18 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     p.debugRender()
     #expect(p.debugOverlayContent === before)
 }
+
+/// ⌘Y on a tall capture: the image fits the palette, which keeps its size.
+@MainActor @Test func aLargeImagePreviewKeepsThePaletteSize() throws {
+    let (p, host) = try hiddenPalette(count: 1)
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1600, pixelsHigh: 3000, bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    let png = try #require(rep.representation(using: .png, properties: [:]))
+    let path = try #require(try host.view().rows.compactMap { if case .item(let i) = $0 { return i.imagePath } else { return nil } }.first)
+    try png.write(to: URL(fileURLWithPath: path))
+    #expect(host.key(Press(key: "y", meta: true)))
+    p.debugRender()
+    p.panel.contentView?.layoutSubtreeIfNeeded()
+    p.panel.layoutIfNeeded()
+    #expect(p.panel.frame.size == Palette.size)
+}

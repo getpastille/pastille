@@ -66,11 +66,16 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         panel.hasShadow = true
         panel.delegate = self
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.contentMinSize = Palette.size
+        panel.contentMaxSize = Palette.size
 
         let background = NSVisualEffectView()
         background.material = .popover
         background.state = .active
         background.blendingMode = .behindWindow
+        // The blur behind the window ignores the layer's rounded corners: without this mask, its
+        // square corners showed around the rounded border.
+        background.maskImage = Palette.roundedMask(radius: Style.radius)
         background.wantsLayer = true
         background.layer?.cornerRadius = Style.radius
         background.layer?.masksToBounds = true
@@ -172,6 +177,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// Shows the panel where it stands, with the keyboard, and draws it.
     func present() {
         panel.makeKeyAndOrderFront(nil)
+        panel.invalidateShadow()
         panel.makeFirstResponder(search)
         if keyMonitor == nil {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -259,17 +265,49 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         }
     }
 
+    /// The tab shown reads at a glance: semibold, in full colour, underlined with the accent; the
+    /// other is regular and grey (a weight alone, under the blur, could look the other way round).
     private func drawTabs(_ items: [ViewModel.Tab], active: String) {
         tabs.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for tab in items {
+            let shown = tab.id == active
             let button = ClosureButton(title: tab.label) { [weak self] in self?.host.setTab(tab.id) }
             button.isBordered = false
             button.attributedTitle = NSAttributedString(string: tab.label, attributes: [
-                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
-                .foregroundColor: tab.id == active ? NSColor.labelColor : NSColor.secondaryLabelColor,
+                .font: NSFont.systemFont(ofSize: 12, weight: shown ? .semibold : .regular),
+                .foregroundColor: shown ? NSColor.labelColor : NSColor.secondaryLabelColor,
             ])
             tabs.addArrangedSubview(button)
+            if shown { underline(button) }
         }
+    }
+
+    private func underline(_ button: NSButton) {
+        let bar = NSView()
+        bar.wantsLayer = true
+        bar.layer?.backgroundColor = Style.accent.cgColor
+        bar.layer?.cornerRadius = 1
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        button.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.leadingAnchor.constraint(equalTo: button.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: button.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: button.bottomAnchor, constant: 2),
+            bar.heightAnchor.constraint(equalToConstant: 2),
+        ])
+    }
+
+    /// A rounded rectangle that stretches: the shape of the palette, for the blur behind it.
+    static func roundedMask(radius: CGFloat) -> NSImage {
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 
     private func drawOverlay(_ next: Overlay?) {

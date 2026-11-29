@@ -135,6 +135,11 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
         body.textColor = .secondaryLabelColor
         body.isSelectable = true
         image.imageScaling = .scaleProportionallyUpOrDown
+        // An image or a text, however large, fits the palette: it never pushes the window out.
+        for v in [image, body] as [NSView] {
+            v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            v.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        }
         swatch.wantsLayer = true
         swatch.layer?.cornerRadius = 8
         swatch.heightAnchor.constraint(equalToConstant: 56).isActive = true
@@ -335,6 +340,8 @@ final class Peek {
         box.layer?.cornerRadius = 10
         box.layer?.masksToBounds = true
         imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         imageView.wantsLayer = true
         imageView.layer?.cornerRadius = 7
         imageView.layer?.masksToBounds = true
@@ -357,6 +364,7 @@ final class Peek {
         let screen = parent.screen?.visibleFrame ?? .infinite
         var x = parent.frame.maxX + 8
         if x + size.width > screen.maxX { x = parent.frame.minX - size.width - 8 }
+        x = max(x, screen.minX)
         let y = min(max(rowOnScreen.midY - size.height / 2, screen.minY), screen.maxY - size.height)
         imageView.image = image
         window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)

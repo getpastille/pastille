@@ -10,6 +10,8 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private let backend: Backend
     var onOpen: () -> Void = {}
     var onSettings: () -> Void = {}
+    /// The menu is about to show: the palette, which floats above menus, closes first.
+    var onMenu: () -> Void = {}
 
     init(backend: Backend) {
         self.backend = backend
@@ -47,6 +49,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     }
 
     private func showMenu() {
+        onMenu()
         let words = NativeWords.menu(backend.settings.lang, paused: backend.paused)
         let menu = NSMenu()
         menu.addItem(withTitle: words.open, action: #selector(open), keyEquivalent: "").target = self
