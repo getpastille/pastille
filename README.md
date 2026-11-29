@@ -92,7 +92,8 @@ search as a board*, and every colour you copy in Figma shows up there by itself.
 the search is the rule.
 
 Changed your mind? `⌫` deletes and `⌘Z` brings things back, as many times as you need. From `⌘K` you
-can also clear out everything from one app, or from one day; the copies you chose to keep stay put.
+can also keep nothing more from one app (what it left goes too), or forget one day; the copies you
+chose to keep stay put. `⌘K` opens short: rare and destructive actions show up once you type them.
 
 ### Private by design
 
@@ -112,8 +113,8 @@ can also clear out everything from one app, or from one day; the copies you chos
   lands in a terminal: the "paste this to prove you are human" scam.
 - Choose how long copies stay: a day, a week, a month, three months or forever. Starred copies stay
   until you say otherwise.
-- Need a moment off the record? Pause for 5 minutes, an hour or until tomorrow from `⌘K` (an hour
-  from the menu bar). Recording picks up again by itself.
+- Need a moment off the record? Pause for an hour from `⌘K` or the menu bar; type *pause* in `⌘K`
+  for 5 minutes or until tomorrow. Recording picks up again by itself.
 - The history and the images are encrypted on disk, and Pastille makes no network requests at all.
 
 ## Install

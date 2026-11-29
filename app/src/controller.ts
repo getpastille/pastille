@@ -380,12 +380,6 @@ export class Palette {
         }
     }
 
-    forgetApp(item: Item | undefined): void {
-        const bundle = item?.app?.bundle;
-        if (!bundle) return;
-        this.forget(() => this.store.forgetApp(bundle));
-    }
-
     forgetDay(item: Item | undefined): void {
         if (item) this.forget(() => this.store.forgetDay(item.createdAt));
     }

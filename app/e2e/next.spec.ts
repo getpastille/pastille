@@ -99,16 +99,33 @@ test('PAS-53: a pause from ⌘K ends at a time the status line gives', async ({p
     await expect(status(page)).toContainText(/Paused until/);
 });
 
-test('PAS-55: everything from one app is forgotten, kept copies stay', async ({page}) => {
+test('PAS-55: nothing more is kept from one app, its copies go, kept copies stay', async ({page}) => {
     const now = Date.now();
     await start(page, {state: {items: [
         item('from notes', now, {app: notes}), item('kept note', now - 1000, {app: notes, starred: true}), item('other', now - 2000),
     ]}});
     await page.keyboard.press('ControlOrMeta+k');
-    await page.getByRole('dialog', {name: 'Actions'}).getByRole('textbox').fill('forget everything from');
+    await page.getByRole('dialog', {name: 'Actions'}).getByRole('textbox').fill('keep nothing from');
     await page.keyboard.press('Enter');
     await expect(rows(page)).toHaveCount(2);
     await expect(page.locator('.row', {hasText: 'from notes'})).toHaveCount(0);
+    await expect.poll(async () => (await settings(page)).excludedApps.map(a => a.bundle)).toEqual([notes.bundle]);
+});
+
+test('⌘K opens short: rare and destructive actions wait until they are typed', async ({page}) => {
+    await start(page);
+    await copy(page, {text: 'x'});
+    await page.keyboard.press('ControlOrMeta+k');
+    const sheet = page.getByRole('dialog', {name: 'Actions'});
+    const options = sheet.getByRole('option');
+    await expect(options.first()).toHaveText(/Paste/);
+    await expect(sheet).toContainText('Pause recording for an hour');
+    for (const rare of ['5 minutes', 'until tomorrow', 'Clear the history', 'copied that day'])
+        await expect(sheet).not.toContainText(rare);
+    await sheet.getByRole('textbox').fill('pause');
+    await expect(options).toHaveCount(3);
+    await sheet.getByRole('textbox').fill('clear');
+    await expect(options).toHaveText([/Clear the history/]);
 });
 
 test('PAS-54: an IBAN is masked in the list', async ({page}) => {

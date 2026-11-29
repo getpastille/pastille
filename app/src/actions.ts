@@ -9,6 +9,8 @@ export interface Action {
     id: string;
     label: string;
     keys: string;
+    /** Listed only once typed: rare, or destructive. */
+    rare?: boolean;
     run: () => void;
 }
 
@@ -22,53 +24,55 @@ export function availableActions(p: Palette): Action[] {
     const many = targets.length > 1;
     const n = targets.length;
     const savedSearch = typeof p.store.activeBoard.query === 'string';
+    // Most used first, destructive last. A rare action stays out of the list until it is typed:
+    // ⌘K opens short, and nothing is lost.
     const list: Array<Action | false | undefined> = [
         has && !many && {id: 'paste', label: w('action.paste'), keys: '↵', run: () => p.pasteFocused(false)},
         has && !many && {id: 'original', label: w('action.pasteOriginal'), keys: '⌥↵', run: () => p.pasteFocused(true)},
         many && {id: 'joined', label: w('action.pasteJoined', {n}), keys: '↵', run: () => p.pasteJoined('\n', false, targets)},
         many && {id: 'joinedComma', label: w('action.pasteJoinedComma', {n}), keys: '', run: () => p.pasteJoined(', ', false, targets)},
-        many && {id: 'joinedSpace', label: w('action.pasteJoinedSpace', {n}), keys: '', run: () => p.pasteJoined(' ', false, targets)},
+        many && {id: 'joinedSpace', label: w('action.pasteJoinedSpace', {n}), keys: '', rare: true, run: () => p.pasteJoined(' ', false, targets)},
         has && !many && Boolean(one.ocrText) &&
             {id: 'pasteRead', label: w('action.pasteRead'), keys: '', run: () => p.pasteRead(one)},
-        has && !many && Boolean(one.source?.url || one.app?.bundle) &&
-            {id: 'openSource', label: w('action.openSource'), keys: `${MOD}O`, run: () => p.openSource(one)},
-        has && {id: 'preview', label: w('action.preview'), keys: `${MOD}Y`, run: () => p.open('preview')},
-        has && targets.length === 1 && one.kind !== 'image' && one.kind !== 'file' &&
-            {id: 'edit', label: w('action.edit'), keys: `${MOD}E`, run: () => p.open('edit')},
+        has && {id: 'copy', label: w('action.copy'), keys: `${MOD}C`, run: () => p.copy(targets)},
         has && !(p.v.tab === 'boards' && savedSearch) &&
             {id: 'pin', label: w('action.pin'), keys: `${MOD}T`, run: () => p.open('boards')},
         has && history && {
             id: 'keep', label: targets.every(i => i.starred) ? w('action.unkeep') : w('action.keep'),
             keys: `${MOD}S`, run: () => p.keep(targets),
         },
-        has && {id: 'copy', label: w('action.copy'), keys: `${MOD}C`, run: () => p.copy(targets)},
+        has && {id: 'preview', label: w('action.preview'), keys: `${MOD}Y`, run: () => p.open('preview')},
+        has && targets.length === 1 && one.kind !== 'image' && one.kind !== 'file' &&
+            {id: 'edit', label: w('action.edit'), keys: `${MOD}E`, run: () => p.open('edit')},
+        has && !many && Boolean(one.source?.url || one.app?.bundle) &&
+            {id: 'openSource', label: w('action.openSource'), keys: `${MOD}O`, run: () => p.openSource(one)},
         has && {id: 'delete', label: w('action.delete'), keys: '⌫', run: () => p.remove(targets)},
-        has && history && one.app && !p.settings.excludedApps.some(a => a.bundle === one.app?.bundle) &&
-            {id: 'exclude', label: w('action.exclude', {app: one.app.name}), keys: '', run: () => p.exclude(one.app)},
-        has && history && one.app &&
-            {id: 'forgetApp', label: w('action.forgetApp', {app: one.app.name}), keys: '', run: () => p.forgetApp(one)},
-        has && history && {id: 'forgetDay', label: w('action.forgetDay'), keys: '', run: () => p.forgetDay(one)},
+        p.store.canUndo && {id: 'undo', label: w('action.undo'), keys: `${MOD}Z`, run: () => p.undo()},
         history && p.v.query.trim() !== '' &&
             {id: 'saveSearch', label: w('action.saveSearch'), keys: '', run: () => p.saveSearch()},
-        p.store.canUndo && {id: 'undo', label: w('action.undo'), keys: `${MOD}Z`, run: () => p.undo()},
         p.entries.length > 0 && {id: 'all', label: w('action.selectAll'), keys: `${MOD}A`, run: () => p.selectAll()},
-        history && p.store.state.items.length > 0 &&
-            {id: 'clear', label: w('action.clearHistory'), keys: '', run: () => p.store.clearHistory()},
-        p.v.tab === 'boards' && p.store.state.boards.length > 1 && {
-            id: 'removeBoard', label: w('action.removeBoard', {board: p.boardName(p.store.activeBoard)}),
-            keys: '', run: () => p.store.removeBoard(p.store.activeBoard.id),
-        },
-        p.paused && {id: 'resume', label: w('action.resume'), keys: '', run: () => p.resume()},
-        ...PAUSES.map(pause => !p.paused && {id: `pause-${pause}`, label: w(`action.pause${pause}`), keys: '', run: () => p.pause(pause)}),
         p.store.state.boards.length > 1 &&
             {id: 'gotoBoard', label: w('action.gotoBoard'), keys: p.v.tab === 'boards' ? '← →' : '', run: () => p.pickBoard()},
+        has && history && one.app && !p.settings.excludedApps.some(a => a.bundle === one.app?.bundle) &&
+            {id: 'exclude', label: w('action.exclude', {app: one.app.name}), keys: '', run: () => p.exclude(one.app)},
+        p.paused && {id: 'resume', label: w('action.resume'), keys: '', run: () => p.resume()},
+        ...PAUSES.map(pause => !p.paused &&
+            {id: `pause-${pause}`, label: w(`action.pause${pause}`), keys: '', rare: pause !== '1h', run: () => p.pause(pause)}),
         {id: 'settings', label: w('action.settings'), keys: `${MOD},`, run: () => p.open('settings')},
+        has && history && {id: 'forgetDay', label: w('action.forgetDay'), keys: '', rare: true, run: () => p.forgetDay(one)},
+        history && p.store.state.items.length > 0 &&
+            {id: 'clear', label: w('action.clearHistory'), keys: '', rare: true, run: () => p.store.clearHistory()},
+        p.v.tab === 'boards' && p.store.state.boards.length > 1 && {
+            id: 'removeBoard', label: w('action.removeBoard', {board: p.boardName(p.store.activeBoard)}),
+            keys: '', rare: true, run: () => p.store.removeBoard(p.store.activeBoard.id),
+        },
     ];
     return list.filter((a): a is Action => Boolean(a));
 }
 
-/** Actions whose label contains every typed word, accents ignored. */
+/** Actions whose label contains every typed word, accents ignored; with nothing typed, the rare ones wait. */
 export function filterActions(actions: Action[], query: string): Action[] {
     const words = normalize(query).split(/\s+/).filter(Boolean);
+    if (!words.length) return actions.filter(a => !a.rare);
     return actions.filter(a => words.every(word => normalize(a.label).includes(word)));
 }
