@@ -69,7 +69,7 @@ test('recognize: colour swatch, link domain, file names, e-mail', () => {
 
 test('prune drops items past the chosen age and secrets past an hour, never kept ones', () => {
     const now = 10 * DAY;
-    const state = {boards: [], stack: [], items: [
+    const state = {boards: [], items: [
         {id: 'new', text: 'x', createdAt: now - HOUR},
         {id: 'old', text: 'x', createdAt: now - 3 * DAY},
         {id: 'kept', text: 'x', createdAt: now - 9 * DAY, starred: true},

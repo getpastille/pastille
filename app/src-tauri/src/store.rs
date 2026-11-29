@@ -150,7 +150,7 @@ impl Store {
     }
 }
 
-/// The history key, kept in the system's keychain (macOS Keychain, Secret Service on Linux) and
+/// The history key, kept in the macOS keychain and
 /// created on first use. Without a keychain the history stays unencrypted, as the log says.
 pub fn history_key() -> Option<[u8; 32]> {
     const SERVICE: &str = "io.github.perloudo.pastille";

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 //! Pastille desktop app: a palette opened by a global shortcut or the menu bar icon, clipboard
 //! watching with privacy filters, simulated paste, opening at login, pastille:// links.
-//! macOS only, for now: Linux comes back as a platform module of its own, not as fallbacks.
+//! macOS only.
 
 #[cfg(not(target_os = "macos"))]
-compile_error!("Pastille's desktop app is macOS-only for now; on Linux, use the GNOME extension (gnome/).");
+compile_error!("Pastille is a macOS app.");
 
 mod clipboard;
 mod inbox;

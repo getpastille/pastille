@@ -6,14 +6,13 @@
 
 <p align="center">
   <strong>Your clipboard, with a memory.</strong><br>
-  A keyboard-first clipboard manager for macOS, with a sibling GNOME Shell extension.<br>
+  A keyboard-first clipboard manager for macOS.<br>
   Free, open source (MIT), and everything stays on your machine.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
   <img src="https://img.shields.io/badge/macOS-12%2B-lightgrey" alt="macOS 12 or later">
-  <img src="https://img.shields.io/badge/GNOME-46%2B-lightgrey" alt="GNOME 46 or later">
 </p>
 
 <p align="center">
@@ -39,9 +38,6 @@ cloud: your copies never leave your Mac, and the history on disk is encrypted.
 - **It keeps your secrets out of sight.** Password managers, API keys, IBANs, card numbers and
   one-time codes are hidden or forgotten on their own.
 - **It's yours.** MIT licensed, no network requests, no telemetry. Read the code, change it, share it.
-
-Pastille was first published as Clipdeck. The Mac app and the GNOME extension take their history
-and settings along the first time they start under the new name.
 
 ## What it does
 
@@ -156,16 +152,6 @@ keychain. After you change identity, remove the old entry once:
 tccutil reset Accessibility io.github.perloudo.pastille
 ```
 
-### GNOME Shell 46 or later (Ubuntu 24.04, Fedora 40, …)
-
-```bash
-git clone https://github.com/perloudo/pastille && cd pastille
-gnome/install.sh
-sudo apt install tesseract-ocr tesseract-ocr-eng   # optional: search inside images
-```
-
-Log out and back in: Wayland loads new extensions at login only.
-
 ## Usage
 
 Open the palette with `⇧⌘V` or by clicking the menu bar icon; right-click the icon for its menu.
@@ -199,20 +185,6 @@ open "pastille://open"
 open "pastille://search?q=invoice"
 ```
 
-The GNOME extension keeps its own paste stack. It opens with `Ctrl+P` and pastes the next stack item with `Super+Shift+B`:
-
-| Key | Action |
-|---|---|
-| `Enter` / `Ctrl+1…9` | Paste the focused / numbered item |
-| `Ctrl+A` | Select every visible item (again to unselect) |
-| `Space`, `Ctrl+click`, `Shift+↑↓` | Select items one by one / extend the selection |
-| `Delete`, `Backspace`, `Ctrl+D` | Delete the selection, or the focused item |
-| `Ctrl+S` / `Ctrl+T` / `Ctrl+E` | Keep (star) / pin to the active board / add to the paste stack |
-| `Ctrl+C` | Copy the focused item without pasting |
-| `Ctrl+Tab`, `Ctrl+PgUp/PgDn` | Switch tab |
-| `Ctrl+F` | Back to search (typing a letter in the list does the same) |
-| `Esc` | Clear the selection, then close the menu |
-
 ## Data on disk (macOS)
 
 | Path | Content |
@@ -223,8 +195,6 @@ The GNOME extension keeps its own paste stack. It opens with `Ctrl+P` and pastes
 | Login keychain, service `io.github.perloudo.pastille` | The 32-byte history key |
 | `~/Library/LaunchAgents/io.github.perloudo.pastille.plist` | Open at login, restart after a crash |
 
-Pastille was first published as Clipdeck (`io.github.perloudo.clipdeck`): at its first start under
-its own name, it moves that folder to `io.github.perloudo.pastille` and its history comes along.
 A `state.json` or images written in clear by an earlier version are read once and rewritten
 encrypted. If the key no longer opens the file, Pastille moves it to `state.json.unreadable` and
 starts an empty history. The interface reads images through Pastille's own `pimg:` address, which
@@ -232,26 +202,12 @@ decrypts them in memory.
 
 ## Architecture
 
-| | macOS 12+ | Linux, GNOME 46+ |
-|---|---|---|
-| Package | Native app: AppKit, the palette's code run by JavaScriptCore (`macos/`, `app/src`) | GNOME Shell extension (`gnome/`) |
-| Opening shortcut | `⇧⌘V`, configurable | `Ctrl+P` |
-| Starts with the session | LaunchAgent, restarted after a crash | Enabled extension |
-| OCR | Apple Vision | `tesseract` if installed |
-
-The desktop app is macOS-only for now. It ran on Linux under X11 through fallbacks scattered in the
-code, with gaps (no password-manager detection); Linux will come back as a platform module of its
-own, X11 and Wayland, rather than as the other branch of each condition.
-
-On Wayland, ordinary apps can neither watch the clipboard nor paste into other windows; only the
-compositor can, hence an extension. On macOS a native app is the only option. Both front-ends share
-`core/`, which holds the history model, classification, search, templates, paste tidying and
-retention, and is tested once.
+Pastille is a Mac app. `core/` holds the history model, classification, search, templates, paste
+tidying and retention, as plain JavaScript tested once; the palette's code in `app/src` runs on it.
 
 ```
-core/     platform-independent logic (ES modules + .d.ts), shared by both front-ends
+core/     platform-independent logic (ES modules + .d.ts)
 app/      Tauri 2 app: Rust (clipboard, privacy filters, paste, tray, shortcut, login item) + TypeScript UI
-gnome/    GNOME Shell extension (GJS): panel menu, clipboard watcher, virtual-keyboard paste
 scripts/  macOS install script
 macos/    native macOS app (preview): AppKit, the shared core run by JavaScriptCore, no web view
 .github/  release workflow: the universal .dmg, built on each version tag
@@ -265,7 +221,6 @@ npm test                                  # core and app unit tests (node --test
 npm run e2e                               # the interface in Chromium, with the Rust side faked (Playwright)
 cargo test --manifest-path app/src-tauri/Cargo.toml
 npm run tauri dev --workspace app         # run the desktop app
-gnome/build.sh                            # → gnome/dist/<uuid>/ and the .shell-extension.zip
 ```
 
 `npm run e2e` serves `app/e2e/index.html`, where `app/e2e/fake-backend.ts` answers the Tauri
@@ -275,17 +230,6 @@ once beforehand.
 On macOS, `cargo test` also checks the native clipboard code (refused password-manager copies,
 HTML, RTF and files written back, Pastille's own copies) on a private pasteboard created for the
 test: no window opens and the user's clipboard is left alone.
-
-To try the extension without touching your session, run a nested GNOME Shell with an isolated
-configuration; otherwise it rewrites your real dconf database:
-
-```bash
-gnome/build.sh
-export XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) GSETTINGS_BACKEND=keyfile
-mkdir -p $XDG_DATA_HOME/gnome-shell/extensions && cp -r gnome/dist/pastille@perloudo.github.io $_/
-dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[\"pastille@perloudo.github.io\"]";
-  gnome-shell --nested --wayland'
-```
 
 ### Native macOS app (preview)
 
@@ -321,9 +265,6 @@ not match the version. Check the draft, then publish it from the Releases page.
 ## Roadmap
 
 - Signed and notarised macOS releases (requires an Apple Developer ID)
-- The English interface and the paste tidying rules in the GNOME extension
-- The desktop app on Linux again, as a platform module (X11, and Wayland outside GNOME)
-- The GNOME extension on GNOME 42–45 (Ubuntu 22.04)
 
 ## License
 

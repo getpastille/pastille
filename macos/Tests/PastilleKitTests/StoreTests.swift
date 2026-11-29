@@ -61,30 +61,3 @@ func tempDir(_ name: String) -> URL {
     #expect(mode == 0o600)
 }
 
-@Test func theHistoryOfTheAppsFirstNameMovesToPastilleWithItsImages() throws {
-    let legacy = tempDir("legacy")
-    let key = Data(repeating: 6, count: 32)
-    let old = try Store(dir: legacy, key: key)
-    let image = try old.savePNG(hash: "abc", png: Data("PNGDATA".utf8))
-    try old.saveState(#"{"items":[{"kind":"image","imagePath":"\#(image)"}]}"#)
-    try old.saveSettings(#"{"lang":"fr"}"#)
-    let dir = tempDir("renamed").appendingPathComponent("io.github.perloudo.pastille")
-
-    #expect(Store.adopt(legacy, into: dir))
-    #expect(!FileManager.default.fileExists(atPath: legacy.path))
-    let store = try Store(dir: dir, key: key)
-    try store.rehomeImages(from: legacy)
-    let moved = dir.appendingPathComponent("images/abc.png").path
-    #expect(store.loadState() == #"{"items":[{"kind":"image","imagePath":"\#(moved)"}]}"#)
-    #expect(try store.readPNG(path: moved) == Data("PNGDATA".utf8))
-    #expect(store.loadSettings() == #"{"lang":"fr"}"#)
-}
-
-@Test func aHistoryAlreadyUnderTheNewNameIsNeverReplaced() throws {
-    let legacy = tempDir("legacy-kept")
-    let dir = tempDir("already")
-    try Store(dir: dir, key: Data(repeating: 7, count: 32)).saveState("{}")
-    #expect(!Store.adopt(legacy, into: dir))
-    #expect(FileManager.default.fileExists(atPath: legacy.path))
-    #expect(!Store.adopt(tempDir("none").appendingPathComponent("missing"), into: tempDir("fresh").appendingPathComponent("new")))
-}

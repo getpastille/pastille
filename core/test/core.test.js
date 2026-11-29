@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {classify, parseUriList} from '../src/classify.js';
+import {classify} from '../src/classify.js';
 import {search, normalize, editDistance, dayBucket, dayKey} from '../src/search.js';
 import {expandTemplate} from '../src/template.js';
 import * as M from '../src/model.js';
@@ -17,13 +17,6 @@ test('classify: lien, code, texte, fichiers, image', () => {
     assert.equal(classify({text: 'voir https://a.fr et https://b.fr'}), 'text');
     assert.equal(classify({uris: ['file:///tmp/a.txt']}), 'file');
     assert.equal(classify({image: true}), 'image');
-});
-
-test('parseUriList: format GNOME et text/uri-list', () => {
-    assert.deepEqual(parseUriList('copy\nfile:///a/b.txt\nfile:///c%20d.png'),
-        ['file:///a/b.txt', 'file:///c%20d.png']);
-    assert.deepEqual(parseUriList('# commentaire\r\nfile:///x\r\n'), ['file:///x']);
-    assert.deepEqual(parseUriList('cut\n'), []);
 });
 
 test('normalize: minuscules et sans accents', () => {
@@ -90,21 +83,6 @@ test('boards: créer, épingler (copie), retirer, supprimer', () => {
     assert.equal(s.boards.some(x => x.id === 'b2'), false);
 });
 
-test('paste stack: FIFO', () => {
-    let s = M.emptyState();
-    s = M.pushStack(s, item('1'), 's1');
-    s = M.pushStack(s, item('2'), 's2');
-    const [first, s2] = M.popStack(s);
-    assert.equal(first.text, '');
-    assert.equal(first.hash, '1');
-    assert.equal(s2.stack.length, 1);
-    const [second, s3] = M.popStack(s2);
-    assert.equal(second.hash, '2');
-    const [none, s4] = M.popStack(s3);
-    assert.equal(none, null);
-    assert.equal(s4.stack.length, 0);
-});
-
 test('export/import de tableau: format validé, nouveaux ids', () => {
     let s = M.addBoard(M.emptyState(), 'b', 'Snippets');
     s = M.pinToBoard(s, 'b', item('x', {text: 'Hello {{date}}'}), 'p');
@@ -122,17 +100,10 @@ test('export/import de tableau: format validé, nouveaux ids', () => {
     assert.throws(() => M.importBoard(M.emptyState(), {format: 'pastille-board', version: 1, name: 'x', items: [{kind: 'bad'}]}, () => 'z'), /élément/i);
 });
 
-test('import de tableau: un fichier exporté sous le premier nom (Clipdeck) s’importe encore', () => {
-    const legacy = {format: 'clipdeck-board', version: 1, name: 'Ancien', items: [{kind: 'text', text: 'Hello', hash: 'h', createdAt: 1}]};
-    const t = M.importBoard(M.emptyState(), legacy, () => 'n');
-    assert.equal(t.boards.find(x => x.name === 'Ancien').items[0].text, 'Hello');
-});
-
-test('referencedImages: images de l’historique, des tableaux et de la pile', () => {
+test('referencedImages: images de l’historique et des tableaux', () => {
     let s = M.addItem(M.emptyState(), item('a', {kind: 'image', imagePath: '/i/a.png'}), 10);
     s = M.pinToBoard(s, s.boards[0].id, item('b', {kind: 'image', imagePath: '/i/b.png'}), 'p');
-    s = M.pushStack(s, item('c', {kind: 'image', imagePath: '/i/c.png'}), 's');
-    assert.deepEqual([...M.referencedImages(s)].sort(), ['/i/a.png', '/i/b.png', '/i/c.png']);
+    assert.deepEqual([...M.referencedImages(s)].sort(), ['/i/a.png', '/i/b.png']);
 });
 
 test('setOcr et loadState tolérant', () => {
@@ -168,7 +139,7 @@ test('dayBucket: Aujourd’hui / Hier / Plus ancien', () => {
     assert.equal(dayBucket(new Date(2026, 10, 20).getTime(), now), 'Plus ancien');
 });
 
-test('multi-selection: bulk delete, unpin, unstack and star', () => {
+test('multi-selection: bulk delete, unpin and star', () => {
     let s = M.emptyState();
     for (const h of ['1', '2', '3'])
         s = M.addItem(s, {...item(h), id: `i${h}`}, 10);
@@ -186,12 +157,6 @@ test('multi-selection: bulk delete, unpin, unstack and star', () => {
     s = M.pinToBoard(s, M.DEFAULT_BOARD_ID, before.items[1], 'p2');
     s = M.unpinItems(s, M.DEFAULT_BOARD_ID, ['p1', 'p2']);
     assert.equal(s.boards[0].items.length, 0);
-
-    s = M.pushStack(before, before.items[0], 's1');
-    s = M.pushStack(s, before.items[1], 's2');
-    s = M.pushStack(s, before.items[2], 's3');
-    s = M.removeStackItems(s, ['s1', 's3']);
-    assert.deepEqual(s.stack.map(i => i.id), ['s2']);
 });
 
 test('dayKey: today / yesterday / older', () => {

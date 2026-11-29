@@ -58,5 +58,4 @@ export interface Board {
 export interface State {
     items: Item[];
     boards: Board[];
-    stack: Item[];
 }

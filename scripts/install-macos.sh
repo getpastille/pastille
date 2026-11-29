@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Pastille, replaces the installed app (and the older Clipdeck), and lets launchd keep it
+# Builds Pastille, replaces the installed app, and lets launchd keep it
 # running: opened at login, reopened after a crash, left closed after Quit.
 # APPLE_SIGNING_IDENTITY: a stable code-signing identity, so the Accessibility permission survives updates.
 set -euo pipefail
@@ -16,10 +16,8 @@ fi
 npm run tauri build --workspace app -- --bundles app
 
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-launchctl bootout "$DOMAIN/Clipdeck" 2>/dev/null || true
 pkill -x Pastille 2>/dev/null || true
-pkill -x clipdeck 2>/dev/null || true
-rm -rf /Applications/Pastille.app /Applications/Clipdeck.app "$AGENTS/Clipdeck.plist"
+rm -rf /Applications/Pastille.app
 
 cp -R "$BUILT" /Applications/
 /Applications/Pastille.app/Contents/MacOS/Pastille --register-login

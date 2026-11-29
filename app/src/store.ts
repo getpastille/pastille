@@ -71,8 +71,7 @@ export class Store {
     }
 
     async load(): Promise<void> {
-        // The paste stack is gone: whatever an older version left in it is dropped.
-        this.state = {...M.loadState(await invoke<string>('load_state')), stack: []};
+        this.state = M.loadState(await invoke<string>('load_state'));
         this.activeBoardId = this.state.boards[0].id;
         this.emit();
     }

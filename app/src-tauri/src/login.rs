@@ -6,8 +6,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const LABEL: &str = "io.github.perloudo.pastille";
-/// Written by the launch-at-login plugin of the first versions, named after the old product.
-const LEGACY_PLIST: &str = "Clipdeck.plist";
 
 fn agents_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| Path::new(&home).join("Library/LaunchAgents"))
@@ -72,11 +70,6 @@ fn installed_executable() -> Option<String> {
 /// Writes or removes the LaunchAgent; nothing changes when it is already as wanted.
 pub fn apply(enabled: bool) -> Result<(), String> {
     let (Some(path), Some(dir), Some(log)) = (plist_path(), agents_dir(), log_path()) else { return Ok(()) };
-    if let Ok(legacy) = fs::metadata(dir.join(LEGACY_PLIST)) {
-        if legacy.is_file() {
-            let _ = fs::remove_file(dir.join(LEGACY_PLIST));
-        }
-    }
     if !enabled {
         return match fs::remove_file(&path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),

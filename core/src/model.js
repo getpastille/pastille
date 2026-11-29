@@ -3,7 +3,6 @@
 // item  = {id, kind, text, hash, createdAt, ocrText?, imagePath?, uris?, starred?,
 //          copies?, uses?, usedAt?, source?}
 // board = {id, name, items: item[], query?}  (copies épinglées ; avec `query`, une recherche enregistrée)
-// stack = item[]  (n'est plus utilisée par l'app ; gardée pour l'extension GNOME jusqu'à PAS-40)
 
 import {findItems} from './query.js';
 import {looksOneTime} from './secrets.js';
@@ -11,9 +10,9 @@ import {looksOneTime} from './secrets.js';
 export const KINDS = ['text', 'link', 'code', 'image', 'file'];
 export const DEFAULT_BOARD_ID = 'favoris';
 
-/** @returns {{items: object[], boards: object[], stack: object[]}} */
+/** @returns {{items: object[], boards: object[]}} */
 export function emptyState() {
-    return {items: [], boards: [{id: DEFAULT_BOARD_ID, name: 'Favoris', items: []}], stack: []};
+    return {items: [], boards: [{id: DEFAULT_BOARD_ID, name: 'Favoris', items: []}]};
 }
 
 /**
@@ -151,38 +150,12 @@ export function unpinItems(state, boardId, itemIds) {
     };
 }
 
-export function pushStack(state, item, newId) {
-    return {...state, stack: [...state.stack, snapshot(item, newId)]};
-}
-
-export function removeFromStack(state, id) {
-    return removeStackItems(state, [id]);
-}
-
-export function removeStackItems(state, ids) {
-    const drop = new Set(ids);
-    return {...state, stack: state.stack.filter(i => !drop.has(i.id))};
-}
-
-export function clearStack(state) {
-    return {...state, stack: []};
-}
-
-/** @returns {[object|null, object]} le premier élément et le nouvel état */
-export function popStack(state) {
-    if (state.stack.length === 0)
-        return [null, state];
-    const [first, ...rest] = state.stack;
-    return [first, {...state, stack: rest}];
-}
-
-/** The format of an exported board; files exported under the app's first name still import. */
+/** The format of an exported board. */
 const BOARD_FORMAT = 'pastille-board';
-const BOARD_FORMATS = [BOARD_FORMAT, 'clipdeck-board'];
 
 /** Ensemble des chemins d'images encore utilisés (pour le ménage disque). */
 export function referencedImages(state) {
-    const all = [...state.items, ...state.stack, ...state.boards.flatMap(b => b.items)];
+    const all = [...state.items, ...state.boards.flatMap(b => b.items)];
     return new Set(all.map(i => i.imagePath).filter(Boolean));
 }
 
@@ -204,7 +177,7 @@ function validateItem(raw) {
  * @param {() => string} newId générateur d'identifiants
  */
 export function importBoard(state, data, newId) {
-    if (!data || !BOARD_FORMATS.includes(data.format) || data.version !== 1)
+    if (!data || data.format !== BOARD_FORMAT || data.version !== 1)
         throw new Error('Format de tableau inconnu');
     if (typeof data.name !== 'string' || !Array.isArray(data.items))
         throw new Error('Tableau invalide : nom ou éléments manquants');
@@ -220,7 +193,6 @@ export function loadState(json) {
         return {
             items: Array.isArray(raw.items) ? raw.items : base.items,
             boards: Array.isArray(raw.boards) && raw.boards.length ? raw.boards : base.boards,
-            stack: Array.isArray(raw.stack) ? raw.stack : base.stack,
         };
     } catch {
         return emptyState();

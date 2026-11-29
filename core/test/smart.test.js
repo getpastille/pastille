@@ -184,7 +184,7 @@ test('ruleTitle reads a subject, a heading, a declaration, JSON, an error', () =
 });
 
 test('setTitle stores a title; editing the text forgets it', () => {
-    const state = {items: [{id: 'a', kind: 'text', text: 'x', hash: 'h'}], boards: [], stack: []};
+    const state = {items: [{id: 'a', kind: 'text', text: 'x', hash: 'h'}], boards: []};
     const titled = setTitle(state, 'a', 'Devis');
     assert.equal(titled.items[0].title, 'Devis');
     assert.equal(state.items[0].title, undefined);

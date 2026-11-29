@@ -1,4 +1,4 @@
-// Logique pure (sans gi://) : testable sous node et importable par GJS.
+// Logique pure : testable sous node, partagée par l'app.
 
 const LINK_RE = /^(?:(?:https?|ftp|ssh):\/\/|www\.|mailto:)\S+$/i;
 
@@ -26,15 +26,4 @@ export function classify(input) {
         return 'link';
     const score = CODE_HINTS.reduce((n, re) => n + (re.test(text) ? 1 : 0), 0);
     return score >= 2 ? 'code' : 'text';
-}
-
-/**
- * Lit une liste d'URI (text/uri-list ou x-special/gnome-copied-files).
- * @param {string} raw
- * @returns {string[]}
- */
-export function parseUriList(raw) {
-    return raw.split(/\r?\n/)
-        .map(l => l.trim())
-        .filter(l => l && !l.startsWith('#') && l !== 'copy' && l !== 'cut');
 }
