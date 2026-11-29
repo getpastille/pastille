@@ -1,6 +1,8 @@
 name: Release
 
-# Builds the native Pastille.app (macos/, Apple silicon + Intel) and its .dmg, signs the .dmg for
+# Builds the native Pastille.app (macos/, Apple silicon + Intel), signed with Pastille's own
+# self-signed certificate (secrets MACOS_CERT_P12, MACOS_CERT_PASSWORD) so that macOS keeps the
+# keychain answer and the Accessibility permission across updates, and its .dmg; signs the .dmg for
 # Sparkle (secret SPARKLE_PRIVATE_KEY), and attaches both with appcast.xml to a draft GitHub release
 # named after the version in app/src-tauri/tauri.conf.json. Publishing the draft makes it the update
 # every installed Pastille is offered (releases/latest/download/appcast.xml).
@@ -39,8 +41,18 @@ jobs:
       - name: Test the native app
         run: npm run macos:test
 
+      - name: Bring in the code-signing certificate
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: echo "APPLE_SIGNING_IDENTITY=$(macos/scripts/import-signing-cert.sh)" >> "$GITHUB_ENV"
+
       - name: Build the universal app and its disk image
-        run: macos/scripts/build-app.sh --dmg
+        run: |
+          macos/scripts/build-app.sh --dmg
+          # A release is never ad hoc: its identity must be the certificate's, version after version.
+          codesign -dr - macos/build/Pastille.app 2>&1 | grep -q 'certificate leaf = H"' || {
+            echo "::error::Pastille.app is not signed with the certificate"; exit 1; }
 
       - name: Sign the update feed
         env:
@@ -70,9 +82,11 @@ jobs:
           System Settings → Privacy & Security and click "Open Anyway", or run
           `xattr -dr com.apple.quarantine /Applications/Pastille.app`.
 
-          Each version is a new app for the keychain and the Accessibility permission: macOS asks
-          once for the keychain (choose "Always Allow"), and if pasting does not work, remove
-          Pastille from System Settings → Privacy & Security → Accessibility (–), then tick it again.
+          Pastille is signed with its own certificate, the same for every version: the keychain
+          (choose "Always Allow") and the Accessibility permission are asked once and kept across
+          updates. Coming from 0.5.1 or earlier, they are asked one last time; if pasting does not
+          work, remove Pastille from System Settings → Privacy & Security → Accessibility (–), then
+          tick it again.
           NOTES
           if gh release view "v$version" >/dev/null 2>&1; then
             gh release upload "v$version" "$dmg" "$feed" --clobber
