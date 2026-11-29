@@ -48,11 +48,15 @@ enum ModelTitler {
         (a quote for a website, a meeting moved to Thursday), not its first words.
         """
 
+    /// The start of a copy, whatever the palette sends: the model's context holds 4,096 tokens.
+    static let maxInput = 1200
+
     /// One session per copy: a session answers one request at a time, and copies arrive together.
     static func title(for text: String) async -> String? {
         do {
-            let session = LanguageModelSession(instructions: instructions + languageHint(for: text))
-            let response = try await session.respond(to: text, options: GenerationOptions(temperature: 0.2))
+            let start = String(text.prefix(maxInput))
+            let session = LanguageModelSession(instructions: instructions + languageHint(for: start))
+            let response = try await session.respond(to: start, options: GenerationOptions(temperature: 0.2))
             return response.content
         } catch {
             Log.error("title not written: \(error)")

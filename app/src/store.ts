@@ -28,8 +28,11 @@ type Listener = () => void;
 
 /** How many long copies already in the history are named when the palette starts. */
 const TITLE_BACKLOG = 30;
-/** What the model reads of a copy: the start says what it is, and its context is short. */
-const TITLE_INPUT_CHARS = 3000;
+/**
+ * What the model reads of a copy: the start says what it is. Its context holds 4,096 tokens, and
+ * 3,000 characters of code already came to 4,091.
+ */
+const TITLE_INPUT_CHARS = 1200;
 
 export interface PasteOptions {
     original?: boolean;

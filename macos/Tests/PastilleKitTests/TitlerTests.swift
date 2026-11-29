@@ -36,3 +36,11 @@ func withoutTheModelATitleIsNil() async {
     let title: String? = await withCheckedContinuation { done in Titler.title(for: "x") { done.resume(returning: $0) } }
     #expect(title == nil)
 }
+
+/// A copy far longer than the model's context (4,096 tokens) still gets a title: only its start is read.
+@MainActor @Test(.enabled(if: Titler.available, "needs Apple Intelligence"))
+func aCopyLongerThanTheModelsContextStillGetsATitle() async throws {
+    let code = String(repeating: "export function paste(item, {original = false, target} = {}) { return tidy(item, target); }\n", count: 300)
+    let title: String? = await withCheckedContinuation { done in Titler.title(for: code) { done.resume(returning: $0) } }
+    #expect(title?.isEmpty == false)
+}
