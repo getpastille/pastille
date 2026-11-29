@@ -10,5 +10,6 @@ let package = Package(
         .target(name: "PastilleKit"),
         .executableTarget(name: "Pastille", dependencies: ["PastilleKit"]),
         .testTarget(name: "PastilleKitTests", dependencies: ["PastilleKit"], exclude: ["Fixtures"]),
+        .testTarget(name: "PastilleTests", dependencies: ["Pastille", "PastilleKit"]),
     ]
 )

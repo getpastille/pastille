@@ -64,6 +64,8 @@ final class Backend: HostBackend {
         host?.emit("clips")
     }
 
+    func forgetThumbnails() { thumbnails.removeAllObjects() }
+
     func thumbnail(_ path: String) -> NSImage? {
         if let cached = thumbnails.object(forKey: path as NSString) { return cached }
         guard let data = try? store.readPNG(path: path), let image = NSImage(data: data) else { return nil }

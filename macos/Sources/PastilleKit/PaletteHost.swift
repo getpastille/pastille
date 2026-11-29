@@ -125,6 +125,11 @@ public final class PaletteHost {
 
     public func start() { call("start") }
 
+    /// Lets JavaScriptCore free what the palette's code no longer holds.
+    public func collectGarbage() {
+        JSGarbageCollect(context.jsGlobalContextRef)
+    }
+
     public func view() throws -> ViewModel {
         guard let json = call("view")?.toString(), lastError == nil else { throw HostError.script(lastError ?? "no view") }
         return try JSONDecoder().decode(ViewModel.self, from: Data(json.utf8))

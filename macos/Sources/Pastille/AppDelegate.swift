@@ -9,7 +9,9 @@ import PastilleKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var backend: Backend!
     private var host: PaletteHost!
-    private var palette: Palette!
+    /// The palette exists while it is used: a few seconds after it closes, it is let go.
+    private var palette: Palette?
+    private var reliefWork: DispatchWorkItem?
     private var status: StatusItem!
     private var settingsWindow: SettingsWindow!
     private var hotKey: HotKey!
@@ -41,22 +43,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         host = try PaletteHost(script: String(contentsOf: script, encoding: .utf8), backend: backend)
         backend.host = host
-        palette = Palette(host: host, backend: backend)
         status = StatusItem(backend: backend)
         settingsWindow = SettingsWindow(host: host)
         hotKey = HotKey { [weak self] in self?.toggle() }
 
-        backend.onRedraw = { [weak self] in self?.palette.setNeedsRender() }
-        backend.onHide = { [weak self] in self?.palette.close() }
+        backend.onRedraw = { [weak self] in self?.palette?.setNeedsRender() }
+        backend.onHide = { [weak self] in self?.palette?.close() }
         backend.onPasted = { [weak self] in self?.status.showPasted() }
         backend.onSettings = { [weak self] in self?.apply($0) }
         status.onOpen = { [weak self] in self?.toggle() }
         status.onSettings = { [weak self] in self?.openSettings() }
-        palette.onSettings = { [weak self] in self?.openSettings() }
-        settingsWindow.onChange = { [weak self] in self?.palette.setNeedsRender() }
+        settingsWindow.onChange = { [weak self] in self?.palette?.setNeedsRender() }
 
         apply(backend.settings)
         host.start()
+        // Loading the history leaves free pages behind: give them back once it is done.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            self?.host.collectGarbage()
+            Memory.relieve()
+        }
         poller = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.backend.poll() }
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openURL(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
@@ -73,11 +78,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func toggle() {
-        if palette.isOpen { palette.close() } else { palette.open(under: status.frame) }
+        if palette?.isOpen == true { palette?.close() } else { openPalette() }
+    }
+
+    private func openPalette() {
+        reliefWork?.cancel()
+        let palette = self.palette ?? makePalette()
+        self.palette = palette
+        palette.open(under: status.frame)
+    }
+
+    private func makePalette() -> Palette {
+        let palette = Palette(host: host, backend: backend)
+        palette.onSettings = { [weak self] in self?.openSettings() }
+        palette.onClosed = { [weak self] in self?.scheduleRelief() }
+        return palette
+    }
+
+    /// How long a closed palette is kept, for a quick reopening.
+    private static let reliefDelay: TimeInterval = 3
+
+    /// Once the palette has stayed closed a moment, it goes, with the images it showed, and the
+    /// memory they took goes back to the system: a closed palette costs only the history.
+    private func scheduleRelief() {
+        reliefWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.palette?.isOpen != true else { return }
+            self.palette = nil
+            self.backend.forgetThumbnails()
+            self.host.collectGarbage()
+            Memory.relieve()
+        }
+        reliefWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + AppDelegate.reliefDelay, execute: work)
     }
 
     private func openSettings() {
-        palette.close()
+        palette?.close()
         settingsWindow.show()
     }
 
@@ -85,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let text = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
               let url = URLComponents(string: text), url.scheme?.hasPrefix("pastille") == true else { return }
-        palette.open(under: status.frame)
+        openPalette()
         if url.host == "search", let q = url.queryItems?.first(where: { $0.name == "q" })?.value {
             host.emit("search", ["q": q])
         }
