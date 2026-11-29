@@ -29,6 +29,8 @@ export interface Context {
     queryTextSelected: boolean;
     hasMarks: boolean;
     overlay: Overlay | null;
+    /** The open overlay's field is empty, so ← has no caret to move there. */
+    overlayQueryEmpty: boolean;
     canUndo: boolean;
     /** The Boards tab is shown: ← and → move between boards. */
     onBoards: boolean;
@@ -36,6 +38,8 @@ export interface Context {
 
 /** Overlays that the same shortcut opens and closes. */
 const TOGGLES: Record<string, Overlay> = {k: 'actions', '/': 'actions', y: 'preview', ',': 'settings'};
+/** Overlays that ← leaves, back to the list, as Escape does (not the editor, where ← moves the caret). */
+const LEFT_CLOSES: ReadonlySet<Overlay> = new Set<Overlay>(['actions', 'boards', 'preview']);
 
 /** The command for a key press, or null to let the field or the open overlay handle it. */
 export function command(p: Press, c: Context): Command | null {
@@ -43,8 +47,10 @@ export function command(p: Press, c: Context): Command | null {
     const key = p.key.length === 1 ? p.key.toLowerCase() : p.key;
     if (key === 'Escape')
         return c.overlay ? {kind: 'closeOverlay'} : c.hasMarks ? {kind: 'unmark'} : {kind: 'close'};
-    if (c.overlay)
-        return mod && TOGGLES[key] === c.overlay ? {kind: 'closeOverlay'} : null;
+    if (c.overlay) {
+        const back = key === 'ArrowLeft' && !mod && !p.shift && c.overlayQueryEmpty && LEFT_CLOSES.has(c.overlay);
+        return back || (mod && TOGGLES[key] === c.overlay) ? {kind: 'closeOverlay'} : null;
+    }
     if (c.typingElsewhere)
         return null;
     return arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);

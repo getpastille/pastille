@@ -115,3 +115,25 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     p.debugRender()
     #expect(p.debugPeeked == image)
 }
+
+/// Every setting lines up on the same left margin and stays inside the window, in both
+/// languages, however long its label. The window is built in memory, never shown.
+@MainActor @Test func theSettingsLineUpInsideTheWindow() throws {
+    let (_, host) = try hiddenPalette(count: 1)
+    for lang in ["en", "fr"] {
+        var settings = try host.settings().settings
+        settings.lang = lang
+        host.saveSettings(settings)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 400),
+                              styleMask: [.titled], backing: .buffered, defer: true)
+        window.contentView = SettingsWindow(host: host).debugContent
+        window.contentView?.layoutSubtreeIfNeeded()
+        let stack = try #require(window.contentView as? NSStackView)
+        for view in stack.arrangedSubviews {
+            let frame = view.alignmentRect(forFrame: view.frame)
+            #expect(abs(frame.minX - 24) <= 2, "\(lang): \(type(of: view)) starts at the margin, not \(frame.minX)")
+            #expect(frame.maxX <= stack.bounds.width - 24 + 4, "\(lang): \(type(of: view)) stays inside, not \(frame.maxX)")
+        }
+        #expect(window.frame.width == SettingsWindow.width + 0, "\(lang): the window keeps its width")
+    }
+}

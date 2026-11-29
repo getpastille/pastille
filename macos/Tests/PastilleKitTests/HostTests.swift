@@ -303,3 +303,17 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     guard case .preview(_, _, _, let imagePath, _, _) = try host.view().overlay else { Issue.record("no preview"); return }
     #expect(imagePath == "/Users/me/CleanShot.png")
 }
+
+/// ← goes back from ⌘K to the list, as Escape does; with text in the filter, it is the filter's.
+@MainActor @Test func leftArrowGoesBackFromCommandKToTheList() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("only")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "k", meta: true)))
+    host.setOverlayQuery("del")
+    #expect(!host.key(Press(key: "ArrowLeft")), "the caret moves in the filter")
+    host.setOverlayQuery("")
+    #expect(host.key(Press(key: "ArrowLeft")))
+    #expect(try host.view().overlay == nil)
+}

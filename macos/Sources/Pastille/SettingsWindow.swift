@@ -12,9 +12,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     init(host: PaletteHost) { self.host = host }
 
+    /// The window's width, fixed; what it holds wraps inside its margins.
+    static let width: CGFloat = 460
+    private static let margin: CGFloat = 24
+    private static var inner: CGFloat { width - 2 * margin }
+
+    /// For the layout test: the content, built but shown nowhere.
+    var debugContent: NSView { content() }
+
     func show() {
         window?.close()
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 400), styleMask: [.titled, .closable],
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 400), styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
         w.title = host.word("settings.title")
         w.isReleasedWhenClosed = false
@@ -69,7 +77,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
+        let m = SettingsWindow.margin
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: m, bottom: 20, right: m)
+        stack.widthAnchor.constraint(equalToConstant: SettingsWindow.width).isActive = true
         return stack
     }
 
@@ -104,7 +114,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func muted(_ text: String) -> NSTextField {
         let f = NSTextField(wrappingLabelWithString: text)
         f.textColor = .secondaryLabelColor
-        f.preferredMaxLayoutWidth = 400
+        f.preferredMaxLayoutWidth = SettingsWindow.inner
         return f
     }
 
@@ -124,6 +134,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func check(_ title: String, _ on: Bool, _ onToggle: @escaping (Bool) -> Void) -> NSButton {
         let b = NSButton(checkboxWithTitle: title, target: nil, action: nil)
+        // A long label wraps under itself instead of pushing the box out of line.
+        b.lineBreakMode = .byWordWrapping
+        (b.cell as? NSButtonCell)?.wraps = true
+        b.widthAnchor.constraint(lessThanOrEqualToConstant: SettingsWindow.inner).isActive = true
         b.state = on ? .on : .off
         let action = Action { [weak b] in onToggle(b?.state == .on) }
         actions.append(action)

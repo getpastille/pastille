@@ -10,7 +10,7 @@ import {imageTitle} from '../src/titles.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     typingElsewhere: false, queryEmpty: true, queryTextSelected: false,
-    hasMarks: false, overlay: null, canUndo: false, onBoards: false, ...over,
+    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, onBoards: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
 const cmd = (key: string, over: Partial<Press> = {}) => press(key, {meta: true, ...over});
@@ -60,6 +60,15 @@ test('keys: → and ← do nothing in History; ⌘ is the modifier, Ctrl alone i
     assert.equal(command(press('a', {ctrl: true}), ctx()), null);
     assert.equal(Object.hasOwn(ctx(), 'mac'), false);
     assert.deepEqual(command(cmd('3'), ctx()), {kind: 'pasteNth', index: 2});
+});
+
+test('keys: ← goes back to the list from ⌘K, the boards and the preview, not while typing', () => {
+    for (const overlay of ['actions', 'boards', 'preview'] as const)
+        assert.deepEqual(command(press('ArrowLeft'), ctx({overlay})), {kind: 'closeOverlay'}, overlay);
+    assert.equal(command(press('ArrowLeft'), ctx({overlay: 'actions', overlayQueryEmpty: false})), null, 'the caret moves in the filter');
+    assert.equal(command(press('ArrowLeft'), ctx({overlay: 'edit'})), null, 'the caret moves in the editor');
+    assert.equal(command(press('ArrowLeft', {shift: true}), ctx({overlay: 'actions'})), null);
+    assert.equal(command(press('ArrowRight'), ctx({overlay: 'actions'})), null);
 });
 
 test('keys: Escape closes the sheet, then unselects, then closes the palette', () => {

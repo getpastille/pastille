@@ -169,7 +169,7 @@ History tab with an empty search. The palette keeps one size, 360 × 480.
 | `⌘C` | Copy without pasting |
 | `⌘A`, `⇧↑↓`, `⌘`-click | Select all, extend the selection, pick copies one by one |
 | `⌫` / `⌘Z` | Delete the selection / undo the deletions, one by one |
-| `→` / `←` | On Boards, go to the next / previous board |
+| `→` / `←` | On Boards, go to the next / previous board; `←` also leaves `⌘K`, `⌘T` and `⌘Y`, as `Esc` does |
 | `Tab` | Switch between History and Boards |
 | `⌘,` | Settings |
 | `Esc` | Close a sheet, then clear the selection, then close the palette |

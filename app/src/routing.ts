@@ -22,6 +22,7 @@ export function routeKey(p: Palette, press: Press, where: Where): boolean {
         queryTextSelected: where.queryTextSelected,
         hasMarks: p.v.marks.ids.size > 0,
         overlay: p.v.overlay,
+        overlayQueryEmpty: !p.v.overlayQuery,
         canUndo: p.store.canUndo,
         onBoards: p.v.tab === 'boards',
     });
