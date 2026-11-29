@@ -18,7 +18,7 @@ interface Recorded {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true,
+    lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
     hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0,
 };
 
@@ -26,6 +26,10 @@ interface Seed {
     state?: Record<string, unknown>;
     settings?: Partial<Settings>;
     trusted?: boolean;
+    /** The app in front when pasting. */
+    target?: string;
+    /** What the fake on-device model answers; absent, the Mac has no Apple Intelligence. */
+    title?: string;
 }
 
 const seed: Seed = (window as unknown as {seed?: Seed}).seed ?? {};
@@ -36,6 +40,9 @@ const fake = {
     trusted: seed.trusted ?? true,
     ocrText: (window as unknown as {seedOcr?: string}).seedOcr ?? '',
     ocrCalls: 0,
+    target: seed.target ?? null,
+    titles: seed.title ?? null,
+    titleCalls: 0,
     inbox: ((window as unknown as {seedInbox?: Clip[]}).seedInbox ?? []) as Clip[],
     recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, slowOpens: [], opened: [], ready: 0} as Recorded,
 };
@@ -62,6 +69,9 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
     case 'report_open': fake.recorded.slowOpens.push(Number(args.ms)); return null;
     case 'ocr': fake.ocrCalls += 1; return fake.ocrText;
     case 'ocr_engine': return 'vision';
+    case 'title_engine': return fake.titles !== null;
+    case 'title': fake.titleCalls += 1; return fake.titles;
+    case 'target_app': return fake.target;
     case 'take_clips': return fake.inbox.splice(0);
     case 'ready': fake.recorded.ready += 1; return null;
     default: throw new Error(`fake backend: unknown command ${cmd}`);

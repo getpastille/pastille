@@ -60,7 +60,10 @@ and a click takes it away:
 | `"hier soir"` | the words themselves, quotes and all |
 
 Every row tells you what it is at a glance: a colour shows its swatch, a link its site, files their
-names. It also remembers where you copied it, the web page (from Chrome, Arc, Edge and Brave) or the
+names. A long copy gets a title: the subject of a mail, a heading, the function a piece of code
+defines, the shape of some JSON, the error a trace ends with. When none of these rules finds one and
+the Mac has Apple Intelligence, the on-device model writes a few words instead, and they can be
+searched. Without Apple Intelligence, nothing changes: the row shows the copy's first words. It also remembers where you copied it, the web page (from Chrome, Arc, Edge and Brave) or the
 window (with the Accessibility permission), and `⌘O` takes you straight back there. Copy the same
 thing five times and you still get one tidy row that says so. Every copy keeps its own row, its
 source and its `⌘` number, even ten in a row from the same app.
@@ -70,6 +73,12 @@ source and its `⌘` number, even ten in a row from the same app.
 `↵` pastes into the app you were using. On the way, links lose their tracking parameters (`utm_*`,
 `fbclid`, `gclid` and friends), and text from a PDF reader is stitched back into paragraphs. Rich
 text keeps its formatting and files go back as files. Want it raw? `⌥↵` pastes the original.
+
+Answers copied from an AI chat (ChatGPT, Claude, Gemini, Mistral, Perplexity and the others, as apps
+or web pages) are pasted as their content: no "Sure! Here it is:" on top, no "Let me know if…" at the
+bottom, and the Markdown becomes bold, lists and tables in Mail or Slack. Into a Markdown editor or a
+terminal, the Markdown stays as it is. Settings → *Paste AI answers without courtesies or Markdown
+marks* turns this off.
 
 Need several things at once? Select them (`⇧↓`, `⌘A` or `⌘`-click) and `↵` pastes them as one block,
 one per line. `⌘K` can join them with commas or spaces instead. And on a screenshot whose text was
@@ -98,6 +107,12 @@ can also clear out everything from one app, or from one day; the copies you chos
   digits) are masked in the list and forgotten after an hour.
 - A one-time code (six digits on their own, like `482 913`) is forgotten as soon as you paste it, or
   two minutes after you copied it.
+- Characters nobody sees (Unicode tags, zero-width spaces, direction controls) are counted in the
+  row, what they spell is shown in the preview (`⌘Y`), and they are left out of the paste. Emoji and
+  scripts keep the joins they need.
+- A command copied in a browser that would download and run a script, decode hidden text and run
+  it, run an AppleScript or lift the quarantine of a download asks for a confirmation before it
+  lands in a terminal: the "paste this to prove you are human" scam.
 - Choose how long copies stay: a day, a week, a month, three months or forever. Starred copies stay
   until you say otherwise.
 - Need a moment off the record? Pause for 5 minutes, an hour or until tomorrow from `⌘K` (an hour

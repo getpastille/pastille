@@ -4,6 +4,7 @@
 
 import {describeFilters} from '@clipdeck/core/query';
 import {recognize} from '@clipdeck/core/recognize';
+import {hiddenChars} from '@clipdeck/core/shield';
 
 import {actionRows, boardRows} from './choices';
 import {MOD, type Palette} from './controller';
@@ -28,6 +29,7 @@ export type ViewOverlay =
     | {kind: 'preview', title: string, keys: string, text?: string, imagePath?: string, files?: string[], swatch?: string}
     | {kind: 'edit', title: string, hint: string, text: string}
     | {kind: 'access', title: string, text: string, open: string, copy: string, waiting: string}
+    | {kind: 'warn', title: string, text: string, cancel: string, proceed: string, note: string}
     | {kind: 'settings'};
 
 export interface ViewModel {
@@ -117,6 +119,19 @@ function board(p: Palette): ViewModel['board'] {
     };
 }
 
+/** The text of a copy, with what its hidden characters spell written on top. */
+export function previewText(item: Item, w: Words): string {
+    const {message} = hiddenChars(item.text);
+    return message ? `${w('preview.hidden', {message})}\n\n${item.text}` : item.text;
+}
+
+/** The words of the card that holds back a risky command. */
+export function riskWords(risks: string[], w: Words): {title: string, text: string, cancel: string, proceed: string, note: string} {
+    const said = risks.map(r => w(`risk.${r}` as Parameters<Words>[0]));
+    return {title: w('risky.title'), text: w('risky.text', {risks: said.join(w('risk.and'))}),
+        cancel: w('risky.cancel'), proceed: w('risky.proceed'), note: w('risky.note')};
+}
+
 function overlay(p: Palette): ViewOverlay | null {
     const w = p.w;
     const {v} = p;
@@ -133,7 +148,7 @@ function overlay(p: Palette): ViewOverlay | null {
         const seen = item ? recognize(item) : {};
         return {kind: 'preview', title: w('preview.title'), keys: `${MOD}Y`,
             ...(item && shownImage(item) ? {imagePath: shownImage(item)}
-                : item?.kind === 'file' ? {files: item.files ?? []} : item ? {text: item.text} : {}),
+                : item?.kind === 'file' ? {files: item.files ?? []} : item ? {text: previewText(item, w)} : {}),
             ...(seen.swatch ? {swatch: seen.swatch} : {})};
     }
     case 'edit':
@@ -141,6 +156,8 @@ function overlay(p: Palette): ViewOverlay | null {
     case 'access':
         return {kind: 'access', title: w('access.title'), text: w('access.text'), open: w('access.open'),
             copy: w('access.copy'), waiting: w('access.waiting')};
+    case 'risky':
+        return {kind: 'warn', ...riskWords(v.risks, w)};
     case 'settings':
         return {kind: 'settings'};
     default:

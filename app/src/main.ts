@@ -16,7 +16,7 @@ let scheduled = false;
 
 /** The element to focus when an overlay opens. */
 const OVERLAY_FOCUS: Record<Overlay, string> = {
-    actions: 'ov-input', boards: 'ov-input', edit: 'ov-text', preview: 'q', settings: 'set-lang', access: 'ov-primary',
+    actions: 'ov-input', boards: 'ov-input', edit: 'ov-text', preview: 'q', settings: 'set-lang', access: 'ov-primary', risky: 'ov-primary',
 };
 
 /** Redraws everything; the focus and the caret survive because each field keeps its id. */

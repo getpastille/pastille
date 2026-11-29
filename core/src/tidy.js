@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
-// What Pastille fixes on the way out: tracking in links, hard-wrapped PDF text.
+// What Pastille fixes on the way out: tracking in links, hard-wrapped PDF text, hidden characters,
+// the courtesies and the Markdown of an AI answer.
+
+import {stripHidden} from './shield.js';
+import {fromAI, tidyAiAnswer} from './aitidy.js';
 
 /** Apps whose copied text arrives cut into lines. */
 export const PDF_READERS = [
@@ -50,23 +54,34 @@ export function rejoinLines(text) {
 /**
  * What goes on the clipboard for an item.
  * @param {object} item
- * @param {{original?: boolean, cleanLinks?: boolean, rejoinPdf?: boolean}} options
+ * @param {{original?: boolean, cleanLinks?: boolean, rejoinPdf?: boolean, tidyAi?: boolean, target?: string}} options
  *   `original`: the text exactly as copied, without formatting or fixes.
+ *   `target`: the bundle identifier of the app the paste goes to, when known.
  */
-export function prepareForPaste(item, {original = false, cleanLinks = true, rejoinPdf = true} = {}) {
+export function prepareForPaste(item, {original = false, cleanLinks = true, rejoinPdf = true, tidyAi = true, target} = {}) {
     const out = {text: item.text ?? ''};
     if (item.kind === 'image' && item.imagePath)
         out.imagePath = item.imagePath;
     if (original)
         return out;
+    out.text = stripHidden(out.text);
     if (item.kind === 'link' && cleanLinks)
         out.text = cleanUrl(out.text);
     if (item.kind === 'text' && rejoinPdf && PDF_READERS.includes(item.app?.bundle))
         out.text = rejoinLines(out.text);
-    if (item.html)
-        out.html = item.html;
-    if (item.rtf)
-        out.rtf = item.rtf;
+    const answer = tidyAi && (item.kind === 'text' || item.kind === 'code') && fromAI(item)
+        ? tidyAiAnswer({text: out.text, html: item.html}, target) : null;
+    const reshaped = answer !== null && (answer.text !== out.text || answer.html !== item.html);
+    if (reshaped) {
+        out.text = answer.text;
+        if (answer.html)
+            out.html = stripHidden(answer.html);
+    } else {
+        if (item.html)
+            out.html = stripHidden(item.html);
+        if (item.rtf)
+            out.rtf = item.rtf;
+    }
     if (item.files?.length)
         out.files = item.files;
     return out;
@@ -77,7 +92,7 @@ export function prepareForPaste(item, {original = false, cleanLinks = true, rejo
  * Images carry no text and are left out of a joined paste.
  * @param {object[]} items in the order they are shown
  * @param {string} separator
- * @param {{cleanLinks?: boolean, rejoinPdf?: boolean}} [options]
+ * @param {{cleanLinks?: boolean, rejoinPdf?: boolean, tidyAi?: boolean, target?: string}} [options]
  */
 export function joinForPaste(items, separator, options = {}) {
     if (items.length && items.every(i => i.kind === 'file' && i.files?.length))

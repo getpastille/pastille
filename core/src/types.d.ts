@@ -9,6 +9,8 @@ export interface Item {
     createdAt: number;
     imagePath?: string;
     ocrText?: string;
+    /** A few words naming a long copy, written by the on-device model. */
+    title?: string;
     uris?: string[];
     starred?: boolean;
     /** The app in front when the copy was made. */

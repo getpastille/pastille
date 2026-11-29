@@ -10,6 +10,7 @@ public struct Settings: Codable, Equatable {
     public var keepDays: Int
     public var cleanLinks: Bool
     public var rejoinPdf: Bool
+    public var tidyAi: Bool
     public var hideSecrets: Bool
     public var excludedApps: [SourceApp]
     public var openAtLogin: Bool
@@ -20,7 +21,7 @@ public struct Settings: Codable, Equatable {
     }
 
     public static func defaults(lang: String) -> Settings {
-        Settings(lang: lang, openShortcut: "Cmd+Shift+V", keepDays: 0, cleanLinks: true, rejoinPdf: true,
+        Settings(lang: lang, openShortcut: "Cmd+Shift+V", keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
                  hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0)
     }
 

@@ -8,7 +8,7 @@ export const OPEN_SHORTCUTS = ['Cmd+P', 'Cmd+Shift+V', 'Cmd+Alt+V', 'Cmd+Ctrl+V'
 export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true,
+    lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
     hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0,
 };
 
@@ -42,6 +42,7 @@ export function normalizeSettings(raw: unknown): Settings {
         keepDays: (KEEP_DAYS as readonly number[]).includes(r.keepDays as number) ? r.keepDays as number : DEFAULT_SETTINGS.keepDays,
         cleanLinks: bool('cleanLinks'),
         rejoinPdf: bool('rejoinPdf'),
+        tidyAi: bool('tidyAi'),
         hideSecrets: bool('hideSecrets'),
         excludedApps: Array.isArray(r.excludedApps) ? r.excludedApps.filter(isApp) : [],
         openAtLogin: bool('openAtLogin'),

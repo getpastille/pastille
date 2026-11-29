@@ -11,6 +11,10 @@ final class FakeBackend: HostBackend {
     var redraws = 0
     var trusted = true
     var ocrText = ""
+    /// The app in front when pasting.
+    var target: String?
+    /// What the on-device model answers; nil, the Mac has no Apple Intelligence.
+    var modelTitle: String?
 
     func invoke(_ command: String, args: [String: Any], reply: @escaping (Result<Any?, Error>) -> Void) {
         asked.append((command, args))
@@ -24,6 +28,9 @@ final class FakeBackend: HostBackend {
         case "take_clips": reply(.success(waiting)); waiting = []
         case "accessibility_status": reply(.success(trusted))
         case "ocr", "ocr_file": reply(.success(ocrText))
+        case "target_app": reply(.success(target))
+        case "title_engine": reply(.success(modelTitle != nil))
+        case "title": reply(.success(modelTitle))
         default: reply(.success(nil))
         }
     }

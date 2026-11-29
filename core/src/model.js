@@ -79,7 +79,7 @@ export function editItem(state, id, text, hash) {
     const items = state.items.map(i => {
         if (i.id !== id)
             return i;
-        const {html: _html, rtf: _rtf, ...rest} = i;
+        const {html: _html, rtf: _rtf, title: _title, ...rest} = i;
         return {...rest, text, hash};
     });
     return {...state, items};
@@ -95,6 +95,11 @@ export function toggleStar(state, id) {
 
 export function setOcr(state, id, ocrText) {
     return {...state, items: state.items.map(i => i.id === id ? {...i, ocrText} : i)};
+}
+
+/** Names a copy in the list; the title goes when the text is edited. */
+export function setTitle(state, id, title) {
+    return {...state, items: state.items.map(i => i.id === id ? {...i, title} : i)};
 }
 
 export function addBoard(state, id, name) {

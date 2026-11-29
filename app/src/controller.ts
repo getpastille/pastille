@@ -2,6 +2,7 @@
 // The palette's state and every operation on it; the keyboard, ⌘K and the mouse all come here.
 
 import {invoke} from '@tauri-apps/api/core';
+import {needsWarning} from '@clipdeck/core/shield';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
 import {TIPS, words, type Words} from './i18n';
@@ -31,6 +32,8 @@ export interface ViewState {
     /** What the edit overlay and the permission card work on. */
     subject: Item | null;
     pendingOriginal: boolean;
+    /** Why the paste waiting for a confirmation looks dangerous. */
+    risks: string[];
     /** The board picker only creates a board, it pins nothing. */
     boardOnly: boolean;
     /** The board picker opens the chosen board instead of pinning to it. */
@@ -54,7 +57,7 @@ export class Palette {
     settings: Settings = normalizeSettings({});
     v: ViewState = {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
-        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, boardOnly: false, boardGoto: false,
+        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision',
     };
@@ -62,6 +65,8 @@ export class Palette {
     entries: Entry[] = [];
     private flashTimer = 0;
     private accessTimer = 0;
+    /** The paste a risk card holds back until the person confirms it. */
+    private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
 
     constructor(readonly redraw: () => void) {}
@@ -242,22 +247,53 @@ export class Palette {
 
     closeOverlay(): void {
         clearInterval(this.accessTimer);
+        this.heldPaste = null;
         Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false, boardGoto: false});
         this.redraw();
     }
 
     // ── Operations ──────────────────────────────────────────────────────────
 
-    private pasteOptions(original: boolean) {
-        return {original, template: this.v.tab === 'boards', cleanLinks: this.settings.cleanLinks, rejoinPdf: this.settings.rejoinPdf};
+    private pasteOptions(original: boolean, target?: string) {
+        return {original, template: this.v.tab === 'boards', cleanLinks: this.settings.cleanLinks,
+            rejoinPdf: this.settings.rejoinPdf, tidyAi: this.settings.tidyAi, target};
     }
 
-    async paste(item: Item | undefined, original = false): Promise<void> {
+    /** The app the paste goes to: the one in front, since the palette never takes the focus. */
+    private async target(): Promise<string | undefined> {
+        try {
+            return (await invoke<string | null>('target_app')) ?? undefined;
+        } catch (e) {
+            console.error('pastille: target app', e);
+            return undefined;
+        }
+    }
+
+    /** A risky command on its way to a terminal: shows why and holds the paste. True when held. */
+    private holdRisky(items: Item[], target: string | undefined, resume: () => Promise<void>): boolean {
+        const risks = [...new Set(items.flatMap(i => needsWarning(i, target)))];
+        if (!risks.length) return false;
+        Object.assign(this.v, {overlay: 'risky', subject: items[0], risks});
+        this.heldPaste = resume;
+        this.redraw();
+        return true;
+    }
+
+    /** "Paste anyway" on the risk card. */
+    async pasteAnyway(): Promise<void> {
+        const resume = this.heldPaste;
+        this.closeOverlay();
+        if (resume) await resume();
+    }
+
+    async paste(item: Item | undefined, original = false, confirmed = false): Promise<void> {
         if (!item) return;
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(item, original);
+        const target = await this.target();
+        if (!confirmed && this.holdRisky([item], target, () => this.paste(item, original, true))) return;
         try {
-            await this.store.paste(item, this.pasteOptions(original));
+            await this.store.paste(item, this.pasteOptions(original, target));
             this.pastedTick();
         } catch (e) {
             if (String(e).includes('accessibility')) return this.askAccess(item, original);
@@ -305,12 +341,14 @@ export class Palette {
     }
 
     /** Several copies, in the order shown, pasted as one block. */
-    async pasteJoined(separator: string, original = false, items = this.targets()): Promise<void> {
+    async pasteJoined(separator: string, original = false, items = this.targets(), confirmed = false): Promise<void> {
         if (!items.length) return;
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(items[0], original);
+        const target = await this.target();
+        if (!confirmed && this.holdRisky(items, target, () => this.pasteJoined(separator, original, items, true))) return;
         try {
-            await this.store.pasteJoined(items, separator, this.pasteOptions(original));
+            await this.store.pasteJoined(items, separator, this.pasteOptions(original, target));
             this.v.marks = NO_MARKS;
             this.pastedTick();
         } catch (e) {
