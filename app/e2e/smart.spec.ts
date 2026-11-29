@@ -62,3 +62,13 @@ test('with Apple Intelligence a long copy gets a title; without it, it shows its
     await copy(page, {text});
     await expect(rows(page).first()).toContainText('Bonjour Louis');
 });
+
+test('a copy the model could not name now is named after the next copy it names', async ({page}) => {
+    const longer = (start: string) => `${start}${' Une phrase de plus pour que la copie soit longue.'.repeat(8)}`;
+    await start(page, {title: 'Devis refonte du site', titleFailures: 1});
+    await copy(page, {text: longer('Bonjour Louis, voici le devis.')});
+    await expect(rows(page).first()).toContainText('Bonjour Louis');
+    await copy(page, {text: longer('Salut, la réunion est déplacée.')});
+    await expect(rows(page).nth(0)).toContainText('Devis refonte du site');
+    await expect(rows(page).nth(1)).toContainText('Devis refonte du site');
+});

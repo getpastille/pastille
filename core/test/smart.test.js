@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {hiddenChars, stripHidden, riskyCommand, needsWarning} from '../src/shield.js';
 import {fromAI, stripPleasantries, looksMarkdown, markdownToPlain, markdownToHtml, tidyAiAnswer} from '../src/aitidy.js';
-import {needsTitle, ruleTitle, cleanModelTitle, wantsModelTitle} from '../src/autotitle.js';
+import {needsTitle, ruleTitle, cleanModelTitle, wantsModelTitle, titleFromModel} from '../src/autotitle.js';
 import {prepareForPaste} from '../src/tidy.js';
 import {setTitle, editItem} from '../src/model.js';
 import {search} from '../src/search.js';
@@ -200,10 +200,19 @@ test('cleanModelTitle keeps a short single line, without quotes or a final perio
     assert.equal(cleanModelTitle('« Devis refonte du site »'), 'Devis refonte du site');
     assert.equal(cleanModelTitle('"Report de la réunion."\nExplication…'), 'Report de la réunion');
     assert.equal(cleanModelTitle('Title: Bug paiement Stripe'), 'Bug paiement Stripe');
+    assert.equal(cleanModelTitle('**Message de la propriétaire**'), 'Message de la propriétaire');
+    assert.equal(cleanModelTitle('## Réunion déplacée'), 'Réunion déplacée');
     assert.equal(cleanModelTitle('   '), '');
     assert.equal(cleanModelTitle(null), '');
     assert.equal(cleanModelTitle('un deux trois quatre cinq six sept huit neuf dix onze douze treize'), '');
     assert.equal(cleanModelTitle('x'.repeat(80)).length, 60);
+});
+
+test('titleFromModel: no answer leaves the copy to ask again; an answer, even empty, marks it asked', () => {
+    assert.equal(titleFromModel(null), undefined);
+    assert.equal(titleFromModel(undefined), undefined);
+    assert.equal(titleFromModel(''), '');
+    assert.equal(titleFromModel('« Devis refonte du site. »'), 'Devis refonte du site');
 });
 
 test('wantsModelTitle: only long copies no rule names, never a secret, never twice', () => {
