@@ -53,6 +53,12 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     var debugChosenAction: Int? { overlay.drawnChoice }
     func debugRender() { render() }
     var debugOverlayContent: NSView? { overlay.subviews.first }
+    func debugHover(_ index: Int) { pointed(at: index) }
+    func debugKey(_ press: Press) -> Bool { send(press) }
+    var debugScrollY: CGFloat {
+        get { list.contentView.bounds.origin.y }
+        set { list.contentView.scroll(to: NSPoint(x: 0, y: newValue)); list.reflectScrolledClipView(list.contentView) }
+    }
 
     // MARK: Building
 
@@ -337,13 +343,22 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     /// The pointer over a row: ignored while an overlay covers the list, so ⌘K keeps its subject.
     private func hovered(_ index: Int, _ cell: NSView) {
-        guard drawnOverlay == nil else { return }
-        host.hover(index)
+        guard pointed(at: index) else { return }
         if let path = list.imagePath(at: index), let image = backend.thumbnail(path) {
             peek.show(image, beside: cell, in: panel)
         } else {
             peek.hide()
         }
+    }
+
+    /// The pointer focuses the row under it, where it is: the list does not scroll to it, or the
+    /// row brought under the pointer would be focused in turn, and so on up the list.
+    @discardableResult
+    private func pointed(at index: Int) -> Bool {
+        guard drawnOverlay == nil else { return false }
+        list.followsFocus = false
+        host.hover(index)
+        return true
     }
 
     @objc private func openActions() { host.openActions() }
@@ -361,9 +376,15 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let press = Press(key: Palette.keyName(event), meta: flags.contains(.command), ctrl: flags.contains(.control),
                           alt: flags.contains(.option), shift: flags.contains(.shift))
+        return send(press)
+    }
+
+    /// A key moves the focus where the list must follow it.
+    private func send(_ press: Press) -> Bool {
         let editor = search.currentEditor()
         let inSearch = panel.firstResponder === editor
         let selected = inSearch && (editor?.selectedRange.length ?? 0) > 0
+        list.followsFocus = true
         return host.key(press, typingElsewhere: boardBar.isTyping(in: panel), queryTextSelected: selected)
     }
 

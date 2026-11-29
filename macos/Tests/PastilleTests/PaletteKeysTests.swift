@@ -74,3 +74,20 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     p.panel.layoutIfNeeded()
     #expect(p.panel.frame.size == Palette.size)
 }
+
+/// The pointer focuses the row under it without scrolling the list: a scroll would bring another
+/// row under the pointer, which would focus it and scroll again, up to the top. The keyboard
+/// still brings the focused row into sight.
+@MainActor @Test func thePointerFocusesWithoutScrollingButTheKeyboardScrolls() throws {
+    let (p, host) = try hiddenPalette(count: 40)
+    p.panel.contentView?.layoutSubtreeIfNeeded()
+    p.debugScrollY = 400
+    p.debugHover(9)
+    p.debugRender()
+    #expect(p.debugScrollY == 400)
+    #expect(p.debugKey(Press(key: "ArrowUp")))
+    for _ in 0..<8 { _ = p.debugKey(Press(key: "ArrowUp")) }
+    p.debugRender()
+    #expect(p.debugScrollY < 400, "the keyboard brings the focused row into sight")
+    _ = host
+}

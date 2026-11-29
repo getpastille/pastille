@@ -12,6 +12,8 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     var onClick: (Int, Bool, Bool) -> Void = { _, _, _ in }
     var onLeave: () -> Void = {}
     var thumbnail: (String) -> NSImage? = { _ in nil }
+    /// Whether a redraw scrolls the focused row into sight: yes after a key, not after the pointer.
+    var followsFocus = true
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -54,7 +56,7 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         } else {
             table.reloadData(forRowIndexes: IndexSet(integersIn: 0..<rows.count), columnIndexes: IndexSet(integer: 0))
         }
-        if let focused = rows.firstIndex(where: isFocused) { table.scrollRowToVisible(focused) }
+        if followsFocus, let focused = rows.firstIndex(where: isFocused) { table.scrollRowToVisible(focused) }
     }
 
     func imagePath(at index: Int) -> String? {
