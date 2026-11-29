@@ -34,6 +34,18 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     #expect(p.debugChosenAction == 2)
 }
 
+/// ⌘K, then ↑ on the first action: the last one is chosen, and ↓ goes back to the first.
+@MainActor @Test func theActionsListLoopsAroundAtBothEnds() throws {
+    let (p, host) = try hiddenPalette(count: 20)
+    #expect(host.key(Press(key: "k", meta: true)))
+    #expect(host.key(Press(key: "ArrowUp")))
+    p.debugRender()
+    #expect((p.debugChosenAction ?? 0) > 2, "the last action, at the bottom")
+    #expect(host.key(Press(key: "ArrowDown")))
+    p.debugRender()
+    #expect(p.debugChosenAction == 0)
+}
+
 /// Typing in the ⌘K filter redraws the overlay without rebuilding it: a field rebuilt while it is
 /// typed in loses the keyboard, and only the first letter went in.
 @MainActor @Test func theCommandKFilterIsKeptWhileItIsTypedIn() throws {

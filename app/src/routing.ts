@@ -4,7 +4,7 @@
 
 import type {Palette} from './controller';
 import {actionRows, boardRows, type Choice} from './choices';
-import {command, type Press} from './keys';
+import {command, cycle, type Press} from './keys';
 
 /** Where the key was typed, as only the interface drawing the palette knows it. */
 export interface Where {
@@ -47,7 +47,7 @@ function overlayKey(p: Palette, press: Press): boolean {
 function listKey(p: Palette, press: Press, rows: Choice[]): boolean {
     if (press.key === 'ArrowDown' || press.key === 'ArrowUp') {
         const step = press.key === 'ArrowDown' ? 1 : -1;
-        p.v.overlayIndex = Math.max(0, Math.min(rows.length - 1, p.v.overlayIndex + step));
+        p.v.overlayIndex = cycle(p.v.overlayIndex, step, rows.length);
         p.redraw();
         return true;
     }

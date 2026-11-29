@@ -56,6 +56,11 @@ export function command(p: Press, c: Context): Command | null {
     return arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
 }
 
+/** One step through a list that loops: ↑ on the first row goes to the last, ↓ on the last to the first. */
+export function cycle(index: number, step: number, count: number): number {
+    return count > 0 ? (index + step + count) % count : 0;
+}
+
 function arrows(key: string, shift: boolean, c: Context): Command | null {
     if (key === 'ArrowDown' || key === 'ArrowUp') {
         const step = key === 'ArrowDown' ? 1 : -1;

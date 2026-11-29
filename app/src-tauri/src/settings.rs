@@ -29,6 +29,8 @@ pub struct Settings {
     pub tidy_ai: bool,
     pub hide_secrets: bool,
     pub excluded_apps: Vec<SourceApp>,
+    /// The password apps were added to the excluded ones once (macOS app); kept so it round-trips.
+    pub default_apps_added: bool,
     pub open_at_login: bool,
     /// Recording is paused until this time (milliseconds since the epoch); 0 records.
     pub paused_until: u64,
@@ -45,6 +47,7 @@ impl Default for Settings {
             tidy_ai: true,
             hide_secrets: true,
             excluded_apps: Vec::new(),
+            default_apps_added: false,
             open_at_login: true,
             paused_until: 0,
         }

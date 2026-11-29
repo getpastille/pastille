@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {command, type Context, type Press} from '../src/keys.ts';
+import {command, cycle, type Context, type Press} from '../src/keys.ts';
 import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from '../src/selection.ts';
 import {TIPS, isLang, plural, words} from '../src/i18n.ts';
 import {DEFAULT_SETTINGS, allowApp, excludeApp, isPaused, median, normalizeSettings, pauseEnd} from '../src/settings.ts';
@@ -35,6 +35,14 @@ test('keys: ⌘K, ⌘/, ⌘Y, ⌘E, ⌘T and ⌘, open their sheet; the same key
     assert.deepEqual(command(cmd('y'), ctx({overlay: 'preview'})), {kind: 'closeOverlay'});
     assert.equal(command(cmd('y'), ctx({overlay: 'actions'})), null);
     assert.equal(command(press('Enter'), ctx({overlay: 'actions'})), null);
+});
+
+test('keys: ↑ on the first action goes to the last, ↓ on the last goes back to the first', () => {
+    assert.equal(cycle(0, -1, 5), 4);
+    assert.equal(cycle(4, 1, 5), 0);
+    assert.equal(cycle(2, 1, 5), 3);
+    assert.equal(cycle(1, -1, 5), 0);
+    assert.equal(cycle(0, 1, 0), 0, 'an empty list stays at 0');
 });
 
 test('keys: ⌘A selects all, ⌫ deletes, ⌘Z undoes only when there is something to undo', () => {
@@ -113,6 +121,8 @@ test('settings: invalid values fall back; apps are excluded once and allowed aga
     const once = excludeApp(DEFAULT_SETTINGS, safari);
     assert.equal(excludeApp(once, safari), once);
     assert.deepEqual(allowApp(once, safari.bundle).excludedApps, []);
+    assert.equal(DEFAULT_SETTINGS.defaultAppsAdded, false);
+    assert.equal(normalizeSettings({defaultAppsAdded: true}).defaultAppsAdded, true, 'the mark of the protected apps is kept');
     assert.equal(median([]), null);
     assert.equal(median([30, 10, 20]), 20);
 });

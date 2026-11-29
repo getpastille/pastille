@@ -324,3 +324,32 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(host.key(Press(key: "ArrowLeft")))
     #expect(try host.view().overlay == nil)
 }
+
+@MainActor @Test func keepingNothingFromAnAppAlsoForgetsWhatWasKeptAndCanBeUndone() throws {
+    let backend = FakeBackend()
+    let termius = ["name": "Termius", "bundle": "com.termius-dmg.mac"]
+    backend.waiting = [copy("note", ago: 30), copy("ssh key", ago: 20).merging(["app": termius]) { a, _ in a },
+                       copy("host", ago: 10).merging(["app": termius]) { a, _ in a }]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "k", meta: true)))
+    host.setOverlayQuery("keep nothing")
+    guard case .list(_, _, _, _, _, let found) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(found.map(\.label) == ["Keep nothing from Termius"])
+    host.choose(0)
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["note"])
+    let excluded = (backend.settings["excludedApps"] as? [[String: Any]])?.compactMap { $0["bundle"] as? String }
+    #expect(excluded == ["com.termius-dmg.mac"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(items(try host.view()).map(\.title) == ["host", "ssh key", "note"])
+}
+
+@MainActor @Test func anAppPickedInTheSettingsIsExcluded() throws {
+    let backend = FakeBackend()
+    let host = try startedHost(backend)
+    settle()
+    host.exclude(SourceApp(name: "Termius", bundle: "com.termius-dmg.mac"))
+    settle()
+    #expect(try host.settings().settings.captureRules.excluded == ["com.termius-dmg.mac"])
+}

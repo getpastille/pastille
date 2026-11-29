@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The menu bar icon: a click opens the palette, a right click shows the menu; a check for a
-// moment after each paste.
+// The menu bar icon: a click opens the palette, a right click shows the menu (with "don't keep
+// the next copy", Maccy's ⌥⇧-click made visible); a check for a moment after each paste.
 
 import AppKit
 import PastilleKit
@@ -53,6 +53,9 @@ final class StatusItem: NSObject, NSMenuDelegate {
         let words = NativeWords.menu(backend.settings.lang, paused: backend.paused)
         let menu = NSMenu()
         menu.addItem(withTitle: words.open, action: #selector(open), keyEquivalent: "").target = self
+        let skip = menu.addItem(withTitle: words.skipNext, action: #selector(skipNext), keyEquivalent: "")
+        skip.target = self
+        skip.state = backend.skipsNextCopy ? .on : .off
         menu.addItem(withTitle: words.pause, action: #selector(pause), keyEquivalent: "").target = self
         menu.addItem(withTitle: words.settings, action: #selector(settings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
@@ -64,6 +67,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
 
     @objc private func open() { onOpen() }
     @objc private func pause() { backend.togglePause() }
+    @objc private func skipNext() { backend.toggleSkipNextCopy() }
     @objc private func settings() { onSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
 }
