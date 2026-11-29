@@ -66,9 +66,10 @@ final class Backend: HostBackend {
 
     func forgetThumbnails() { thumbnails.removeAllObjects() }
 
+    /// An image of the history, or an image file copied as a file (a capture), read where it lies.
     func thumbnail(_ path: String) -> NSImage? {
         if let cached = thumbnails.object(forKey: path as NSString) { return cached }
-        guard let data = try? store.readPNG(path: path), let image = NSImage(data: data) else { return nil }
+        guard let data = (try? store.readPNG(path: path)) ?? ImageFile.read(path), let image = NSImage(data: data) else { return nil }
         thumbnails.setObject(image, forKey: path as NSString)
         return image
     }

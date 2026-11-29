@@ -91,3 +91,13 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     #expect(p.debugScrollY < 400, "the keyboard brings the focused row into sight")
     _ = host
 }
+
+/// The thumbnail of a capture copied as a file is read where it lies; any other file gives none.
+@MainActor @Test func aThumbnailComesFromTheHistoryOrFromAnImageFile() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pastille-thumb-\(UUID().uuidString)")
+    let backend = try Backend(store: Store(dir: dir, key: nil))
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("PastilleKitTests/Fixtures/ocr-text.png")
+    #expect(backend.thumbnail(fixture.path) != nil)
+    #expect(backend.thumbnail(dir.appendingPathComponent("state.json").path) == nil)
+}

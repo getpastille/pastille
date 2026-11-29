@@ -287,3 +287,19 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     host.hover(1)
     #expect(items(try host.view()).first(where: \.focused)?.title == "b")
 }
+
+/// A capture copied as a file shows as an image: its thumbnail, its larger look, its ⌘Y preview.
+@MainActor @Test func anImageFileCopiedIsShownAsItsImage() throws {
+    let backend = FakeBackend()
+    let host = try startedHost(backend)
+    settle()
+    let now = Date().timeIntervalSince1970 * 1000
+    backend.waiting = [["kind": "file", "text": "notes.pdf", "hash": "f1", "files": ["/Users/me/notes.pdf"], "copiedAt": now - 1000],
+                       ["kind": "file", "text": "CleanShot.png", "hash": "f2", "files": ["/Users/me/CleanShot.png"], "copiedAt": now]]
+    host.emit("clips")
+    settle(0.2)
+    #expect(items(try host.view()).map(\.imagePath) == ["/Users/me/CleanShot.png", nil])
+    #expect(host.key(Press(key: "y", meta: true)))
+    guard case .preview(_, _, _, let imagePath, _, _) = try host.view().overlay else { Issue.record("no preview"); return }
+    #expect(imagePath == "/Users/me/CleanShot.png")
+}

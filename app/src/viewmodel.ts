@@ -9,6 +9,7 @@ import {actionRows, boardRows} from './choices';
 import {MOD, type Palette} from './controller';
 import type {Entry} from './entries';
 import {TIPS, plural, type Words} from './i18n';
+import {shownImage} from './images';
 import {ago, rowDetail, rowTitle, sectionTitle} from './rowtext';
 import type {Item, Tab} from './types';
 
@@ -96,7 +97,7 @@ function itemRow(p: Palette, item: Item, index: number, focused: boolean): ViewR
         type: 'item', index, id: item.id, kind: item.kind, mono: item.kind === 'code', focused,
         marked: p.v.marks.ids.has(item.id),
         title: rowTitle(item, p.settings, p.w), detail: rowDetail(item, p.settings, p.w),
-        ...(item.imagePath ? {imagePath: item.imagePath} : {}),
+        ...(shownImage(item) ? {imagePath: shownImage(item)} : {}),
         ...(seen.swatch ? {swatch: seen.swatch} : {}),
         ...(numberKey(index) ? {number: numberKey(index)} : {}),
     };
@@ -131,7 +132,7 @@ function overlay(p: Palette): ViewOverlay | null {
         const item = v.subject;
         const seen = item ? recognize(item) : {};
         return {kind: 'preview', title: w('preview.title'), keys: `${MOD}Y`,
-            ...(item?.kind === 'image' && item.imagePath ? {imagePath: item.imagePath}
+            ...(item && shownImage(item) ? {imagePath: shownImage(item)}
                 : item?.kind === 'file' ? {files: item.files ?? []} : item ? {text: item.text} : {}),
             ...(seen.swatch ? {swatch: seen.swatch} : {})};
     }

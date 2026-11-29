@@ -48,3 +48,12 @@ import Testing
 @Test func askingForAccessibilityForgetsOnlyThisAppsOwnEntry() {
     #expect(Accessibility.forgetArguments("io.github.perloudo.clipdeck") == ["reset", "Accessibility", "io.github.perloudo.clipdeck"])
 }
+
+@Test func anImageFileIsReadOnlyWhenItIsOne() throws {
+    #expect(ImageFile.read(fixtures.appendingPathComponent("ocr-text.png").path) != nil)
+    let text = FileManager.default.temporaryDirectory.appendingPathComponent("pastille-\(UUID().uuidString).txt")
+    try Data("x".utf8).write(to: text)
+    #expect(ImageFile.read(text.path) == nil, "not an image file")
+    #expect(ImageFile.read("/nowhere/capture.png") == nil, "gone")
+    #expect(ImageFile.read("relative/capture.png") == nil, "not absolute")
+}

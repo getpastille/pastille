@@ -8,6 +8,7 @@ import {expandTemplate} from '@clipdeck/core/template';
 import {joinForPaste, prepareForPaste} from '@clipdeck/core/tidy';
 import {prune} from '@clipdeck/core/retention';
 
+import {imageFileOf} from './images';
 import type {Clip, Item, PasteContent, State} from './types';
 
 const HISTORY_SIZE = 500;
@@ -15,14 +16,11 @@ const HISTORY_SIZE = 500;
 const UNDO_DEPTH = 50;
 const SAVE_DELAY_MS = 400;
 const OCR_LANGS = 'fra+eng';
-/** The image files whose text is read when one is copied as a file (a capture, a Finder copy). */
-const IMAGE_FILE = /\.(png|jpe?g|heic|heif|tiff?|gif|webp|bmp)$/i;
-
 /** What Vision reads in a copy: its image, or the one image file copied; null for anything else. */
 export function ocrSource(item: Item): {command: 'ocr' | 'ocr_file', path: string} | null {
     if (item.kind === 'image' && item.imagePath) return {command: 'ocr', path: item.imagePath};
-    const file = item.kind === 'file' && item.files?.length === 1 ? item.files[0] : undefined;
-    return file && IMAGE_FILE.test(file) ? {command: 'ocr_file', path: file} : null;
+    const file = imageFileOf(item);
+    return file ? {command: 'ocr_file', path: file} : null;
 }
 
 type Listener = () => void;
