@@ -21,8 +21,8 @@ function testKey() {
     return {secret: seed.toString('base64'), pub: pub.toString('base64')};
 }
 
-function run(dmg, version, secret) {
-    return execFileSync(script, [dmg, version], {input: secret, encoding: 'utf8'});
+function run(dmg, version, secret, cwd = undefined) {
+    return execFileSync(script, [dmg, version], {input: secret, encoding: 'utf8', cwd});
 }
 
 test('the feed points at the release .dmg, signed', {skip}, () => {
@@ -44,6 +44,13 @@ test('the feed points at the release .dmg, signed', {skip}, () => {
     const spki = Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(key.pub, 'base64')]);
     const ok = verify(null, readFileSync(dmg), createPublicKey({key: spki, format: 'der', type: 'spki'}), Buffer.from(signature, 'base64'));
     assert.ok(ok, 'the signature does not match the .dmg');
+});
+
+test('a .dmg path relative to where it is run from is found, as in CI', {skip}, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'appcast-'));
+    writeFileSync(join(dir, 'Pastille_1.2.3_universal.dmg'), 'x');
+    const xml = run('Pastille_1.2.3_universal.dmg', '1.2.3', testKey().secret, dir);
+    assert.match(xml, /Pastille_1\.2\.3_universal\.dmg"/);
 });
 
 test('a missing key stops the release instead of shipping an unsigned feed', {skip}, () => {

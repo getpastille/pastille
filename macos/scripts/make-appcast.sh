@@ -5,12 +5,14 @@
 set -euo pipefail
 DMG="${1:?usage: $0 file.dmg version < private-key}"
 VERSION="${2:?usage: $0 file.dmg version < private-key}"
+[[ -f "$DMG" ]] || { echo "error: $DMG not found" >&2; exit 1; }
+# The .dmg is named from where the script is run; the tools from macos/.
+DMG="$(cd "$(dirname "$DMG")" && pwd)/$(basename "$DMG")"
 cd "$(dirname "$0")/.."
 SIGN_UPDATE=.build/artifacts/sparkle/Sparkle/bin/sign_update
 REPO=https://github.com/perloudo/pastille
 
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: version '$VERSION' is not x.y.z" >&2; exit 1; }
-[[ -f "$DMG" ]] || { echo "error: $DMG not found" >&2; exit 1; }
 [[ -x "$SIGN_UPDATE" ]] || { echo "error: $SIGN_UPDATE missing, run swift package resolve" >&2; exit 1; }
 KEY=$(cat)
 [[ -n "$KEY" ]] || { echo "error: no private key on stdin (the SPARKLE_PRIVATE_KEY secret)" >&2; exit 1; }
