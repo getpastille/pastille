@@ -58,7 +58,7 @@ function ago(ts) {
 
 const iconButton = (icon, tip, onClick) => {
     const b = new St.Button({
-        style_class: 'clipdeck-icon-btn', can_focus: true, accessible_name: tip,
+        style_class: 'pastille-icon-btn', can_focus: true, accessible_name: tip,
         child: new St.Icon({icon_name: icon, icon_size: ICON}),
     });
     b.connect('clicked', () => onClick());
@@ -68,44 +68,44 @@ const iconButton = (icon, tip, onClick) => {
 const textButton = (label, onClick, active = false) => {
     const b = new St.Button({
         label, can_focus: true,
-        style_class: `clipdeck-chip${active ? ' active' : ''}`,
+        style_class: `pastille-chip${active ? ' active' : ''}`,
     });
     b.connect('clicked', () => onClick());
     return b;
 };
 
 export const Indicator = GObject.registerClass(
-class ClipdeckIndicator extends PanelMenu.Button {
+class PastilleIndicator extends PanelMenu.Button {
     _init(app) {
-        super._init(0.5, 'Clipdeck');
+        super._init(0.5, 'Pastille');
         this._app = app;
         this._tab = 'history';
         this._filter = 'all';
         this._selected = new Set();
 
-        this._gicon = Gio.icon_new_for_string(`${app.path}/icons/clipdeck-symbolic.svg`);
+        this._gicon = Gio.icon_new_for_string(`${app.path}/icons/pastille-symbolic.svg`);
         this._icon = new St.Icon({gicon: this._gicon, style_class: 'system-status-icon'});
         this.add_child(this._icon);
 
-        this.menu.box.add_style_class_name('clipdeck-menu');
-        const root = new St.BoxLayout({vertical: true, style_class: 'clipdeck-root'});
+        this.menu.box.add_style_class_name('pastille-menu');
+        const root = new St.BoxLayout({vertical: true, style_class: 'pastille-root'});
         this.menu.box.add_child(root);
 
-        const header = new St.BoxLayout({style_class: 'clipdeck-header'});
-        header.add_child(new St.Icon({gicon: this._gicon, icon_size: 28, style_class: 'clipdeck-logo'}));
+        const header = new St.BoxLayout({style_class: 'pastille-header'});
+        header.add_child(new St.Icon({gicon: this._gicon, icon_size: 28, style_class: 'pastille-logo'}));
         const titles = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        titles.add_child(new St.Label({text: 'Clipdeck', style_class: 'clipdeck-title'}));
-        this._subtitle = new St.Label({text: '', style_class: 'clipdeck-subtitle'});
+        titles.add_child(new St.Label({text: 'Pastille', style_class: 'pastille-title'}));
+        this._subtitle = new St.Label({text: '', style_class: 'pastille-subtitle'});
         titles.add_child(this._subtitle);
         header.add_child(titles);
-        this._kbdHint = new St.Label({text: '', style_class: 'clipdeck-kbd', y_align: Clutter.ActorAlign.CENTER});
+        this._kbdHint = new St.Label({text: '', style_class: 'pastille-kbd', y_align: Clutter.ActorAlign.CENTER});
         header.add_child(this._kbdHint);
         root.add_child(header);
 
         this._search = new St.Entry({
             hint_text: 'Rechercher… (texte, images, liens, fichiers)',
-            can_focus: true, style_class: 'clipdeck-search',
-            primary_icon: new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'clipdeck-search-icon'}),
+            can_focus: true, style_class: 'pastille-search',
+            primary_icon: new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'pastille-search-icon'}),
         });
         this._search.clutter_text.connect('text-changed', () => {
             this._selected.clear();
@@ -121,25 +121,25 @@ class ClipdeckIndicator extends PanelMenu.Button {
         });
         root.add_child(this._search);
 
-        this._tabs = new St.BoxLayout({style_class: 'clipdeck-tabs', x_expand: true});
+        this._tabs = new St.BoxLayout({style_class: 'pastille-tabs', x_expand: true});
         root.add_child(this._tabs);
-        this._toolbar = new St.BoxLayout({style_class: 'clipdeck-toolbar'});
+        this._toolbar = new St.BoxLayout({style_class: 'pastille-toolbar'});
         root.add_child(this._toolbar);
 
-        this._list = new St.BoxLayout({vertical: true, style_class: 'clipdeck-list'});
+        this._list = new St.BoxLayout({vertical: true, style_class: 'pastille-list'});
         this._scroll = new St.ScrollView({
-            style_class: 'clipdeck-scroll', overlay_scrollbars: true,
+            style_class: 'pastille-scroll', overlay_scrollbars: true,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC,
             child: this._list,
         });
         root.add_child(this._scroll);
 
-        this._keys = new St.Label({style_class: 'clipdeck-keys', x_align: Clutter.ActorAlign.CENTER});
+        this._keys = new St.Label({style_class: 'pastille-keys', x_align: Clutter.ActorAlign.CENTER});
         this._keys.clutter_text.line_wrap = true;
         this._keys.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         this._keys.clutter_text.line_alignment = Pango.Alignment.CENTER;
         root.add_child(this._keys);
-        this._footer = new St.BoxLayout({style_class: 'clipdeck-footer'});
+        this._footer = new St.BoxLayout({style_class: 'pastille-footer'});
         root.add_child(this._footer);
 
         // Le PopupMenuManager ferme le menu sur Échap en phase de capture ;
@@ -345,9 +345,9 @@ class ClipdeckIndicator extends PanelMenu.Button {
 
     setPaused(paused) {
         if (paused)
-            this._icon.add_style_class_name('clipdeck-paused');
+            this._icon.add_style_class_name('pastille-paused');
         else
-            this._icon.remove_style_class_name('clipdeck-paused');
+            this._icon.remove_style_class_name('pastille-paused');
     }
 
     refresh() {
@@ -405,7 +405,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
         const tab = (label, key) => {
             const b = new St.Button({
                 label, x_expand: true, can_focus: true,
-                style_class: `clipdeck-tab${this._tab === key ? ' active' : ''}`,
+                style_class: `pastille-tab${this._tab === key ? ' active' : ''}`,
             });
             b.connect('clicked', () => this._setTab(key));
             this._tabs.add_child(b);
@@ -453,21 +453,21 @@ class ClipdeckIndicator extends PanelMenu.Button {
 
     _renderBoards(state) {
         const active = this._app.activeBoard();
-        const boards = new St.BoxLayout({vertical: true, style_class: 'clipdeck-boards'});
-        boards.add_child(new St.Label({text: 'TABLEAUX', style_class: 'clipdeck-section'}));
+        const boards = new St.BoxLayout({vertical: true, style_class: 'pastille-boards'});
+        boards.add_child(new St.Label({text: 'TABLEAUX', style_class: 'pastille-section'}));
         for (const board of state.boards) {
-            const content = new St.BoxLayout({style_class: 'clipdeck-board-row-content', x_expand: true});
+            const content = new St.BoxLayout({style_class: 'pastille-board-row-content', x_expand: true});
             content.add_child(new St.Icon({icon_name: 'view-pin-symbolic', icon_size: ICON}));
             content.add_child(new St.Label({text: board.name, x_expand: true}));
-            content.add_child(new St.Label({text: String(board.items.length), style_class: 'clipdeck-board-count'}));
+            content.add_child(new St.Label({text: String(board.items.length), style_class: 'pastille-board-count'}));
             const b = new St.Button({
                 child: content, x_expand: true, x_align: Clutter.ActorAlign.FILL, can_focus: true,
-                style_class: `clipdeck-board-row${board.id === active.id ? ' active' : ''}`,
+                style_class: `pastille-board-row${board.id === active.id ? ' active' : ''}`,
             });
             b.connect('clicked', () => this._app.setActiveBoard(board.id));
             boards.add_child(b);
         }
-        const add = new St.Entry({hint_text: '+ Nouveau tableau…', style_class: 'clipdeck-mini-entry', can_focus: true});
+        const add = new St.Entry({hint_text: '+ Nouveau tableau…', style_class: 'pastille-mini-entry', can_focus: true});
         add.clutter_text.connect('activate', () => {
             if (add.text.trim())
                 this._app.addBoard(add.text.trim());
@@ -476,10 +476,10 @@ class ClipdeckIndicator extends PanelMenu.Button {
         this._list.add_child(boards);
         this._section(active.name);
 
-        const actions = new St.BoxLayout({style_class: 'clipdeck-board-actions'});
+        const actions = new St.BoxLayout({style_class: 'pastille-board-actions'});
         const snippet = new St.Entry({
             hint_text: 'Snippet… {{date}} {{time}} {{clipboard}}',
-            x_expand: true, style_class: 'clipdeck-mini-entry', can_focus: true,
+            x_expand: true, style_class: 'pastille-mini-entry', can_focus: true,
         });
         snippet.clutter_text.connect('activate', () => {
             if (snippet.text.trim())
@@ -487,7 +487,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
         });
         actions.add_child(snippet);
         actions.add_child(iconButton('document-send-symbolic', 'Exporter / partager ce tableau', () => this._app.exportBoard(active)));
-        actions.add_child(iconButton('document-open-symbolic', 'Importer les tableaux de Documents/Clipdeck/inbox', () => this._app.importInbox()));
+        actions.add_child(iconButton('document-open-symbolic', 'Importer les tableaux de Documents/Pastille/inbox', () => this._app.importInbox()));
         actions.add_child(iconButton('user-trash-symbolic', 'Supprimer ce tableau', () => this._app.removeBoard(active.id)));
         this._list.add_child(actions);
 
@@ -506,7 +506,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
     _renderStack(state) {
         this._toolbar.add_child(new St.Label({
             text: `Coller le suivant : ${this._app.stackShortcut()}`,
-            style_class: 'clipdeck-hint', y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'pastille-hint', y_align: Clutter.ActorAlign.CENTER,
         }));
         this._toolbar.add_child(textButton('Vider', () => this._app.clearStack()));
         this._shown = state.stack;
@@ -548,11 +548,11 @@ class ClipdeckIndicator extends PanelMenu.Button {
     }
 
     _empty(icon, title, text) {
-        const box = new St.BoxLayout({vertical: true, style_class: 'clipdeck-empty', x_expand: true});
-        box.add_child(new St.Icon({icon_name: icon, icon_size: 48, style_class: 'clipdeck-empty-icon',
+        const box = new St.BoxLayout({vertical: true, style_class: 'pastille-empty', x_expand: true});
+        box.add_child(new St.Icon({icon_name: icon, icon_size: 48, style_class: 'pastille-empty-icon',
             x_align: Clutter.ActorAlign.CENTER}));
-        box.add_child(new St.Label({text: title, style_class: 'clipdeck-empty-title', x_align: Clutter.ActorAlign.CENTER}));
-        const label = new St.Label({text, style_class: 'clipdeck-empty-text', x_align: Clutter.ActorAlign.CENTER});
+        box.add_child(new St.Label({text: title, style_class: 'pastille-empty-title', x_align: Clutter.ActorAlign.CENTER}));
+        const label = new St.Label({text, style_class: 'pastille-empty-text', x_align: Clutter.ActorAlign.CENTER});
         label.clutter_text.line_wrap = true;
         label.clutter_text.line_alignment = Pango.Alignment.CENTER;
         box.add_child(label);
@@ -560,7 +560,7 @@ class ClipdeckIndicator extends PanelMenu.Button {
     }
 
     _section(text) {
-        this._list.add_child(new St.Label({text: text.toUpperCase(), style_class: 'clipdeck-section'}));
+        this._list.add_child(new St.Label({text: text.toUpperCase(), style_class: 'pastille-section'}));
     }
 
     _activate(item) {
@@ -606,24 +606,24 @@ class ClipdeckIndicator extends PanelMenu.Button {
 
     _row(item, buttons) {
         const index = this._rows.length;
-        const row = new St.BoxLayout({style_class: 'clipdeck-row', track_hover: true, reactive: true});
-        const actions = new St.BoxLayout({style_class: 'clipdeck-row-actions', y_align: Clutter.ActorAlign.CENTER});
-        const content = new St.BoxLayout({style_class: 'clipdeck-row-content', x_expand: true});
+        const row = new St.BoxLayout({style_class: 'pastille-row', track_hover: true, reactive: true});
+        const actions = new St.BoxLayout({style_class: 'pastille-row-actions', y_align: Clutter.ActorAlign.CENTER});
+        const content = new St.BoxLayout({style_class: 'pastille-row-content', x_expand: true});
         if (item.kind === 'image' && item.imagePath) {
             content.add_child(new St.Icon({
                 gicon: Gio.FileIcon.new(Gio.File.new_for_path(item.imagePath)),
-                icon_size: 48, style_class: 'clipdeck-thumb', y_align: Clutter.ActorAlign.CENTER,
+                icon_size: 48, style_class: 'pastille-thumb', y_align: Clutter.ActorAlign.CENTER,
             }));
         } else {
             content.add_child(new St.Bin({
-                style_class: `clipdeck-badge kind-${item.kind}`, y_align: Clutter.ActorAlign.CENTER,
+                style_class: `pastille-badge kind-${item.kind}`, y_align: Clutter.ActorAlign.CENTER,
                 child: new St.Icon({icon_name: KIND_ICONS[item.kind] ?? KIND_ICONS.text, icon_size: 20}),
             }));
         }
         const texts = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const label = new St.Label({
             text: preview(item).slice(0, 300),
-            style_class: item.kind === 'code' ? 'clipdeck-preview mono' : 'clipdeck-preview',
+            style_class: item.kind === 'code' ? 'pastille-preview mono' : 'pastille-preview',
         });
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         texts.add_child(label);
@@ -632,16 +632,16 @@ class ClipdeckIndicator extends PanelMenu.Button {
             meta.push('texte lu');
         if (item.starred)
             meta.push('★ gardé');
-        texts.add_child(new St.Label({text: meta.join('  ·  '), style_class: 'clipdeck-meta'}));
+        texts.add_child(new St.Label({text: meta.join('  ·  '), style_class: 'pastille-meta'}));
         content.add_child(texts);
         if (index < DIGITS.length) {
             content.add_child(new St.Label({
-                text: `Ctrl+${index + 1}`, style_class: 'clipdeck-num', y_align: Clutter.ActorAlign.CENTER,
+                text: `Ctrl+${index + 1}`, style_class: 'pastille-num', y_align: Clutter.ActorAlign.CENTER,
             }));
         }
         const main = new St.Button({
             child: content, x_expand: true, x_align: Clutter.ActorAlign.FILL, can_focus: true,
-            style_class: 'clipdeck-row-main',
+            style_class: 'pastille-row-main',
         });
         main.connect('clicked', () => {
             const mods = global.get_pointer()[2];

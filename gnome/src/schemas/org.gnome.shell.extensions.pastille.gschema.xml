@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.clipdeck" path="/org/gnome/shell/extensions/clipdeck/">
+  <schema id="org.gnome.shell.extensions.pastille" path="/org/gnome/shell/extensions/pastille/">
     <key name="history-size" type="i">
       <default>300</default>
       <range min="20" max="5000"/>
@@ -24,7 +24,7 @@
     </key>
     <key name="toggle-menu" type="as">
       <default><![CDATA[['<Control>p']]]></default>
-      <summary>Ouvrir Clipdeck</summary>
+      <summary>Ouvrir Pastille</summary>
     </key>
     <key name="paste-next-in-stack" type="as">
       <default><![CDATA[['<Super><Shift>b']]]></default>

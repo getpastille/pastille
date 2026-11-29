@@ -1,4 +1,4 @@
-// Clipdeck : historique du presse-papier, tableaux de snippets, pile de collage.
+// Pastille : historique du presse-papier, tableaux de snippets, pile de collage.
 // Tout reste sur la machine (OCR via tesseract local).
 
 import GLib from 'gi://GLib';
@@ -29,7 +29,7 @@ function prettyAccel(accel) {
 const count = list => list.length === 1 ? '1 élément' : `${list.length} éléments`;
 const plural = list => list.length > 1 ? 's' : '';
 
-export default class ClipdeckExtension extends Extension {
+export default class PastilleExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._storage = new Storage();
@@ -84,7 +84,7 @@ export default class ClipdeckExtension extends Extension {
         try {
             data = await readClipboard();
         } catch (e) {
-            logError(e, 'Clipdeck: lecture du presse-papier');
+            logError(e, 'Pastille: lecture du presse-papier');
             return;
         }
         // Le contenu a encore changé pendant la lecture, ou l'extension est coupée.
@@ -130,7 +130,7 @@ export default class ClipdeckExtension extends Extension {
         const target = id ?? this.state.stack[0]?.id;
         const item = this.state.stack.find(i => i.id === target);
         if (!item) {
-            Main.notify('Clipdeck', 'La pile de collage est vide.');
+            Main.notify('Pastille', 'La pile de collage est vide.');
             return;
         }
         this._update(M.removeFromStack(this.state, item.id));
@@ -212,7 +212,7 @@ export default class ClipdeckExtension extends Extension {
 
     _feedback(text) {
         if (!this._indicator.flash(text))
-            Main.notify('Clipdeck', text);
+            Main.notify('Pastille', text);
     }
 
     removeFromStack(ids) {
@@ -226,10 +226,10 @@ export default class ClipdeckExtension extends Extension {
     exportBoard(board) {
         try {
             const path = this._storage.exportBoardToFile(board);
-            Main.notify('Clipdeck', `Tableau exporté : ${path}`);
+            Main.notify('Pastille', `Tableau exporté : ${path}`);
         } catch (e) {
-            logError(e, 'Clipdeck: export');
-            Main.notify('Clipdeck', `Échec de l’export : ${e.message}`);
+            logError(e, 'Pastille: export');
+            Main.notify('Pastille', `Échec de l’export : ${e.message}`);
         }
     }
 
@@ -238,11 +238,11 @@ export default class ClipdeckExtension extends Extension {
         try {
             files = this._storage.takeInbox();
         } catch (e) {
-            Main.notify('Clipdeck', `Import impossible : ${e.message}`);
+            Main.notify('Pastille', `Import impossible : ${e.message}`);
             return;
         }
         if (files.length === 0) {
-            Main.notify('Clipdeck', `Déposez des fichiers .clipdeck.json dans ${this._storage.shareDir()}/inbox`);
+            Main.notify('Pastille', `Déposez des fichiers .pastille.json dans ${this._storage.shareDir()}/inbox`);
             return;
         }
         let state = this.state;
@@ -257,7 +257,7 @@ export default class ClipdeckExtension extends Extension {
             }
         });
         this._update(state);
-        Main.notify('Clipdeck', report.join('\n'));
+        Main.notify('Pastille', report.join('\n'));
     }
 
     togglePause() {

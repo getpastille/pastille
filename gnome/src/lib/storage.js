@@ -1,4 +1,4 @@
-// Persistance locale : ~/.local/share/clipdeck/{state.json,images/}.
+// Persistance locale : ~/.local/share/pastille/{state.json,images/}.
 // Rien ne quitte la machine.
 
 import Gio from 'gi://Gio';
@@ -7,10 +7,49 @@ import GLib from 'gi://GLib';
 import {loadState, referencedImages, exportBoard} from './core/model.js';
 
 const SAVE_DELAY_MS = 400;
+/** Le premier nom de l'extension, dont les dossiers sont repris une fois. */
+const LEGACY_NAME = 'clipdeck';
+
+const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
+
+/** Renomme `legacy` en `dir`, une seule fois : jamais quand `dir` existe déjà. Vrai s'il a été repris. */
+function adopt(legacy, dir) {
+    if (!exists(legacy) || exists(dir))
+        return false;
+    try {
+        Gio.File.new_for_path(legacy).move(Gio.File.new_for_path(dir), Gio.FileCopyFlags.NONE, null, null);
+        return true;
+    } catch (e) {
+        logError(e, `Pastille: reprise de ${legacy}`);
+        return false;
+    }
+}
+
+/**
+ * L'historique nomme ses images par leur chemin complet : après la reprise, les chemins de
+ * l'ancien dossier pointent dans le nouveau. Sans cela, le ménage des images les effacerait.
+ */
+function rehomeImages(dir, legacy) {
+    const path = GLib.build_filenamev([dir, 'state.json']);
+    if (!exists(path))
+        return;
+    try {
+        const [, bytes] = GLib.file_get_contents(path);
+        const oldImages = `${GLib.build_filenamev([legacy, 'images'])}/`;
+        const newImages = `${GLib.build_filenamev([dir, 'images'])}/`;
+        const text = new TextDecoder().decode(bytes).split(oldImages).join(newImages);
+        GLib.file_set_contents(path, text);
+    } catch (e) {
+        logError(e, 'Pastille: chemins des images repris');
+    }
+}
 
 export class Storage {
     constructor() {
-        this.dir = GLib.build_filenamev([GLib.get_user_data_dir(), 'clipdeck']);
+        this.dir = GLib.build_filenamev([GLib.get_user_data_dir(), 'pastille']);
+        const legacy = GLib.build_filenamev([GLib.get_user_data_dir(), LEGACY_NAME]);
+        if (adopt(legacy, this.dir))
+            rehomeImages(this.dir, legacy);
         this.imagesDir = GLib.build_filenamev([this.dir, 'images']);
         GLib.mkdir_with_parents(this.imagesDir, 0o700);
         this._file = Gio.File.new_for_path(GLib.build_filenamev([this.dir, 'state.json']));
@@ -49,7 +88,7 @@ export class Storage {
             this._file.replace_contents(data, null, false,
                 Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
         } catch (e) {
-            logError(e, 'Clipdeck: échec de sauvegarde');
+            logError(e, 'Pastille: échec de sauvegarde');
         }
         this._collectImages(state);
     }
@@ -88,7 +127,7 @@ export class Storage {
             }
             en.close(null);
         } catch (e) {
-            logError(e, 'Clipdeck: ménage des images');
+            logError(e, 'Pastille: ménage des images');
         }
     }
 
@@ -97,7 +136,8 @@ export class Storage {
     shareDir() {
         const docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) ??
             GLib.get_home_dir();
-        const dir = GLib.build_filenamev([docs, 'Clipdeck']);
+        const dir = GLib.build_filenamev([docs, 'Pastille']);
+        adopt(GLib.build_filenamev([docs, 'Clipdeck']), dir);
         GLib.mkdir_with_parents(GLib.build_filenamev([dir, 'inbox', 'importés']), 0o755);
         return dir;
     }
@@ -110,7 +150,7 @@ export class Storage {
             return img ? {...item, imageBase64: GLib.base64_encode(img)} : item;
         });
         const safe = board.name.replace(/[^\p{L}\p{N} _-]/gu, '_').trim() || 'tableau';
-        const path = GLib.build_filenamev([this.shareDir(), `${safe}.clipdeck.json`]);
+        const path = GLib.build_filenamev([this.shareDir(), `${safe}.pastille.json`]);
         GLib.file_set_contents(path, JSON.stringify(data, null, 2));
         return path;
     }

@@ -12,7 +12,7 @@ function shortcutRow(settings, key, title) {
     return row;
 }
 
-export default class ClipdeckPreferences extends ExtensionPreferences {
+export default class PastillePreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage();
@@ -55,7 +55,7 @@ export default class ClipdeckPreferences extends ExtensionPreferences {
             title: 'Raccourcis',
             description: 'Format GTK, ex. <Super><Shift>v',
         });
-        keys.add(shortcutRow(settings, 'toggle-menu', 'Ouvrir Clipdeck'));
+        keys.add(shortcutRow(settings, 'toggle-menu', 'Ouvrir Pastille'));
         keys.add(shortcutRow(settings, 'paste-next-in-stack', 'Coller le suivant de la pile'));
         page.add(keys);
 

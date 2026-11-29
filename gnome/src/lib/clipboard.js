@@ -29,7 +29,7 @@ const getContent = mime => new Promise(resolve =>
         try {
             resolve(bytes && bytes.get_size() > 0 ? new Uint8Array(bytes.toArray()) : null);
         } catch (e) {
-            logError(e, `Clipdeck: lecture ${mime}`);
+            logError(e, `Pastille: lecture ${mime}`);
             resolve(null);
         }
     }));
@@ -72,7 +72,7 @@ export async function readClipboard() {
     return {kind: classify({text}), text, hash: sha(new TextEncoder().encode(text))};
 }
 
-/** Remplit le presse-papier avec un élément de Clipdeck. */
+/** Remplit le presse-papier avec un élément de Pastille. */
 export function writeClipboard(item, readImage, textOverride) {
     if (item.kind === 'image' && item.imagePath) {
         const data = readImage(item.imagePath);

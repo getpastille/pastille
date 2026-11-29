@@ -40,7 +40,8 @@ cloud: your copies never leave your Mac, and the history on disk is encrypted.
   one-time codes are hidden or forgotten on their own.
 - **It's yours.** MIT licensed, no network requests, no telemetry. Read the code, change it, share it.
 
-Pastille was first published as Clipdeck. The GNOME extension keeps that name.
+Pastille was first published as Clipdeck. The Mac app and the GNOME extension take their history
+and settings along the first time they start under the new name.
 
 ## What it does
 
@@ -281,8 +282,8 @@ configuration; otherwise it rewrites your real dconf database:
 ```bash
 gnome/build.sh
 export XDG_CONFIG_HOME=$(mktemp -d) XDG_DATA_HOME=$(mktemp -d) GSETTINGS_BACKEND=keyfile
-mkdir -p $XDG_DATA_HOME/gnome-shell/extensions && cp -r gnome/dist/clipdeck@perloudo.github.io $_/
-dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[\"clipdeck@perloudo.github.io\"]";
+mkdir -p $XDG_DATA_HOME/gnome-shell/extensions && cp -r gnome/dist/pastille@perloudo.github.io $_/
+dbus-run-session -- bash -c 'gsettings set org.gnome.shell enabled-extensions "[\"pastille@perloudo.github.io\"]";
   gnome-shell --nested --wayland'
 ```
 
