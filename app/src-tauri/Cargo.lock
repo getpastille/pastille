@@ -2994,7 +2994,7 @@ dependencies = [
 
 [[package]]
 name = "pastille"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "arboard",
  "chacha20poly1305",
