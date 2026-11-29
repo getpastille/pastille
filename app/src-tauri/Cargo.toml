@@ -1,6 +1,6 @@
 [package]
 name = "pastille"
-version = "0.5.2"
+version = "0.5.3"
 description = "Pastille: clipboard history and boards, kept on the machine"
 license = "MIT"
 edition = "2021"
