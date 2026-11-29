@@ -25,8 +25,10 @@ export interface Context {
     typingElsewhere: boolean;
     /** The search field is empty, so ⌫ has no character to erase. */
     queryEmpty: boolean;
-    /** Some text of the search field is selected, so ⌘C and ⌘A belong to it. */
+    /** Some text of the search field is selected, so ⌘C belongs to it. */
     queryTextSelected: boolean;
+    /** All the text of the search field is selected: a further ⌘A selects the copies. */
+    queryAllSelected: boolean;
     hasMarks: boolean;
     overlay: Overlay | null;
     /** The open overlay's field is empty, so ← has no caret to move there. */
@@ -77,7 +79,8 @@ function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command
     if (/^[1-9]$/.test(key)) return {kind: 'pasteNth', index: Number(key) - 1};
     if (TOGGLES[key]) return {kind: 'open', overlay: TOGGLES[key]};
     switch (key) {
-    case 'a': return c.queryTextSelected && !c.hasMarks ? null : {kind: 'selectAll'};
+    // ⌘A selects the typed text first, so a search is fixed at once; then the copies.
+    case 'a': return !c.queryEmpty && !c.queryAllSelected ? null : {kind: 'selectAll'};
     case 'c': return c.queryTextSelected ? null : {kind: 'copy'};
     case 'z': return c.canUndo ? {kind: 'undo'} : null;
     case 's': return {kind: 'keep'};

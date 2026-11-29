@@ -60,6 +60,15 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     func debugHover(_ index: Int) { pointed(at: index) }
     var debugPeeked: String? { peeked }
     func debugKey(_ press: Press) -> Bool { send(press) }
+    func debugEdit(_ event: NSEvent) -> Bool { edit(event) }
+    /// The search field holding `text`, with the keyboard in it, as after typing.
+    func debugType(_ text: String) -> NSText? {
+        search.stringValue = text
+        host.setQuery(text)
+        panel.makeFirstResponder(search)
+        (search.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
+        return search.currentEditor()
+    }
     var debugScrollY: CGFloat {
         get { list.contentView.bounds.origin.y }
         set { list.contentView.scroll(to: NSPoint(x: 0, y: newValue)); list.reflectScrolledClipView(list.contentView) }
@@ -195,7 +204,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         if keyMonitor == nil {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self, event.window === self.panel else { return event }
-                return self.key(event) ? nil : event
+                return self.key(event) || self.edit(event) ? nil : event
             }
         }
         host.emit("opened", ["at": (Date().timeIntervalSince1970 * 1000).rounded()])
@@ -399,14 +408,28 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         return send(press)
     }
 
+    /// ⌘A, ⌘C, ⌘X, ⌘V, ⌘Z, ⇧⌘Z in a text field: without an Edit menu, the field never gets them
+    /// unless they are handed to it. True when a field took the action.
+    private func edit(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard let action = TextEditing.action(key: event.charactersIgnoringModifiers ?? "", command: flags.contains(.command),
+                                              shift: flags.contains(.shift), option: flags.contains(.option),
+                                              control: flags.contains(.control)),
+              let field = panel.firstResponder as? NSText else { return false }
+        return field.tryToPerform(action, with: nil)
+    }
+
     /// A key moves the focus where the list must follow it.
     private func send(_ press: Press) -> Bool {
         let editor = search.currentEditor()
         let inSearch = panel.firstResponder === editor
-        let selected = inSearch && (editor?.selectedRange.length ?? 0) > 0
+        let range = editor?.selectedRange ?? NSRange(location: 0, length: 0)
+        let selected = inSearch && range.length > 0
+        let all = selected && range.location == 0 && range.length == search.stringValue.utf16.count
         list.followsFocus = true
         peekFollowsKeys = press.key == "ArrowUp" || press.key == "ArrowDown"
-        return host.key(press, typingElsewhere: boardBar.isTyping(in: panel), queryTextSelected: selected)
+        return host.key(press, typingElsewhere: boardBar.isTyping(in: panel), queryTextSelected: selected,
+                        queryAllSelected: all)
     }
 
     /// The name KeyboardEvent.key gives the key.

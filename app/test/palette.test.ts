@@ -9,7 +9,7 @@ import {flatten, historySections, itemsOf} from '../src/entries.ts';
 import {imageTitle} from '../src/titles.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
-    typingElsewhere: false, queryEmpty: true, queryTextSelected: false,
+    typingElsewhere: false, queryEmpty: true, queryTextSelected: false, queryAllSelected: false,
     hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, onBoards: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
@@ -57,9 +57,27 @@ test('keys: the search field keeps its own editing keys', () => {
     assert.equal(command(press('Backspace'), ctx({queryEmpty: false})), null);
     assert.deepEqual(command(press('Backspace'), ctx({queryEmpty: false, hasMarks: true})), {kind: 'delete'});
     assert.equal(command(cmd('c'), ctx({queryTextSelected: true})), null);
-    assert.equal(command(cmd('a'), ctx({queryTextSelected: true})), null);
+    assert.equal(command(cmd('a'), ctx({queryEmpty: false, queryTextSelected: true})), null);
     assert.equal(command(press('ArrowRight'), ctx({queryEmpty: false})), null);
     assert.equal(command(press('x'), ctx()), null);
+});
+
+test('keys: ⌘A selects the typed text first, then the copies', () => {
+    // Something typed, the caret in it: ⌘A belongs to the field, to fix the search at once.
+    assert.equal(command(cmd('a'), ctx({queryEmpty: false})), null);
+    assert.equal(command(cmd('a'), ctx({queryEmpty: false, hasMarks: true})), null);
+    // All of it already selected: a second ⌘A selects every copy shown.
+    assert.deepEqual(command(cmd('a'), ctx({queryEmpty: false, queryTextSelected: true, queryAllSelected: true})), {kind: 'selectAll'});
+    // Nothing typed: ⌘A selects the copies, as before.
+    assert.deepEqual(command(cmd('a'), ctx()), {kind: 'selectAll'});
+});
+
+test('keys: ⌘X, ⌘V and ⇧⌘Z are always the field’s', () => {
+    for (const c of [ctx(), ctx({queryEmpty: false}), ctx({hasMarks: true})]) {
+        assert.equal(command(cmd('x'), c), null);
+        assert.equal(command(cmd('v'), c), null);
+        assert.equal(command(cmd('z', {shift: true}), c), null);
+    }
 });
 
 test('keys: → and ← do nothing in History; ⌘ is the modifier, Ctrl alone is not', () => {

@@ -72,6 +72,24 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     #expect(p.debugOverlayContent === before)
 }
 
+/// A ⌘ key event, as AppKit would deliver it to the palette.
+@MainActor func commandKey(_ char: String) -> NSEvent {
+    NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+                     context: nil, characters: char, charactersIgnoringModifiers: char, isARepeat: false, keyCode: 0)!
+}
+
+/// Something typed in the search: ⌘A is not the palette's, and the field selects all of it, so the
+/// search can be fixed at once. A second ⌘A, with all the text selected, selects the copies.
+/// (⌘C, ⌘X, ⌘V go the same way, but would touch the real clipboard: not tested here.)
+@MainActor @Test func commandASelectsTheTypedSearch() throws {
+    let (p, _) = try hiddenPalette(count: 20)
+    let field = try #require(p.debugType("facture"))
+    #expect(!p.debugKey(Press(key: "a", meta: true)), "the first ⌘A belongs to the field")
+    #expect(p.debugEdit(commandKey("a")))
+    #expect(field.selectedRange == NSRange(location: 0, length: 7))
+    #expect(p.debugKey(Press(key: "a", meta: true)), "the second ⌘A selects the copies")
+}
+
 /// ⌘Y on a tall capture: the image fits the palette, which keeps its size.
 @MainActor @Test func aLargeImagePreviewKeepsThePaletteSize() throws {
     let (p, host) = try hiddenPalette(count: 1)
