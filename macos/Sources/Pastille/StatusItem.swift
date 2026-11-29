@@ -8,13 +8,15 @@ import PastilleKit
 final class StatusItem: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let backend: Backend
+    private let updater: Updater?
     var onOpen: () -> Void = {}
     var onSettings: () -> Void = {}
     /// The menu is about to show: the palette, which floats above menus, closes first.
     var onMenu: () -> Void = {}
 
-    init(backend: Backend) {
+    init(backend: Backend, updater: Updater?) {
         self.backend = backend
+        self.updater = updater
         super.init()
         item.button?.image = StatusItem.glyph("tray")
         item.button?.target = self
@@ -57,6 +59,9 @@ final class StatusItem: NSObject, NSMenuDelegate {
         skip.target = self
         skip.state = backend.skipsNextCopy ? .on : .off
         menu.addItem(withTitle: words.pause, action: #selector(pause), keyEquivalent: "").target = self
+        if updater != nil {
+            menu.addItem(withTitle: words.update, action: #selector(checkForUpdates), keyEquivalent: "").target = self
+        }
         menu.addItem(withTitle: words.settings, action: #selector(settings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: words.quit, action: #selector(quit), keyEquivalent: "q").target = self
@@ -69,5 +74,6 @@ final class StatusItem: NSObject, NSMenuDelegate {
     @objc private func pause() { backend.togglePause() }
     @objc private func skipNext() { backend.toggleSkipNextCopy() }
     @objc private func settings() { onSettings() }
+    @objc private func checkForUpdates() { updater?.checkNow() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

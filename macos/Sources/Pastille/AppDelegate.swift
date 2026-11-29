@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey!
     private var shortcut = ""
     private var poller: Timer?
+    private let updater = Updater.make()
 
     /// The history key is read away from the main thread: macOS may ask for the keychain, and the
     /// app must not freeze while the question waits for an answer.
@@ -45,8 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         host = try PaletteHost(script: String(contentsOf: script, encoding: .utf8), backend: backend)
         backend.host = host
-        status = StatusItem(backend: backend)
-        settingsWindow = SettingsWindow(host: host)
+        status = StatusItem(backend: backend, updater: updater)
+        settingsWindow = SettingsWindow(host: host, updater: updater)
         hotKey = HotKey { [weak self] in self?.toggle() }
 
         backend.onRedraw = { [weak self] in self?.palette?.setNeedsRender() }

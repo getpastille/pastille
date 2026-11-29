@@ -37,7 +37,7 @@ cloud: your copies never leave your Mac, and the history on disk is encrypted.
   formatting stays when you want it (`⌥↵` when you don't).
 - **It keeps your secrets out of sight.** Password managers, API keys, IBANs, card numbers and
   one-time codes are hidden or forgotten on their own.
-- **It's yours.** MIT licensed, no network requests, no telemetry. Read the code, change it, share it.
+- **It's yours.** MIT licensed, no telemetry, and no network requests but the update check you agree to. Read the code, change it, share it.
 
 ## What it does
 
@@ -115,7 +115,9 @@ chose to keep stay put. `⌘K` opens short: rare and destructive actions show up
   until you say otherwise.
 - Need a moment off the record? Pause for an hour from `⌘K` or the menu bar; type *pause* in `⌘K`
   for 5 minutes or until tomorrow. Recording picks up again by itself.
-- The history and the images are encrypted on disk, and Pastille makes no network requests at all.
+- The history and the images are encrypted on disk. The only network request Pastille makes is the
+  update check, once a day, if you said yes when it asked (Settings can change that answer): it reads
+  the latest release's `appcast.xml` on GitHub and sends nothing about you or your copies.
 
 ## Install
 
@@ -128,7 +130,9 @@ to open it. Open System Settings → Privacy & Security and click "Open Anyway",
 `xattr -dr com.apple.quarantine /Applications/Pastille.app`. Release builds are signed ad hoc, so
 after each update macOS asks once more for the keychain (choose "Always Allow") and the
 Accessibility permission (see below) has to be given again. It replaces an earlier Pastille and
-keeps its history.
+keeps its history. From then on, Pastille updates itself: the second time it starts, it asks whether
+to check for updates, and "Check for Updates…" in the menu bar menu looks right away. An update is
+installed only if it carries the project's EdDSA signature.
 
 Or build from source with Node.js 22 and the Xcode command line tools:
 

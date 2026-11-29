@@ -1,7 +1,9 @@
 name: Release
 
-# Builds the native Pastille.app (macos/, Apple silicon + Intel) and its .dmg, and attaches it to a
-# draft GitHub release named after the version in app/src-tauri/tauri.conf.json.
+# Builds the native Pastille.app (macos/, Apple silicon + Intel) and its .dmg, signs the .dmg for
+# Sparkle (secret SPARKLE_PRIVATE_KEY), and attaches both with appcast.xml to a draft GitHub release
+# named after the version in app/src-tauri/tauri.conf.json. Publishing the draft makes it the update
+# every installed Pastille is offered (releases/latest/download/appcast.xml).
 # Push a tag such as v0.2.0, or run it by hand from the Actions tab.
 
 on:
@@ -40,15 +42,29 @@ jobs:
       - name: Build the universal app and its disk image
         run: macos/scripts/build-app.sh --dmg
 
+      - name: Sign the update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$SPARKLE_PRIVATE_KEY" ]]; then
+            echo "::error::The SPARKLE_PRIVATE_KEY secret is missing: installed apps could not update"
+            exit 1
+          fi
+          version="$(jq -r .version app/src-tauri/tauri.conf.json)"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" |
+            macos/scripts/make-appcast.sh "macos/build/Pastille_${version}_universal.dmg" "$version" > macos/build/appcast.xml
+
       - name: Attach them to a draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="$(jq -r .version app/src-tauri/tauri.conf.json)"
           dmg="macos/build/Pastille_${version}_universal.dmg"
+          feed=macos/build/appcast.xml
           cat > notes.md <<'NOTES'
           Download `Pastille_<version>_universal.dmg`, open it and drag Pastille to Applications.
-          It replaces an earlier Pastille and keeps its history.
+          It replaces an earlier Pastille and keeps its history. From this version on, Pastille updates
+          itself (menu bar → Check for Updates…).
 
           This build is not notarised: the first time, macOS refuses to open it. Open
           System Settings → Privacy & Security and click "Open Anyway", or run
@@ -59,7 +75,7 @@ jobs:
           Pastille from System Settings → Privacy & Security → Accessibility (–), then tick it again.
           NOTES
           if gh release view "v$version" >/dev/null 2>&1; then
-            gh release upload "v$version" "$dmg" --clobber
+            gh release upload "v$version" "$dmg" "$feed" --clobber
           else
-            gh release create "v$version" "$dmg" --draft --title "Pastille v$version" --notes-file notes.md
+            gh release create "v$version" "$dmg" "$feed" --draft --title "Pastille v$version" --notes-file notes.md
           fi

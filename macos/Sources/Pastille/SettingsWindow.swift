@@ -7,10 +7,14 @@ import PastilleKit
 
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private let host: PaletteHost
+    private let updater: Updater?
     private var window: NSWindow?
     var onChange: () -> Void = {}
 
-    init(host: PaletteHost) { self.host = host }
+    init(host: PaletteHost, updater: Updater? = nil) {
+        self.host = host
+        self.updater = updater
+    }
 
     /// The window's width, fixed; what it holds wraps inside its margins.
     static let width: CGFloat = 460
@@ -63,7 +67,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             check(w("settings.tidyAi"), s.tidyAi) { on in self.apply { $0.tidyAi = on } },
             check(w("settings.hideSecrets"), s.hideSecrets) { on in self.apply { $0.hideSecrets = on } },
             check(w("settings.openAtLogin"), s.openAtLogin) { on in self.apply { $0.openAtLogin = on } },
-        ]
+        ] + updateCheck(w("settings.autoUpdate"))
         let excluded = [heading(w("settings.excluded"))] + ExcludedAppsList.views(
             s.excludedApps, host: host, width: SettingsWindow.inner,
             retain: { self.actions.append($0) },
@@ -77,6 +81,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         stack.edgeInsets = NSEdgeInsets(top: 20, left: m, bottom: 20, right: m)
         stack.widthAnchor.constraint(equalToConstant: SettingsWindow.width).isActive = true
         return stack
+    }
+
+    /// Sparkle keeps this answer itself: it is not one of the palette's settings.
+    private func updateCheck(_ title: String) -> [NSButton] {
+        guard let updater else { return [] }
+        return [check(title, updater.automaticChecks) { on in updater.automaticChecks = on }]
     }
 
     /// Saves a change through the palette, as its settings sheet does; the window is drawn again
