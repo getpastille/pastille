@@ -13,16 +13,23 @@ if $DEV; then ID=io.github.perloudo.pastille-dev NAME="Pastille Dev" SCHEME=past
 else ID=io.github.perloudo.pastille NAME=Pastille SCHEME=pastille; fi
 APP="$BUILD/$NAME.app"
 VERSION=$(node -p "require('$ROOT/app/src-tauri/tauri.conf.json').version")
+# Updates (Sparkle): the latest release's feed, and the key its archives are signed with.
+FEED=https://github.com/perloudo/pastille/releases/latest/download/appcast.xml
+ED_KEY=$(cat scripts/sparkle-public-key.txt)
+SPARKLE=.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 
 scripts/bundle-engine.sh "$PWD/$BUILD/engine.js"
 for arch in arm64 x86_64; do
-  swift build -c release --arch "$arch" --product Pastille >/dev/null
+  swift build -c release --arch "$arch" --product Pastille \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks >/dev/null
 done
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 lipo -create .build/arm64-apple-macosx/release/Pastille .build/x86_64-apple-macosx/release/Pastille \
   -output "$APP/Contents/MacOS/Pastille"
 cp "$BUILD/engine.js" "$APP/Contents/Resources/"
+# The framework's macOS slice is already universal; ditto keeps its symbolic links.
+ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
 cp "$ROOT/app/src-tauri/icons/icon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT/app/src-tauri/icons/tray.png" "$ROOT/app/src-tauri/icons/tray-check.png" "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -42,6 +49,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>MIT License</string>
+$($DEV || printf '  <key>SUFeedURL</key><string>%s</string>\n  <key>SUPublicEDKey</key><string>%s</string>' "$FEED" "$ED_KEY")
   <key>CFBundleURLTypes</key>
   <array><dict>
     <key>CFBundleURLName</key><string>$ID</string>
@@ -50,7 +58,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}" --identifier "$ID" "$APP"
+# Inside out: Sparkle's helpers, its framework, then the app under its bundle identifier.
+SIGN=(codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}")
+FW="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+for part in "$FW/XPCServices/Installer.xpc" "$FW/XPCServices/Downloader.xpc" "$FW/Autoupdate" "$FW/Updater.app" \
+  "$APP/Contents/Frameworks/Sparkle.framework"; do
+  "${SIGN[@]}" "$part"
+done
+"${SIGN[@]}" --identifier "$ID" "$APP"
 $DEV || "$ROOT/scripts/check-macos-signature.sh" "$APP"
 echo "$APP ($VERSION, $(lipo -archs "$APP/Contents/MacOS/Pastille"))"
 
