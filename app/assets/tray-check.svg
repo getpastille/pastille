@@ -1,6 +1,5 @@
-<!-- Shown for a moment after each paste. Same grid as tray.svg. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
-  <rect x="8" y="5" width="22" height="16" rx="4" fill="none" stroke="#000" stroke-width="2" opacity=".45"/>
-  <rect x="4" y="13" width="28" height="19" rx="5" fill="none" stroke="#000" stroke-width="2.5"/>
-  <path d="M12 22.5l4 4 8-8" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<!-- Shown for a moment after each paste. Same grid as tray.svg: the pastille turns into a check. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><g transform="translate(-1 0)">
+  <path d="M12 5H20A9 9 0 0 1 20 23H15V28A3 3 0 0 1 9 28V8A3 3 0 0 1 12 5ZM25 14A5 5 0 1 0 15 14A5 5 0 1 0 25 14Z" fill="#000" fill-rule="evenodd"/>
+  <path d="M17.6 14.2l1.7 1.7 3.2-3.4" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>
