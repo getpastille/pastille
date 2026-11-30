@@ -50,52 +50,11 @@ Maccy	palette_ms	20	81.6
 Maccy	active_memory_mb	1	99.0
 Maccy	disk_kb	1	6192
 Maccy	app_kb	1	11260
-Clipy	startup_ms	1	
-Clipy	startup_ms	2	
-Clipy	startup_ms	3	
-Clipy	startup_ms	4	
-Clipy	startup_ms	5	
-Clipy	startup_ms	6	
-Clipy	startup_ms	7	
-Clipy	startup_ms	8	
-Clipy	startup_ms	9	
-Clipy	startup_ms	10	
 Clipy	idle_memory_mb	1	23.0
 Clipy	idle_cpu_percent	1	0.02
 Clipy	network_connections	1	0
-Clipy	palette_ms	1	NA
-Clipy	palette_ms	2	NA
-Clipy	palette_ms	3	NA
-Clipy	palette_ms	4	NA
-Clipy	palette_ms	5	NA
-Clipy	palette_ms	6	NA
-Clipy	palette_ms	7	NA
-Clipy	palette_ms	8	NA
-Clipy	palette_ms	9	NA
-Clipy	palette_ms	10	NA
-Clipy	palette_ms	11	NA
-Clipy	palette_ms	12	NA
-Clipy	palette_ms	13	NA
-Clipy	palette_ms	14	NA
-Clipy	palette_ms	15	NA
-Clipy	palette_ms	16	NA
-Clipy	palette_ms	17	NA
-Clipy	palette_ms	18	NA
-Clipy	palette_ms	19	NA
-Clipy	palette_ms	20	NA
-Clipy	active_memory_mb	1	23.0
 Clipy	disk_kb	1	8344
 Clipy	app_kb	1	37572
-CopyQ	startup_ms	1	
-CopyQ	startup_ms	2	
-CopyQ	startup_ms	3	
-CopyQ	startup_ms	4	
-CopyQ	startup_ms	5	
-CopyQ	startup_ms	6	
-CopyQ	startup_ms	7	
-CopyQ	startup_ms	8	
-CopyQ	startup_ms	9	
-CopyQ	startup_ms	10	
 CopyQ	idle_memory_mb	1	65.0
 CopyQ	idle_cpu_percent	1	0.03
 CopyQ	network_connections	1	0
@@ -143,3 +102,24 @@ Pastille	palette_ms	18	113.2
 Pastille	palette_ms	19	106.0
 Pastille	palette_ms	20	116.8
 CopyQ	disk_kb_corrected	1	3424
+Clipy	palette_ms	1	139.8
+Clipy	palette_ms	2	93.9
+Clipy	palette_ms	3	103.4
+Clipy	palette_ms	4	103.7
+Clipy	palette_ms	5	108.8
+Clipy	palette_ms	6	95.1
+Clipy	palette_ms	7	107.7
+Clipy	palette_ms	8	105.9
+Clipy	palette_ms	9	111.0
+Clipy	palette_ms	10	121.8
+Clipy	palette_ms	11	112.5
+Clipy	palette_ms	12	96.2
+Clipy	palette_ms	13	95.8
+Clipy	palette_ms	14	103.6
+Clipy	palette_ms	15	104.4
+Clipy	palette_ms	16	101.0
+Clipy	palette_ms	17	91.5
+Clipy	palette_ms	18	103.5
+Clipy	palette_ms	19	89.3
+Clipy	palette_ms	20	102.5
+Clipy	active_memory_mb_measured_after	1	40

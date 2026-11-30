@@ -41,12 +41,12 @@ Times are reported as median (p50) and p95, never as a mean: what people live wi
 - "Window on screen" is when macOS shows the window, not when every pixel is drawn.
 - Search speed is not measured yet: timing it through accessibility proved unreliable (CopyQ does not
   expose its filtered list to accessibility at all).
-- Startup could not be timed for Clipy and CopyQ (their menu bar item is not exposed the same way),
-  nor the palette for Clipy (it shows a window at launch that the run did not close; `measure.sh` now
-  presses Escape first). These are marked "not measured", never estimated.
-- Two figures were taken again right after the run, and the raw files say so: Pastille's palette
-  (it too shows its palette at launch, so the first 20 runs found it already open) and CopyQ's disk
-  (the first run read the wrong folder, `~/.config/copyq`, instead of `~/Library/Application Support/copyq`).
+- Startup could not be timed for Clipy and CopyQ (their menu bar item is not exposed the same way):
+  marked "not measured", never estimated.
+- Three figures were taken again right after the run, each app alone as in the run: Pastille's and
+  Clipy's palette (a window was still open when the first 20 runs began; `measure.sh` now presses Escape
+  first), with Clipy's memory after use, and CopyQ's disk (the first run read the wrong folder,
+  `~/.config/copyq`, instead of `~/Library/Application Support/copyq`).
 - Raycast is free but is a launcher that does far more than a clipboard history, and the paid apps
   (Paste, Pastebot, Alfred's Powerpack) are left out: the comparison is between free clipboard managers.
 
@@ -73,9 +73,9 @@ Raw data: [`results/`](results/).
 | | Pastille | Maccy | Clipy | CopyQ |
 |---|---|---|---|---|
 | Startup, p50 / p95 | 328 / 367 ms | 655 / 696 ms | not measured | not measured |
-| Palette opening, p50 / p95 | 117 / 123 ms | 81 / 89 ms | not measured | 155 / 166 ms |
+| Palette opening, p50 / p95 | 117 / 123 ms | 81 / 89 ms | 104 / 122 ms | 155 / 166 ms |
 | Memory at rest | 35 MB | 48 MB | 23 MB | 65 MB |
-| Memory after 20 openings | 33 MB | 99 MB | not measured | 85 MB |
+| Memory after 20 openings | 33 MB | 99 MB | 40 MB | 85 MB |
 | CPU at rest | 0.03 % | 0.03 % | 0.02 % | 0.03 % |
 | Disk, 1,000 copies | 2.4 MB | 6.0 MB | 8.1 MB | 3.3 MB |
 | App size | 5.6 MB | 11 MB | 37 MB | 92 MB |
@@ -86,5 +86,5 @@ Raw data: [`results/`](results/).
 ¹ Pastille's history is encrypted, so this check cannot see inside it; Pastille does not keep concealed
 copies by design (see the README, *Private by design*).
 
-Maccy opens its window fastest; Clipy uses the least memory at rest; Pastille starts fastest, takes the
+Maccy opens its window fastest, Clipy next; Clipy uses the least memory at rest; Pastille starts fastest, takes the
 least disk and is the only one of the four whose history is not readable on disk.

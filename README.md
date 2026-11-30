@@ -174,12 +174,12 @@ Measured on a MacBook Air M1 with the same 1,000 copies (p50; details and limits
 | | Pastille | Maccy | Clipy | CopyQ |
 |---|---|---|---|---|
 | Startup | 328 ms | 655 ms | not measured | not measured |
-| Palette opening | 117 ms | 81 ms | not measured | 155 ms |
-| Memory at rest · after use | 35 · 33 MB | 48 · 99 MB | 23 MB · not measured | 65 · 85 MB |
+| Palette opening | 117 ms | 81 ms | 104 ms | 155 ms |
+| Memory at rest · after use | 35 · 33 MB | 48 · 99 MB | 23 · 40 MB | 65 · 85 MB |
 | Disk for 1,000 copies | 2.4 MB | 6.0 MB | 8.1 MB | 3.3 MB |
 | App size | 5.6 MB | 11 MB | 37 MB | 92 MB |
 
-Maccy opens fastest and is the most mature; CopyQ is by far the most scriptable; Clipy uses the least
+Maccy opens fastest, Clipy next, and Maccy is the most mature; CopyQ is by far the most scriptable; Clipy uses the least
 memory at rest. Pastille starts fastest, stays small on disk and in memory, and is the only one whose
 history cannot be read from the disk. Pastille's author ran this comparison: if a cell is wrong, please
 open an issue.
