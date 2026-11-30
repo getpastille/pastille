@@ -1,0 +1,30 @@
+name: Probe GUI permissions (temporary)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: What the runner allows
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string; sysctl -n hw.ncpu hw.memsize
+          csrutil status || true
+          cat > probe.swift <<'SWIFT'
+          import AppKit
+          print("accessibility trusted:", AXIsProcessTrusted())
+          print("screen capture preflight:", CGPreflightScreenCaptureAccess())
+          let ws = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          print("on-screen windows:", ws.count)
+          SWIFT
+          swiftc -o probe probe.swift && ./probe
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select client, service, auth_value from access where service in ('kTCCServiceAccessibility','kTCCServiceScreenCapture','kTCCServicePostEvent')" || true
+          sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select client, service, auth_value from access where service in ('kTCCServiceAccessibility','kTCCServiceScreenCapture','kTCCServicePostEvent')" || true
+          open -a TextEdit; sleep 4
+          osascript -e 'tell application "System Events" to keystroke "hello"' && echo "keystroke ok" || echo "keystroke refused"
+          screencapture -x shot.png && ls -la shot.png || echo "screencapture refused"
