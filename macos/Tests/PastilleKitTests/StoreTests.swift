@@ -67,6 +67,21 @@ func tempDir(_ name: String) -> URL {
     #expect(Set(opened) == [#"{"first":true}"#, #"{"second":true}"#])
 }
 
+@Test func aDamagedHistoryIsSetAsideAndTheNextSaveNeverReplacesIt() throws {
+    let dir = tempDir("damaged")
+    let key = Data(repeating: 6, count: 32)
+    try Store(dir: dir, key: key).saveState(#"{"items":[{"text":"before the damage"}]}"#)
+    let state = dir.appendingPathComponent("state.json")
+    let sealed = try Data(contentsOf: state)
+    try sealed.prefix(sealed.count - 9).write(to: state)
+    let relaunched = try Store(dir: dir, key: key)
+    #expect(relaunched.loadState() == "")
+    try relaunched.saveState(#"{"items":[{"text":"after"}]}"#)
+    let aside = try Data(contentsOf: dir.appendingPathComponent("state.json.unreadable"))
+    #expect(aside == sealed.prefix(sealed.count - 9), "the damaged bytes are kept as they were")
+    #expect(try Store(dir: dir, key: key).loadState() == #"{"items":[{"text":"after"}]}"#)
+}
+
 @Test func imagesAreKeptByHashSealedAndOnlyFromTheirFolder() throws {
     let dir = tempDir("images")
     let store = try Store(dir: dir, key: Data(repeating: 5, count: 32))

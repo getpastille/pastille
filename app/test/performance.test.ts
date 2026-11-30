@@ -1,0 +1,69 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+
+import {findItems, forgetSearches} from '@pastille/core/query';
+import {rankByUse} from '@pastille/core/search';
+import {historySections} from '../src/entries.ts';
+import {words} from '../src/i18n.ts';
+import {rows} from '../src/rowlist.ts';
+import {NO_MARKS} from '../src/selection.ts';
+import {DEFAULT_SETTINGS} from '../src/settings.ts';
+import type {Item} from '../src/types.ts';
+
+// Pastille 1.0's budgets, checked at every change (benchmarks/README.md, "Budgets"): searching
+// 10,000 copies within 50 ms at p95, and building the rows on screen within 5 ms. Measured on a
+// MacBook Air M1 they take 1 to 10 ms and under 1 ms: the budget leaves room for a slower machine,
+// not for a slower search.
+
+const COPIES = 10_000;
+/** The budgets hold on the reference machine; a slower one (a CI runner) sets PASTILLE_BUDGET_SCALE. */
+const SCALE = Number(process.env.PASTILLE_BUDGET_SCALE) || 1;
+const SEARCH_BUDGET_MS = 50 * SCALE;
+const ROWS_BUDGET_MS = 5 * SCALE;
+const RUNS = 15;
+
+function history(count: number): Item[] {
+    let seed = 11;
+    const next = () => {
+        seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+        return seed / 2_147_483_648;
+    };
+    const vocabulary = ('invoice meeting train ticket address recipe deploy branch review draft budget client project ' +
+        'holiday report contract schedule password reset order delivery refund screenshot design palette colour ' +
+        'font layout feedback release notes server cluster backup restore query table index').split(' ');
+    const pick = () => vocabulary[Math.floor(next() * vocabulary.length)];
+    const now = Date.now();
+    return Array.from({length: count}, (_, i): Item => ({
+        id: `c${i}`, kind: i % 10 === 0 ? 'code' : 'text', hash: `h${i}`, createdAt: now - i * 60_000,
+        text: `${Array.from({length: 4 + Math.floor(next() * (next() > 0.95 ? 400 : 40))}, pick).join(' ')} ${i}`,
+    } as Item));
+}
+
+function p95(work: () => void): number {
+    const samples: number[] = [];
+    for (let run = 0; run < RUNS; run++) {
+        const start = performance.now();
+        work();
+        samples.push(performance.now() - start);
+    }
+    return samples.sort((a, b) => a - b)[Math.round((RUNS - 1) * 0.95)];
+}
+
+test(`searching ${COPIES} copies stays within ${SEARCH_BUDGET_MS} ms at p95, typos included`, () => {
+    const items = history(COPIES);
+    const now = Date.now();
+    forgetSearches();
+    findItems(items, 'meeting', now);
+    for (const query of ['m', 'me', 'rec', 'recipe', 'recipee', 'contrct', 'git checkout feature', '5123', 'zzzz']) {
+        // A new list each run: what a key typed costs, not a search remembered from the run before.
+        const took = p95(() => rankByUse(findItems([...items], query, now), now));
+        assert.ok(took <= SEARCH_BUDGET_MS, `"${query}" took ${took.toFixed(1)} ms at p95`);
+    }
+});
+
+test(`the rows on screen of ${COPIES} copies are built within ${ROWS_BUDGET_MS} ms at p95`, () => {
+    const sections = historySections(history(COPIES), {text: ''}, []);
+    const list = {sections, v: {focus: 5_000, marks: NO_MARKS}, settings: DEFAULT_SETTINGS, w: words('en')};
+    const took = p95(() => rows(list, {from: 4_990, count: 60}));
+    assert.ok(took <= ROWS_BUDGET_MS, `${took.toFixed(2)} ms at p95`);
+});

@@ -279,6 +279,25 @@ test('store: a history set aside is never replaced by the next one', async () =>
     }
 });
 
+test('store: a damaged history is set aside, kept as it was, and the next save never replaces it', async () => {
+    const dir = tmp('damaged');
+    try {
+        const key = new Uint8Array(32).fill(6);
+        await new Store(dir, new Sealer(key)).saveState('{"items":[{"text":"before the damage"}]}');
+        const [, sealed] = GLib.file_get_contents(`${dir}/state.json`);
+        const damaged = sealed.slice(0, sealed.length - 9);
+        GLib.file_set_contents(`${dir}/state.json`, damaged);
+        const relaunched = new Store(dir, new Sealer(key));
+        eq(await relaunched.loadState(), '');
+        await relaunched.saveState('{"items":[{"text":"after"}]}');
+        const [, aside] = GLib.file_get_contents(`${dir}/state.json.unreadable`);
+        eq([...aside], [...damaged], 'kept as it was');
+        eq(await new Store(dir, new Sealer(key)).loadState(), '{"items":[{"text":"after"}]}');
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('store: images live under their hash, sealed; only the folder\'s own are read; unused ones go', async () => {
     const dir = tmp('images');
     try {
