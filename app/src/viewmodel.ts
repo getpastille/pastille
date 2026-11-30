@@ -6,7 +6,7 @@ import {describeFilters} from '@pastille/core/query';
 import {recognize} from '@pastille/core/recognize';
 import {hiddenChars} from '@pastille/core/shield';
 
-import {actionRows, boardRows} from './choices';
+import {actionRows, boardRows, helpRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {ALT} from './platform';
 import {itemsOf, worthFavouriting} from './entries';
@@ -14,6 +14,7 @@ import {TIPS, plural, type Words} from './i18n';
 import {shownImage} from './images';
 import {rowDetail, rowTitle, sectionTitle} from './rowtext';
 import type {Item, Tab} from './types';
+import {TUTORIALS, tutorialCard} from './tutorials';
 
 export const SAVED_MARK = '⌕ ';
 const TABS: Tab[] = ['history', 'boards'];
@@ -25,7 +26,7 @@ type ViewRow =
         focused: boolean, marked: boolean, imagePath?: string, swatch?: string, number?: string};
 
 type ViewOverlay =
-    | {kind: 'actions' | 'boards', title: string, placeholder: string, query: string, index: number,
+    | {kind: 'actions' | 'boards' | 'help', title: string, placeholder: string, query: string, index: number,
         choices: Array<{label: string, keys: string}>}
     | {kind: 'preview', title: string, keys: string, text?: string, imagePath?: string, files?: string[], swatch?: string}
     | {kind: 'edit', title: string, hint: string, text: string}
@@ -147,6 +148,13 @@ function overlay(p: Palette): ViewOverlay | null {
         return {kind: 'boards', title: v.boardGoto ? w('boards.gotoTitle') : w('boards.title'),
             placeholder: v.boardGoto ? w('boards.gotoFilter') : w('boards.new'), query: v.overlayQuery,
             index: v.overlayIndex, choices: boardRows(p).map(({label, keys}) => ({label, keys}))};
+    case 'help':
+        return {kind: 'help', title: w('help.title'), placeholder: w('help.filter'), query: v.overlayQuery,
+            index: v.overlayIndex, choices: helpRows(p).map(({label, keys}) => ({label, keys}))};
+    case 'tutorial': {
+        const t = TUTORIALS.find(x => x.id === v.tutorial);
+        return t ? {kind: 'preview', ...tutorialCard(t, w)} : null;
+    }
     case 'preview': {
         const item = v.subject;
         const seen = item ? recognize(item) : {};

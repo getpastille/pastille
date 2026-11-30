@@ -11,6 +11,7 @@ import {MOD} from './platform';
 import {NO_MARKS, extend, keepShown, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
+import {TUTORIALS} from './tutorials';
 import type {Item, Settings, SourceApp, Tab} from './types';
 
 /** The modifier of every shortcut, as the palette writes it. */
@@ -40,6 +41,8 @@ export interface ViewState {
     boardOnly: boolean;
     /** The board picker opens the chosen board instead of pinning to it. */
     boardGoto: boolean;
+    /** The tutorial shown by ⌘K « Help », by id. */
+    tutorial: string | null;
     flash: string | null;
     tip: number;
     ignored: {day: string, secret: number, excluded: number};
@@ -59,7 +62,7 @@ export class Palette {
     settings: Settings = normalizeSettings({});
     v: ViewState = {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
-        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false,
+        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision',
     };
@@ -219,7 +222,16 @@ export class Palette {
     open(overlay: Overlay): void {
         if ((overlay === 'preview' || overlay === 'edit') && !this.focused) return;
         const subject = overlay === 'edit' || overlay === 'preview' ? itemsOf(this.focused)[0] ?? null : this.v.subject;
-        Object.assign(this.v, {overlay, overlayIndex: 0, subject, overlayQuery: overlay === 'edit' ? subject?.text ?? '' : ''});
+        // Back from a tutorial, the list of tutorials opens on the one just read.
+        const back = overlay === 'help' && this.v.overlay === 'tutorial';
+        const overlayIndex = back ? Math.max(0, TUTORIALS.findIndex(t => t.id === this.v.tutorial)) : 0;
+        Object.assign(this.v, {overlay, overlayIndex, subject, overlayQuery: overlay === 'edit' ? subject?.text ?? '' : ''});
+        this.redraw();
+    }
+
+    /** ⌘K « Help », then a tutorial: its card, which ← leaves for the list. */
+    openTutorial(id: string): void {
+        Object.assign(this.v, {overlay: 'tutorial', tutorial: id, overlayQuery: '', overlayIndex: 0});
         this.redraw();
     }
 

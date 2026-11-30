@@ -79,7 +79,8 @@ class PastilleOverlayPane extends St.BoxLayout {
         this.add_child(this._title);
         switch (overlay.kind) {
         case 'actions':
-        case 'boards': {
+        case 'boards':
+        case 'help': {
             this._field = new St.Entry({style_class: 'pastille-overlay-field', can_focus: true, x_expand: true});
             this._field.clutter_text.connect('text-changed', () => this._hooks.setOverlayQuery(this._field.get_text()));
             this._hooks.watchKeys(this._field.clutter_text);
@@ -126,6 +127,7 @@ class PastilleOverlayPane extends St.BoxLayout {
         switch (overlay.kind) {
         case 'actions':
         case 'boards':
+        case 'help':
             this._title.text = overlay.title;
             this._field.hint_text = overlay.placeholder;
             if (this._field.get_text() !== overlay.query) this._field.set_text(overlay.query);

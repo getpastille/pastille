@@ -80,3 +80,22 @@ test('Tab moves between the two tabs, History and Favorites', async ({page}) => 
     await page.keyboard.press('Tab');
     await expect(page.getByRole('tab', {name: 'History'})).toHaveAttribute('aria-selected', 'true');
 });
+
+test('⌘K « Help » lists the tutorials; ↵ opens one, ← goes back to the list, Escape closes', async ({page}) => {
+    await start(page);
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('help');
+    await page.keyboard.press('Enter');
+    const help = page.getByRole('dialog', {name: 'Help'});
+    await expect(help).toBeVisible();
+    await expect(help.getByRole('option')).toHaveCount(13);
+    await page.keyboard.type('favorites');
+    await expect(help.getByRole('option')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    const card = page.getByRole('dialog', {name: 'Keep a copy in your favorites'});
+    await expect(card).toContainText(/(⌘|Ctrl\+)T keeps the copy for good/);
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('option', {name: /Keep a copy in your favorites/})).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+});

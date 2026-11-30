@@ -80,7 +80,7 @@ public enum Overlay: Decodable, Equatable {
         let kind = try c.decode(String.self, forKey: .kind)
         func s(_ k: Keys) throws -> String { try c.decode(String.self, forKey: k) }
         switch kind {
-        case "actions", "boards":
+        case "actions", "boards", "help":
             self = .list(kind: kind, title: try s(.title), placeholder: try s(.placeholder), query: try s(.query),
                          index: try c.decode(Int.self, forKey: .index), choices: try c.decode([Choice].self, forKey: .choices))
         case "preview":
