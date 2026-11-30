@@ -96,12 +96,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let palette = self.palette ?? makePalette()
         self.palette = palette
         palette.open(under: status.frame)
+        status.showOpen(true)
     }
 
     private func makePalette() -> Palette {
         let palette = Palette(host: host, backend: backend)
         palette.onSettings = { [weak self] in self?.openSettings() }
-        palette.onClosed = { [weak self] in self?.scheduleRelief() }
+        palette.onClosed = { [weak self] in
+            self?.status.showOpen(false)
+            self?.scheduleRelief()
+        }
         return palette
     }
 
