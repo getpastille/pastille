@@ -86,17 +86,8 @@ private func pastedClips(_ backend: FakeBackend) -> [[String: Any]] {
 private let longCopy = "Bonjour Louis, suite à notre échange de ce matin, voici les éléments."
     + String(repeating: " Une phrase de plus pour que la copie soit longue.", count: 8)
 
-@MainActor @Test func withAppleIntelligenceALongCopyGetsTheModelsTitle() throws {
-    let backend = FakeBackend()
-    backend.modelTitle = "« Devis refonte du site »"
-    backend.waiting = [copy(longCopy)]
-    let host = try startedHost(backend)
-    settle(0.2)
-    let titles = try host.view().rows.compactMap { if case .item(let i) = $0 { return i.title } else { return nil } }
-    #expect(titles == ["Devis refonte du site"])
-}
-
-@MainActor @Test func withoutAppleIntelligenceNothingIsAskedAndTheCopyShowsItsWords() throws {
+/// No language model names copies: a long copy no rule names shows its first words.
+@MainActor @Test func aLongCopyIsNeverSentToAModelAndShowsItsWords() throws {
     let backend = FakeBackend()
     backend.waiting = [copy(longCopy)]
     let host = try startedHost(backend)
@@ -106,9 +97,8 @@ private let longCopy = "Bonjour Louis, suite à notre échange de ce matin, voic
     #expect(titles.first?.hasPrefix("Bonjour Louis") == true)
 }
 
-@MainActor @Test func aCopyTheRulesNameIsNeverSentToTheModel() throws {
+@MainActor @Test func aCopyTheRulesNameShowsTheirTitle() throws {
     let backend = FakeBackend()
-    backend.modelTitle = "Autre chose"
     backend.waiting = [copy("Objet : Devis refonte\n" + longCopy)]
     let host = try startedHost(backend)
     settle(0.2)

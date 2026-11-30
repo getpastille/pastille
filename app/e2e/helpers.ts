@@ -8,10 +8,6 @@ export interface Seed {
     trusted?: boolean;
     /** The app in front when pasting (bundle identifier). */
     target?: string;
-    /** What the fake on-device model answers; absent, the Mac has no Apple Intelligence. */
-    title?: string;
-    /** How many first title requests the fake model cannot answer now (it answers null). */
-    titleFailures?: number;
 }
 
 /** Opens the palette with an optional saved state and settings, as the Rust side would hand them over. */

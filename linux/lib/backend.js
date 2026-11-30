@@ -125,8 +125,6 @@ export class Backend {
         case 'ocr': return this.ocr.text(await this.store.readPng(args.path));
         case 'ocr_file': return this.ocrFile(args.path);
         // No on-device model names copies on Linux: the core's rules do.
-        case 'title_engine': return false;
-        case 'title': return null;
         case 'target_app': return this.platform.frontApp()?.bundle ?? null;
         // The shell presses keys for itself: no permission to ask.
         case 'accessibility_status': return true;

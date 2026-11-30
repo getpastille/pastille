@@ -9,7 +9,7 @@ export interface Item {
     createdAt: number;
     imagePath?: string;
     ocrText?: string;
-    /** A few words naming a long copy, written by the on-device model. */
+    /** A title an earlier version had the on-device model write: kept in old histories, never shown. */
     title?: string;
     uris?: string[];
     starred?: boolean;

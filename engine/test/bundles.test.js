@@ -28,7 +28,7 @@ test('the JavaScriptCore bundle starts, takes the waiting copies and draws them,
     const inbox = [{kind: 'text', text: 'from the Mac', hash: 'm1', copiedAt: Date.now()}];
     const answers = {
         load_settings: () => settings, open_shortcut: () => settings.openShortcut, ocr_engine: () => 'vision',
-        title_engine: () => false, load_state: () => '', take_clips: () => inbox.splice(0), ready: () => null,
+        load_state: () => '', take_clips: () => inbox.splice(0), ready: () => null,
         save_state: () => null,
     };
     const timers = new Map();

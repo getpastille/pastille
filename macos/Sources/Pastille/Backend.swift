@@ -95,8 +95,6 @@ final class Backend: HostBackend {
         case "ocr_engine": reply(.success("vision"))
         case "ocr": readImage(args["path"] as? String, reply: reply)
         case "ocr_file": readImageFile(args["path"] as? String, reply: reply)
-        case "title_engine": reply(.success(Titler.available))
-        case "title": Titler.title(for: args["text"] as? String ?? "") { reply(.success($0)) }
         case "target_app": reply(.success(targetApp()))
         case "accessibility_status": reply(.success(Accessibility.trusted))
         case "open_accessibility_settings": Accessibility.request(); reply(.success(nil))

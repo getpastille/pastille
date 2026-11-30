@@ -10,11 +10,11 @@ const s = {hideSecrets: true};
 const filler = ' Une phrase de remplissage qui allonge la copie.'.repeat(8);
 const item = (over: Partial<Item>): Item => ({id: 'a', kind: 'text', text: 'x', hash: 'h', createdAt: Date.now(), ...over});
 
-test('rowTitle: a long copy shows the title the model wrote', () => {
-    assert.equal(rowTitle(item({text: `Bonjour Louis,${filler}`, title: 'Devis refonte'}), s, w), 'Devis refonte');
+test('rowTitle: a title an earlier version had the model write is no longer shown', () => {
+    assert.match(rowTitle(item({text: `Bonjour Louis,${filler}`, title: 'Devis refonte'}), s, w), /^Bonjour Louis, Une phrase/);
 });
 
-test('rowTitle: without a model title, the rules name a long copy', () => {
+test('rowTitle: the rules name a long copy', () => {
     assert.equal(rowTitle(item({text: `Bonjour,\nObjet : Devis refonte du site\n${filler}`}), s, w), 'Devis refonte du site');
 });
 

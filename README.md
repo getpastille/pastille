@@ -76,8 +76,7 @@ pastille under the field, and a click takes it away.
 
 Each row says what it is at a glance: a colour shows its swatch, a link its site, a file its name.
 A long copy gets a title, such as the subject of a mail, a heading, the function some code defines
-or the error a trace ends with. When no rule finds one and the Mac has Apple Intelligence, the
-on-device model writes a few words instead. Pastille also remembers where you copied from, the web
+or the error a trace ends with; otherwise it shows its first words. Pastille also remembers where you copied from, the web
 page or the window, and <kbd>⌘</kbd><kbd>O</kbd> takes you back there.
 
 ## Paste it clean
@@ -290,14 +289,6 @@ opens the history, Pastille moves it to `state.json.unreadable` and starts an em
 On Linux the same files are in `~/.local/share/io.github.perloudo.pastille/`, the key in the GNOME
 keyring (service `io.github.perloudo.pastille`, account `history-key`), and the extension in
 `~/.local/share/gnome-shell/extensions/pastille@perloudo.github.io/`.
-
-</details>
-
-<details>
-<summary>Do I need Apple Intelligence?</summary>
-
-No. Without it, a long copy that no rule names shows its first words instead of a title written by
-the on-device model. Everything else works the same.
 
 </details>
 
