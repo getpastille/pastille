@@ -24,7 +24,7 @@ const SCHEMA = new Secret.Schema('org.freedesktop.Secret.Generic', Secret.Schema
 
 /**
  * The 32-byte history key, created and stored when there is none. Null when the keyring cannot
- * be reached: the history then stays in clear, as the log says.
+ * be reached: the history then stays in memory only, as the log says.
  */
 export async function historyKey({service = SERVICE, account = ACCOUNT, log = () => {}} = {}) {
     try {
@@ -32,7 +32,7 @@ export async function historyKey({service = SERVICE, account = ACCOUNT, log = ()
         if (stored) {
             const key = hexToBytes(stored);
             if (key) return key;
-            log('error', 'keyring: the stored history key is not 32 bytes in hex; the history stays as it is');
+            log('error', 'keyring: the stored history key is not 32 bytes in hex; the history stays in memory only');
             return null;
         }
         const key = randomBytes(32);
@@ -40,7 +40,7 @@ export async function historyKey({service = SERVICE, account = ACCOUNT, log = ()
             Secret.COLLECTION_DEFAULT, 'Pastille history key', bytesToHex(key), null);
         return key;
     } catch (e) {
-        log('error', `keyring: ${e.message}; the history stays unencrypted`);
+        log('error', `keyring: ${e.message}; the history stays in memory only`);
         return null;
     }
 }

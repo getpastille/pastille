@@ -10,20 +10,23 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let backend: Backend
     private let updater: Updater?
+    /// False when the keychain gave no key: the menu then says the history is not saved.
+    private let persists: Bool
     var onOpen: () -> Void = {}
     var onSettings: () -> Void = {}
     /// The menu is about to show: the palette, which floats above menus, closes first.
     var onMenu: () -> Void = {}
 
-    init(backend: Backend, updater: Updater?) {
+    init(backend: Backend, updater: Updater?, persists: Bool) {
         self.backend = backend
         self.updater = updater
+        self.persists = persists
         super.init()
         item.button?.image = StatusItem.glyph("tray")
         item.button?.target = self
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.toolTip = "Pastille"
+        item.button?.toolTip = persists ? "Pastille" : "Pastille — \(NativeWords.unsealed(backend.settings.lang).menu)"
     }
 
     /// Where the palette drops down from, on screen.
@@ -74,6 +77,10 @@ final class StatusItem: NSObject, NSMenuDelegate {
         onMenu()
         let words = NativeWords.menu(backend.settings.lang, paused: backend.paused)
         let menu = NSMenu()
+        if !persists {
+            menu.addItem(withTitle: NativeWords.unsealed(backend.settings.lang).menu, action: nil, keyEquivalent: "")
+            menu.addItem(.separator())
+        }
         menu.addItem(withTitle: words.open, action: #selector(open), keyEquivalent: "").target = self
         let skip = menu.addItem(withTitle: words.skipNext, action: #selector(skipNext), keyEquivalent: "")
         skip.target = self

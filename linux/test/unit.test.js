@@ -144,7 +144,9 @@ test('seal: sealed bytes open with the key only; clear bytes of an older version
     try { new Sealer(null).open(sealed); } catch { threw = true; }
     ok(threw, 'no key');
     eq(new TextDecoder().decode(s.open(new TextEncoder().encode('old clear file'))), 'old clear file');
-    eq(new TextDecoder().decode(new Sealer(null).seal(new TextEncoder().encode('x'))), 'x');
+    threw = false;
+    try { new Sealer(null).seal(new TextEncoder().encode('x')); } catch { threw = true; }
+    ok(threw, 'without a key nothing is sealed in clear');
 });
 
 test('seal: opens a file sealed by another implementation (OpenSSL), with the same layout', () => {
@@ -185,6 +187,62 @@ test('store: the history is sealed, private and atomic; a file the key cannot op
         const other = new Store(dir, new Sealer(new Uint8Array(32).fill(8)));
         eq(await other.loadState(), '');
         ok(GLib.file_test(`${dir}/state.json.unreadable`, GLib.FileTest.EXISTS), 'kept aside');
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test('store: without a key the history and its images stay in memory, never on disk', async () => {
+    const dir = tmp('nokey');
+    try {
+        const store = new Store(dir, new Sealer(null));
+        ok(!store.persists, 'does not persist');
+        await store.saveState('{"items":[{"text":"private"}]}');
+        ok(!GLib.file_test(`${dir}/state.json`, GLib.FileTest.EXISTS), 'no state file');
+        const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1]);
+        const path = await store.savePng('a'.repeat(64), png);
+        ok(!GLib.file_test(path, GLib.FileTest.EXISTS), 'no image file');
+        eq([...await store.readPng(path)], [...png], 'read from memory');
+        eq(await store.gcImages([]), 1, 'forgotten');
+        await throwsAsync(() => store.readPng(path), 'gone');
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test('store: without a key a sealed history is left exactly where it is', async () => {
+    const dir = tmp('nokey-sealed');
+    try {
+        await new Store(dir, new Sealer(new Uint8Array(32).fill(3))).saveState('{"items":[{"text":"kept"}]}');
+        const [, before] = GLib.file_get_contents(`${dir}/state.json`);
+        const locked = new Store(dir, new Sealer(null));
+        eq(await locked.loadState(), '');
+        await locked.saveState('{"items":[]}');
+        const [, after] = GLib.file_get_contents(`${dir}/state.json`);
+        eq([...after], [...before], 'untouched');
+        ok(!GLib.file_test(`${dir}/state.json.unreadable`, GLib.FileTest.EXISTS), 'nothing set aside');
+        eq(await new Store(dir, new Sealer(new Uint8Array(32).fill(3))).loadState(), '{"items":[{"text":"kept"}]}');
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test('store: a history set aside is never replaced by the next one', async () => {
+    const dir = tmp('aside-twice');
+    try {
+        await new Store(dir, new Sealer(new Uint8Array(32).fill(3))).saveState('{"first":true}');
+        const second = new Store(dir, new Sealer(new Uint8Array(32).fill(4)));
+        eq(await second.loadState(), '');
+        await second.saveState('{"second":true}');
+        eq(await new Store(dir, new Sealer(new Uint8Array(32).fill(5))).loadState(), '');
+        const opened = ['state.json.unreadable', 'state.json.unreadable-2'].map(name => {
+            const [, bytes] = GLib.file_get_contents(`${dir}/${name}`);
+            for (const fill of [3, 4]) {
+                try { return new TextDecoder().decode(new Sealer(new Uint8Array(32).fill(fill)).open(bytes)); } catch {}
+            }
+            return null;
+        });
+        eq(opened.sort(), ['{"first":true}', '{"second":true}']);
     } finally {
         rmrf(dir);
     }
