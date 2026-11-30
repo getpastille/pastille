@@ -31,7 +31,7 @@ test('old copies go after the chosen time; a kept one stays, as a favourite', as
     });
     await expect(rows(page)).toHaveCount(1);
     await expect(page.locator('.row', {hasText: 'stale'})).toHaveCount(0);
-    await page.getByRole('tab', {name: 'Favorites'}).click();
+    await page.getByRole('tab', {name: 'Boards'}).click();
     await expect(rows(page).first()).toContainText('kept old');
 });
 

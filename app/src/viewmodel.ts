@@ -61,7 +61,7 @@ export function emptyMessage(p: Palette): {title: string, text: string} {
     if (p.v.query.trim()) return {title: w('empty.search'), text: w('empty.searchText', {q: p.v.query})};
     if (p.v.tab === 'history') return {title: w('empty.history'), text: w('empty.historyText')};
     if (typeof saved === 'string') return {title: w('empty.saved'), text: w('empty.savedText', {q: saved})};
-    return {title: w('empty.board'), text: w('empty.boardText', {key: `${MOD}T`})};
+    return {title: w('empty.board'), text: w('empty.boardText', {key: `${MOD}T`, mod: MOD})};
 }
 
 /** One line, the most useful thing to say now: a confirmation, the selection, what was protected, or a tip. */

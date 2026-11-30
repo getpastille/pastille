@@ -474,7 +474,7 @@ export class Palette {
         if (this.store.undo()) this.flash(this.w('flash.restored'));
     }
 
-    /** ⌘T: the copies go to the favourites at once, in the group added to last; ⌘K picks another. */
+    /** ⌘T: the copies go to Favorites at once; ⌘K → « Pin to a board… » picks another board. */
     favourite(): void {
         this.pinTo(this.store.favouriteBoardId);
     }

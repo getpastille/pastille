@@ -29,7 +29,7 @@ where you were.
 <p align="center">
   <a href="#find-anything-you-copied">Find</a> ·
   <a href="#paste-it-clean">Paste clean</a> ·
-  <a href="#keep-at-hand-what-comes-back">Favorites</a> ·
+  <a href="#keep-at-hand-what-comes-back">Boards</a> ·
   <a href="#private-by-design">Privacy</a> ·
   <a href="#install">Install</a> ·
   <a href="#every-shortcut">Shortcuts</a> ·
@@ -107,8 +107,8 @@ two minutes without pasting.
 
 Most of the time you paste what you just copied, so the latest copy is always on top. Your address,
 an email, a reply you send every week come back again and again: <kbd>⌘</kbd><kbd>T</kbd> keeps a
-copy in your favorites for good. Type a few letters later, and a matching favorite shows up before
-the history. A copy you have pasted three times gets a nudge in the status line.
+copy in Favorites for good. Type a few letters later, and a matching copy from your boards shows up
+before the history. A copy you have pasted three times gets a nudge in the status line.
 
 <p align="center">
   <picture>
@@ -117,9 +117,10 @@ the history. A copy you have pasted three times gets a nudge in the status line.
   </picture>
 </p>
 
-Favorites can be sorted into groups (<kbd>⌘</kbd><kbd>K</kbd> → *Add to a group…*), and snippets can
-carry `{{date}}`, `{{time}}`, `{{datetime}}` and `{{clipboard}}`. Any search can become a group too:
-save `app:figma type:colour` and every colour you copy in Figma lands there by itself.
+Favorites is your first board; make others for a project or a client (<kbd>⌘</kbd><kbd>K</kbd> →
+*Pin to a board…*). Snippets on a board can carry `{{date}}`, `{{time}}`, `{{datetime}}` and
+`{{clipboard}}`. Any search can become a board too: save `app:figma type:colour` and every colour you
+copy in Figma shows up there by itself, for as long as it stays in the history.
 
 ## Private by design
 
@@ -140,8 +141,8 @@ save `app:figma type:colour` and every colour you copy in Figma lands there by i
 - Characters nobody sees (Unicode tags, zero-width spaces, direction controls) are counted in the
   row, what they spell is shown in the preview (<kbd>⌘</kbd><kbd>Y</kbd>), and they are left out of
   the paste. Emoji and scripts keep the joins they need.
-- Choose how long copies stay: a day, a week, a month, three months or forever. Favorites stay until
-  you remove them.
+- Choose how long copies stay: a day, a week, a month, three months or forever. What you pin to a
+  board stays until you remove it.
 - Pause for an hour from <kbd>⌘</kbd><kbd>K</kbd> or the menu bar, or type *pause* in
   <kbd>⌘</kbd><kbd>K</kbd> for 5 minutes or until tomorrow. Recording picks up again by itself.
 - The only network request is the update check, once a day, if you said yes when Pastille asked.
@@ -232,15 +233,15 @@ with an example.
 | <kbd>↵</kbd> · <kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd> | Paste the focused or numbered copy; several selected paste as one block |
 | <kbd>⇧</kbd><kbd>↵</kbd> | Paste the selected copies one by one: the first now, the next at each <kbd>⌘</kbd><kbd>V</kbd> |
 | <kbd>⌥</kbd><kbd>↵</kbd> | Paste the original, without formatting or tidying |
-| <kbd>⌘</kbd><kbd>T</kbd> | Add to your favorites |
+| <kbd>⌘</kbd><kbd>T</kbd> | Add to Favorites |
 | <kbd>⌘</kbd><kbd>K</kbd> | Every action, with its shortcut; *Help* explains each feature |
 | <kbd>⌘</kbd><kbd>Y</kbd> · <kbd>⌘</kbd><kbd>E</kbd> | Show the copy in full · edit it (<kbd>⌘</kbd><kbd>↵</kbd> saves and pastes) |
 | <kbd>⌘</kbd><kbd>O</kbd> | Open the page or the app the copy came from |
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy without pasting |
 | <kbd>⌘</kbd><kbd>A</kbd> · <kbd>⇧</kbd><kbd>↑</kbd><kbd>↓</kbd> · <kbd>⌘</kbd>-click | Select all, extend the selection, pick copies one by one |
 | <kbd>⌫</kbd> · <kbd>⌘</kbd><kbd>Z</kbd> | Delete the selection · undo, as many times as needed |
-| <kbd>Tab</kbd> | Switch between History and Favorites |
-| <kbd>←</kbd> <kbd>→</kbd> | On Favorites, go to the previous or next group |
+| <kbd>Tab</kbd> | Switch between History and Boards |
+| <kbd>←</kbd> <kbd>→</kbd> | On Boards, go to the previous or next board |
 | <kbd>⌘</kbd><kbd>,</kbd> | Settings |
 | <kbd>Esc</kbd> | Close a sheet, then clear the selection, then close the palette |
 
@@ -276,7 +277,7 @@ which reads `appcast.xml` from the latest GitHub release.
 
 | Path | Content |
 |---|---|
-| `~/Library/Application Support/io.github.perloudo.pastille/state.json` | History and favorites, encrypted with ChaCha20-Poly1305 |
+| `~/Library/Application Support/io.github.perloudo.pastille/state.json` | History and boards, encrypted with ChaCha20-Poly1305 |
 | `~/Library/Application Support/io.github.perloudo.pastille/images/` | Copied images, encrypted with the same key |
 | `~/Library/Application Support/io.github.perloudo.pastille/settings.json` | Settings |
 | Login keychain, service `io.github.perloudo.pastille` | The 32-byte history key |
