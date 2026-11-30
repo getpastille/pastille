@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // JavaScriptCore without a web page has no URL. The core needs one for links: their host name, and
 // their query to remove tracking parameters. This is the WHATWG URL for http(s) links only, enough
-// for that, and checked against the platform's URL by macos/js/test/url-polyfill.test.js.
+// for that, and checked against the platform's URL by engine/test/url-polyfill.test.js.
 
 const DEFAULT_PORTS = {'http:': '80', 'https:': '443'};
 const LINK = /^([a-z][a-z0-9+.-]*:)\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/i;

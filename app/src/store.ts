@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // App state: the shared core's logic, saved to a local file by the Rust side.
 
-import {invoke} from '@tauri-apps/api/core';
+import {invoke} from './native';
 import * as M from '@pastille/core/model';
 import {classify} from '@pastille/core/classify';
 import {expandTemplate} from '@pastille/core/template';

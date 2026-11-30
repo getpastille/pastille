@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // What opens over the list, one at a time: actions, boards, preview, editor, settings, permission.
 
-import {convertFileSrc} from '@tauri-apps/api/core';
+import {imageSrc} from './native';
 import {recognize} from '@pastille/core/recognize';
 
 import {actionRows, boardRows} from './choices';
@@ -68,7 +68,7 @@ function previewSheet(p: Palette): HTMLElement {
     const item = p.v.subject;
     let body: HTMLElement = h('p', {}, '');
     if (item?.kind === 'image' && item.imagePath)
-        body = h('img', {class: 'preview-image', src: convertFileSrc(item.imagePath, 'pimg'), alt: item.ocrText ?? ''});
+        body = h('img', {class: 'preview-image', src: imageSrc(item.imagePath), alt: item.ocrText ?? ''});
     else if (item?.kind === 'file')
         body = h('ul', {class: 'preview-files'}, ...(item.files ?? []).map(f => h('li', {}, f)));
     else if (item)

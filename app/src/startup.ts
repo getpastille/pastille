@@ -2,8 +2,7 @@
 // How the palette starts and what it listens to, for every interface that draws it: the settings,
 // the history, the copies that waited, and the events of the native side.
 
-import {invoke} from '@tauri-apps/api/core';
-import {listen} from '@tauri-apps/api/event';
+import {invoke, listen} from './native';
 
 import type {OcrEngine, Palette} from './controller';
 import type {Clip} from './types';

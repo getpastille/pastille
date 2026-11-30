@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createPublicKey, generateKeyPairSync, verify} from 'node:crypto';
 
-const macos = resolve(import.meta.dirname, '../..');
+const macos = resolve(import.meta.dirname, '..');
 const script = join(macos, 'scripts/make-appcast.sh');
 const signUpdate = join(macos, '.build/artifacts/sparkle/Sparkle/bin/sign_update');
 const skip = existsSync(signUpdate) ? false : 'Sparkle tools missing: run swift package resolve in macos/';

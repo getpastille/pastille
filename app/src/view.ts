@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The palette: one search field, the list, one status line. Everything else waits behind ⌘K.
 
-import {convertFileSrc} from '@tauri-apps/api/core';
+import {imageSrc} from './native';
 import {recognize} from '@pastille/core/recognize';
 import {describeFilters} from '@pastille/core/query';
 
@@ -112,7 +112,7 @@ function glyph(item: Item): HTMLElement {
     const seen = recognize(item);
     if (seen.swatch) return h('span', {class: 'glyph swatch', style: `background-color: ${seen.swatch}`});
     if (item.kind === 'image' && item.imagePath)
-        return h('img', {class: 'glyph thumb', src: convertFileSrc(item.imagePath, 'pimg'), alt: ''});
+        return h('img', {class: 'glyph thumb', src: imageSrc(item.imagePath), alt: ''});
     return h('span', {class: 'glyph'}, icon(item.kind as Kind, 14));
 }
 
@@ -136,7 +136,7 @@ function onRowClick(p: Palette, index: number, open: () => void) {
 /** An image copy shows larger while the pointer rests on it; any other row puts it away. */
 function peekAt(item: Item, rowId: string): void {
     if (item.kind === 'image' && item.imagePath)
-        showPeek(rowId, convertFileSrc(item.imagePath, 'pimg'));
+        showPeek(rowId, imageSrc(item.imagePath));
     else
         hidePeek();
 }
