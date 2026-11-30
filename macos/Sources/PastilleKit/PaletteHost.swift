@@ -32,8 +32,11 @@ public struct BackendError: Error, CustomStringConvertible {
 public struct Press: Encodable {
     public let key: String
     public let meta, ctrl, alt, shift: Bool
-    public init(key: String, meta: Bool = false, ctrl: Bool = false, alt: Bool = false, shift: Bool = false) {
-        (self.key, self.meta, self.ctrl, self.alt, self.shift) = (key, meta, ctrl, alt, shift)
+    /// The key is held down and this press is its automatic repeat.
+    public let isRepeat: Bool
+    public init(key: String, meta: Bool = false, ctrl: Bool = false, alt: Bool = false, shift: Bool = false,
+                isRepeat: Bool = false) {
+        (self.key, self.meta, self.ctrl, self.alt, self.shift, self.isRepeat) = (key, meta, ctrl, alt, shift, isRepeat)
     }
 }
 
@@ -140,7 +143,8 @@ public final class PaletteHost {
                     queryAllSelected: Bool = false) -> Bool {
         let where_: [String: Any] = ["typingElsewhere": typingElsewhere, "queryTextSelected": queryTextSelected,
                                      "queryAllSelected": queryAllSelected]
-        let p: [String: Any] = ["key": press.key, "meta": press.meta, "ctrl": press.ctrl, "alt": press.alt, "shift": press.shift]
+        let p: [String: Any] = ["key": press.key, "meta": press.meta, "ctrl": press.ctrl, "alt": press.alt, "shift": press.shift,
+                                "repeat": press.isRepeat]
         return call("key", p, where_)?.toBool() ?? false
     }
 

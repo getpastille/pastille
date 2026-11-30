@@ -53,6 +53,19 @@ test('keys: ⌘A selects all, ⌫ deletes, ⌘Z undoes only when there is someth
     assert.equal(command(cmd('z'), ctx()), null);
 });
 
+test('keys: a held ⌫ never deletes copies; a new press deletes one', () => {
+    // Holding ⌫ to clear the search: once the field is empty, the repeats must not go on to the copies.
+    assert.deepEqual(command(press('Backspace', {repeat: true}), ctx()), {kind: 'held'});
+    assert.deepEqual(command(press('Delete', {repeat: true}), ctx()), {kind: 'held'});
+    assert.deepEqual(command(cmd('Backspace', {repeat: true}), ctx({queryEmpty: false})), {kind: 'held'});
+    // With copies selected, a held ⌫ is still the palette's: it erases neither copies nor the search.
+    assert.deepEqual(command(press('Backspace', {repeat: true}), ctx({queryEmpty: false, hasMarks: true})), {kind: 'held'});
+    // Still erasing the search text: the repeats belong to the field.
+    assert.equal(command(press('Backspace', {repeat: true}), ctx({queryEmpty: false})), null);
+    // Released and pressed again: one copy goes.
+    assert.deepEqual(command(press('Backspace', {repeat: false}), ctx()), {kind: 'delete'});
+});
+
 test('keys: the search field keeps its own editing keys', () => {
     assert.equal(command(press('Backspace'), ctx({queryEmpty: false})), null);
     assert.deepEqual(command(press('Backspace'), ctx({queryEmpty: false, hasMarks: true})), {kind: 'delete'});

@@ -278,6 +278,11 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
             peekFollowsKeys = false
             let focused = drawnOverlay == nil ? list.focusedImage() : nil
             showPeek(focused?.path, beside: focused?.cell)
+        } else if let shown = peeked, drawnOverlay != nil || !vm.rows.contains(where: { row in
+            if case .item(let item) = row { return item.imagePath == shown } else { return false }
+        }) {
+            // ⌘K covers the list, or the copy was deleted: its larger image goes too.
+            hidePeek()
         }
     }
 
@@ -404,7 +409,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     private func key(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let press = Press(key: Palette.keyName(event), meta: flags.contains(.command), ctrl: flags.contains(.control),
-                          alt: flags.contains(.option), shift: flags.contains(.shift))
+                          alt: flags.contains(.option), shift: flags.contains(.shift), isRepeat: event.isARepeat)
         return send(press)
     }
 
