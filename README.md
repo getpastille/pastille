@@ -151,6 +151,39 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 
 </details>
 
+## How it compares
+
+With the other free clipboard managers for macOS, as documented by each project and checked on
+30 November 2026. "Tested" rows come from [our benchmark](benchmarks/), which you can run yourself.
+
+| | Pastille | [Maccy](https://github.com/p0deje/Maccy) | [Clipy](https://github.com/Clipy/Clipy) | [CopyQ](https://github.com/hluk/CopyQ) | [Raycast](https://www.raycast.com/) (free plan) |
+|---|---|---|---|---|---|
+| Free | ✓ | ✓ (Homebrew; paid on the App Store) | ✓ | ✓ | ✓ (history kept up to 3 months) |
+| Open source | ✓ MIT | ✓ MIT | ✓ MIT | ✓ GPL-3.0 | ✗ |
+| Linux | ✓ GNOME | ✗ | ✗ | ✓ (and Windows) | ✗ (Windows) |
+| Images, text in images searchable | ✓ | ✓ | ✓ | images only | ✓ (option) |
+| Paste several copies one by one | ✓ | ✓ | ✗ | through scripts | not checked |
+| Boards or tabs to keep copies at hand | ✓ | pins | ✗ (snippets) | ✓ tabs | pins |
+| History encrypted on disk (tested) | ✓ | ✗ | ✗ | ✗ | said so, not tested |
+| Copies from password managers left out (tested) | ✓ | ✓ | ✗ | ✗ | not tested |
+| No network at rest (tested) | ✓ | ✓ | ✓ (analytics on by default, per its privacy policy) | ✓ | not tested |
+
+Measured on a MacBook Air M1 with the same 1,000 copies (p50; details and limits in
+[benchmarks/](benchmarks/)):
+
+| | Pastille | Maccy | Clipy | CopyQ |
+|---|---|---|---|---|
+| Startup | 328 ms | 655 ms | not measured | not measured |
+| Palette opening | 117 ms | 81 ms | 104 ms | 155 ms |
+| Memory at rest · after use | 35 · 33 MB | 48 · 99 MB | 23 · 40 MB | 65 · 85 MB |
+| Disk for 1,000 copies | 2.4 MB | 6.0 MB | 8.1 MB | 3.3 MB |
+| App size | 5.6 MB | 11 MB | 37 MB | 92 MB |
+
+Maccy opens fastest, Clipy next, and Maccy is the most mature; CopyQ is by far the most scriptable; Clipy uses the least
+memory at rest. Pastille starts fastest, stays small on disk and in memory, and is the only one whose
+history cannot be read from the disk. Pastille's author ran this comparison: if a cell is wrong, please
+open an issue.
+
 ## Install
 
 Download `Pastille_<version>_universal.dmg` from the
