@@ -129,8 +129,10 @@ pub fn snapshot() -> Snapshot {
     };
     let files = file_list(&mut cb);
     let html = cb.get().html().ok().filter(|h| !h.trim().is_empty());
-    let own = OWN.lock().ok().and_then(|o| o.clone()).is_some_and(|f| Some(f) == fingerprint(&mut cb));
     let x = X11::connect();
+    // Written by Pastille, or copied while its own palette was in front.
+    let own = OWN.lock().ok().and_then(|o| o.clone()).is_some_and(|f| Some(f) == fingerprint(&mut cb))
+        || x.as_ref().and_then(X11::active_pid) == Some(std::process::id());
     let types = x.as_ref().map(X11::clipboard_targets).unwrap_or_default();
     let front = x.as_ref().and_then(X11::front_window);
     let source = Source { url: None, title: front.as_ref().and_then(|w| w.title.clone()) };

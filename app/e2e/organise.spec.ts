@@ -5,11 +5,18 @@ import {copy, recorded, rows, safari, start, status} from './helpers';
 test('⌘T adds to the favorites at once, without a question', async ({page}) => {
     await start(page);
     await copy(page, {text: 'address to keep'});
+    await copy(page, {text: 'just a copy'});
+    await expect(rows(page).getByLabel('In your favorites')).toHaveCount(0);
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ControlOrMeta+t');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(status(page)).toContainText('Added to Favorites');
+    // In the history, the favourite now carries a discreet star; the other copy does not.
+    await expect(rows(page).filter({hasText: 'address to keep'}).getByLabel('In your favorites')).toHaveCount(1);
+    await expect(rows(page).filter({hasText: 'just a copy'}).getByLabel('In your favorites')).toHaveCount(0);
     await page.getByRole('tab', {name: 'Favorites'}).click();
     await expect(rows(page).first()).toContainText('address to keep');
+    await expect(rows(page).getByLabel('In your favorites')).toHaveCount(0);
 });
 
 test('⌘K adds to a group, which ⌘T then uses', async ({page}) => {

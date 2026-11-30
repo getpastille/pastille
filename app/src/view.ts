@@ -92,11 +92,13 @@ function list(p: Palette): HTMLElement {
         return box;
     }
     let index = 0;
+    // In the history, a copy that is also a favourite carries a star; in Favorites they all are.
+    const favourites = p.v.tab === 'history' ? p.store.favouriteHashes : new Set<string>();
     for (const section of p.sections) {
         const title = sectionTitle(section, w);
         if (title) box.append(h('div', {class: 'section', role: 'presentation'}, title));
         for (const entry of section.entries)
-            box.append(row(p, entry.item, index++));
+            box.append(row(p, entry.item, index++, favourites.has(entry.item.hash)));
     }
     return box;
 }
@@ -139,7 +141,7 @@ function peekAt(item: Item, rowId: string): void {
         hidePeek();
 }
 
-function row(p: Palette, item: Item, index: number): HTMLElement {
+function row(p: Palette, item: Item, index: number, favourite: boolean): HTMLElement {
     const marked = p.v.marks.ids.has(item.id);
     return h('div', {
         class: rowClasses(p, index, marked, ''), role: 'option', id: `row-${index}`,
@@ -154,6 +156,7 @@ function row(p: Palette, item: Item, index: number): HTMLElement {
     h('span', {class: 'texts'},
         h('span', {class: item.kind === 'code' ? 'preview mono' : 'preview'}, rowTitle(item, p.settings, p.w)),
         h('span', {class: 'detail'}, rowDetail(item, p.settings, p.w))),
+    favourite ? h('span', {class: 'fav', title: p.w('row.favourite'), 'aria-label': p.w('row.favourite')}, icon('star', 11)) : null,
     numberKey(index));
 }
 
