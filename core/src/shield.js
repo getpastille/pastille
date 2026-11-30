@@ -7,7 +7,7 @@
  * Apps that run what is pasted into them: bundle identifiers on macOS, window classes on Linux
  * (lower case, as the GNOME Shell extension names an app).
  */
-export const TERMINALS = [
+const TERMINALS = [
     'com.apple.Terminal', 'com.googlecode.iterm2', 'com.mitchellh.ghostty', 'dev.warp.Warp-Stable',
     'net.kovidgoyal.kitty', 'io.alacritty', 'org.alacritty', 'co.zeit.hyper', 'com.github.wez.wezterm',
     'gnome-terminal', 'gnome-terminal-server', 'org.gnome.terminal', 'org.gnome.console', 'kgx', 'org.gnome.ptyxis',
@@ -17,7 +17,7 @@ export const TERMINALS = [
 ];
 
 /** Browsers, where a page can put anything on the clipboard (macOS bundles, then Linux window classes). */
-export const BROWSERS = [
+const BROWSERS = [
     'com.apple.Safari', 'com.google.Chrome', 'company.thebrowser.Browser', 'com.microsoft.edgemac',
     'com.brave.Browser', 'org.mozilla.firefox', 'com.operasoftware.Opera', 'com.vivaldi.Vivaldi',
     'app.zen-browser.zen', 'com.kagi.kagimacOS',

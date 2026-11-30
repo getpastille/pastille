@@ -43,8 +43,7 @@ function startOfDay(ts) {
 function tokenize(text) {
     const tokens = [];
     const re = /"([^"]*)"?|(\S+)/g;
-    let m;
-    while ((m = re.exec(text)) !== null)
+    for (const m of text.matchAll(re))
         tokens.push(m[1] !== undefined ? {raw: m[0], value: m[1], literal: true} : {raw: m[0], value: m[2], literal: false});
     return tokens;
 }

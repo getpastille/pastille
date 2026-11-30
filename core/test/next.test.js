@@ -102,7 +102,7 @@ test('PAS-52: a one-time code is forgotten two minutes after it was copied', () 
 });
 
 test('PAS-52: a one-time code is forgotten once pasted', () => {
-    let s = {...M.emptyState(), items: [item('code', {text: '482913'}), item('t', {text: 'hello'})]};
+    const s = {...M.emptyState(), items: [item('code', {text: '482913'}), item('t', {text: 'hello'})]};
     assert.deepEqual(M.recordPaste(s, 'code', 5).items.map(i => i.id), ['t']);
     assert.equal(M.recordPaste(s, 'code', 5, {forgetOneTime: false}).items.length, 2, 'unless secrets are shown');
 });

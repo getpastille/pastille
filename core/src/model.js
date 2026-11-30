@@ -7,7 +7,7 @@
 import {findItems} from './query.js';
 import {looksOneTime} from './secrets.js';
 
-export const KINDS = ['text', 'link', 'code', 'image', 'file'];
+const KINDS = ['text', 'link', 'code', 'image', 'file'];
 export const DEFAULT_BOARD_ID = 'favoris';
 
 /** @returns {{items: object[], boards: object[]}} */

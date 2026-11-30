@@ -1,0 +1,38 @@
+name: Check
+
+# On every pull request and every push to main: the linter (Biome), dead code (knip), the types of the
+# palette and the unit tests. A few seconds of CPU on Linux; the macOS app and the GNOME Shell tests
+# stay with their own scripts.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Dead code
+        run: npm run deadcode
+
+      - name: Types
+        run: npm run check --workspace app
+
+      - name: Unit tests
+        run: npm test

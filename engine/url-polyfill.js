@@ -45,7 +45,7 @@ function formEncode(s) {
     return out;
 }
 
-export class LiteSearchParams {
+class LiteSearchParams {
     constructor(query, onChange) {
         this.list = query ? query.split('&').filter(Boolean).map(pair => {
             const at = pair.indexOf('=');

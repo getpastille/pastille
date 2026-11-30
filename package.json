@@ -11,6 +11,8 @@
   "scripts": {
     "test": "node --test core/test/*.test.js app/test/*.test.ts engine/test/*.test.js macos/test/*.test.js",
     "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts engine/test/*.test.js macos/test/*.test.js",
+    "lint": "biome lint",
+    "deadcode": "knip",
     "e2e": "npm run e2e --workspace app",
     "macos:test": "macos/scripts/bundle-engine.sh && cd macos && swift test",
     "macos:build": "macos/scripts/build-app.sh",
@@ -20,7 +22,9 @@
     "linux:test:shell": "linux/test/run.sh --shell"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.8",
     "@noble/ciphers": "2.4.0",
-    "@playwright/test": "^1.58.0"
+    "@playwright/test": "^1.58.0",
+    "knip": "6.45.1"
   }
 }

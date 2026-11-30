@@ -21,7 +21,10 @@ export class Ocr {
     /** The languages Tesseract can read here, asked once. */
     async languages() {
         if (this.langs) return this.langs;
-        if (!GLib.find_program_in_path('tesseract')) return (this.langs = []);
+        if (!GLib.find_program_in_path('tesseract')) {
+            this.langs = [];
+            return this.langs;
+        }
         try {
             const proc = Gio.Subprocess.new(['tesseract', '--list-langs'],
                 Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);

@@ -324,12 +324,14 @@ engine/   the palette bundled for JavaScriptCore (macOS) and GJS (GNOME Shell)
 macos/    the native macOS app: AppKit, the palette run by JavaScriptCore
 linux/    the GNOME Shell extension: GJS and St, its tests (plain GJS, and a headless GNOME Shell)
 scripts/  install (macOS, Linux), signature check, README pictures
-.github/  release workflow: the universal .dmg, built on each version tag
+.github/  workflows: checks on every pull request; the universal .dmg, built on each version tag
 ```
 
 ```bash
 npm ci
 npm test               # core and palette unit tests (node --test)
+npm run lint           # Biome, the linter
+npm run deadcode       # knip: unused files, exports and dependencies
 npm run e2e            # the palette in Chromium, the native side faked (Playwright)
 npm run macos:test     # the native app's tests
 npm run linux:test     # the extension's logic and the palette's bundle, in GJS
