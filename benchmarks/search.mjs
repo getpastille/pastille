@@ -13,8 +13,8 @@ const items = lines.map((l, i) => l.kind === 'image'
   : {id: `t${i}`, kind: 'text', text: l.text, hash: `h${i}`, createdAt: now - i * 60000});
 const ms = f => { const s = performance.now(); f(); return performance.now() - s; };
 forgetSearches();
-console.log(`first typo search (builds the vocabulary): ${ms(() => findItems([...items], "meetng", now)).toFixed(1)} ms`);
-console.log(`first search ever (builds the search texts): ${ms(() => findItems(items, 'meeting', now)).toFixed(1)} ms`);
+console.log(`first search after launch (builds the search texts): ${ms(() => findItems([...items], 'meeting', now)).toFixed(1)} ms`);
+console.log(`first search with a typo (builds the vocabulary): ${ms(() => findItems([...items], 'meetng', now)).toFixed(1)} ms`);
 for (const q of ['r', 're', 'rec', 'reci', 'recipe', 'recipee', 'index5123', 'git checkout feature', 'zzzz', 'contrct']) {
   const t = [];
   let n = 0;
