@@ -2,7 +2,8 @@
 // The sealed format of everything Pastille writes about copies, the same as the Mac app's
 // (macos/Sources/PastilleKit/Sealer.swift) and the former Linux app's, so one reads what the
 // other wrote: "PASTILLE1\n", a 12-byte nonce, then the ciphertext and its 16-byte tag.
-// ChaCha20-Poly1305 with the history key; without a key, bytes are written and read as they are.
+// ChaCha20-Poly1305 with the history key; without a key nothing can be sealed, and nothing is ever
+// written in clear in its place.
 
 import {chacha20poly1305} from '../vendor/noble.js';
 import {randomBytes} from './random.js';
@@ -13,7 +14,7 @@ const NONCE_LEN = 12;
 export const isSealed = bytes => bytes.length >= MAGIC.length && MAGIC.every((b, i) => bytes[i] === b);
 
 export class Sealer {
-    /** @param {Uint8Array|null} key  32 bytes, or null to keep files in clear */
+    /** @param {Uint8Array|null} key  32 bytes, or null when the keyring gave none */
     constructor(key) {
         if (key && key.length !== 32) throw new Error('the history key must be 32 bytes');
         this.key = key ?? null;
@@ -24,7 +25,7 @@ export class Sealer {
     }
 
     seal(plain) {
-        if (!this.key) return plain;
+        if (!this.key) throw new Error('no history key: nothing is sealed');
         const nonce = randomBytes(NONCE_LEN);
         const ciphertext = chacha20poly1305(this.key, nonce).encrypt(plain);
         const out = new Uint8Array(MAGIC.length + NONCE_LEN + ciphertext.length);

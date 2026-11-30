@@ -32,7 +32,17 @@ export class Store {
         this.imagesDir = GLib.build_filenamev([dir, 'images']);
         this.sealer = sealer;
         this.log = log;
+        /** The images of a history that cannot be sealed: kept in memory, never written in clear. */
+        this.unsealedImages = new Map();
         GLib.mkdir_with_parents(this.imagesDir, 0o700);
+    }
+
+    /**
+     * False when there is no key: the history and its images then live in memory only, for this
+     * session, and whatever was sealed before stays on disk untouched until the key is back.
+     */
+    get persists() {
+        return this.sealer.hasKey;
     }
 
     file(name) {
@@ -55,23 +65,48 @@ export class Store {
             Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
     }
 
-    /** The history as JSON; empty when nothing was saved. A file the key cannot open is set aside. */
+    /**
+     * The history as JSON; empty when nothing was saved. A file the key cannot open is set aside
+     * (state.json.unreadable, then -2, -3…); without a key, a sealed file is left where it is.
+     */
     async loadState() {
         const file = this.file('state.json');
         const bytes = await this.read(file);
         if (!bytes) return '';
+        if (!this.persists && isSealed(bytes)) return '';
         try {
             return utf8.decode(this.sealer.open(bytes));
         } catch (e) {
-            this.log('error', `history unreadable (${e.message}), kept aside as state.json.unreadable`);
-            file.move(this.file('state.json.unreadable'), Gio.FileCopyFlags.OVERWRITE, null, null);
+            const aside = this.setAside('state.json');
+            this.log('error', `history unreadable (${e.message}), kept aside as ${aside ?? 'nothing'}`);
             return '';
         }
     }
 
+    /** Without a key, the history stays in memory: nothing is written. */
     async saveState(json) {
         JSON.parse(json);
+        if (!this.persists) return;
         await this.write(this.file('state.json'), this.sealer.seal(encode(json)));
+    }
+
+    /**
+     * Moves a file under the first free name `<name>.unreadable`, `<name>.unreadable-2`…, so that
+     * one set aside before is never replaced. Returns the new name, or null.
+     */
+    setAside(name) {
+        for (let attempt = 1; attempt < 1000; attempt++) {
+            const target = attempt === 1 ? `${name}.unreadable` : `${name}.unreadable-${attempt}`;
+            if (this.file(target).query_exists(null)) continue;
+            try {
+                this.file(name).move(this.file(target), Gio.FileCopyFlags.NONE, null, null);
+                return target;
+            } catch (e) {
+                this.log('error', `${name} not set aside: ${e.message}`);
+                return null;
+            }
+        }
+        return null;
     }
 
     async loadSettings() {
@@ -91,6 +126,8 @@ export class Store {
 
     async readPng(path) {
         if (!this.ownsImage(path)) throw new Error('image path refused');
+        const unsealed = this.unsealedImages.get(path);
+        if (unsealed) return unsealed;
         const bytes = await this.read(Gio.File.new_for_path(path));
         if (!bytes) throw new Error('image missing');
         return this.sealer.open(bytes);
@@ -100,6 +137,10 @@ export class Store {
     async savePng(hash, png) {
         if (!/^[0-9a-f]{16,128}$/.test(hash)) throw new Error('invalid image hash');
         const path = GLib.build_filenamev([this.imagesDir, `${hash}.png`]);
+        if (!this.persists) {
+            this.unsealedImages.set(path, png);
+            return path;
+        }
         const file = Gio.File.new_for_path(path);
         if (!file.query_exists(null)) await this.write(file, this.sealer.seal(png));
         return path;
@@ -121,7 +162,9 @@ export class Store {
     /** Deletes the images nothing refers to any more. Returns how many went. */
     async gcImages(keep) {
         const kept = new Set(keep);
-        let removed = 0;
+        const forgotten = [...this.unsealedImages.keys()].filter(path => !kept.has(path));
+        this.unsealedImages = new Map([...this.unsealedImages].filter(([path]) => kept.has(path)));
+        let removed = forgotten.length;
         for (const path of await this.imagePaths()) {
             if (kept.has(path)) continue;
             try {

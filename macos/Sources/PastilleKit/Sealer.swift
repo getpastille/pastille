@@ -14,21 +14,24 @@ public struct Sealer {
     public static let magic = Data("PASTILLE1\n".utf8)
     private let key: SymmetricKey?
 
-    /// Without a key, bytes stay as they are (as when the keychain refuses).
+    /// Without a key (the keychain refused), nothing can be sealed: what was sealed stays closed,
+    /// and nothing is ever written in clear in its place.
     public init(key: Data?) {
         self.key = key.map(SymmetricKey.init(data:))
     }
 
     public var hasKey: Bool { key != nil }
 
+    public static func isSealed(_ data: Data) -> Bool { data.starts(with: magic) }
+
     public func seal(_ plain: Data) throws -> Data {
-        guard let key else { return plain }
+        guard let key else { throw SealError.noKey }
         return Self.magic + (try ChaChaPoly.seal(plain, using: key)).combined
     }
 
     /// The plain bytes; bytes that were never sealed come back as they are.
     public func open(_ data: Data) throws -> Data {
-        guard data.starts(with: Self.magic) else { return data }
+        guard Self.isSealed(data) else { return data }
         guard let key else { throw SealError.noKey }
         let box = try ChaChaPoly.SealedBox(combined: data.dropFirst(Self.magic.count))
         return try ChaChaPoly.open(box, using: key)

@@ -23,11 +23,22 @@ export function menuWords(lang, paused) {
             settings: 'Settings…'};
 }
 
+/** Said when the keyring gave no key: the history stays in memory, nothing is written in clear. */
+export function unsealedWords(lang) {
+    return lang === 'fr'
+        ? {menu: 'Historique non enregistré : le trousseau a refusé la clé',
+            title: 'Votre historique ne sera pas enregistré',
+            body: 'Le trousseau n’a pas donné la clé qui chiffre l’historique. Pastille garde vos copies en mémoire jusqu’à la fin de la session, sans rien écrire en clair sur le disque. Votre historique chiffré reste intact : déverrouillez le trousseau, puis désactivez et réactivez Pastille pour le retrouver.'}
+        : {menu: 'History not saved: the keyring refused the key',
+            title: 'Your history will not be saved',
+            body: 'The keyring did not give the key that encrypts the history. Pastille keeps your copies in memory until the session ends, and writes nothing in clear on the disk. Your encrypted history is untouched: unlock the keyring, then turn Pastille off and on to get it back.'};
+}
+
 export const Indicator = GObject.registerClass(
 class PastilleIndicator extends PanelMenu.Button {
     /**
      * @param {string} dir  the extension's folder, for its icons
-     * @param {object} hooks  open(), settings(), togglePause(), toggleSkipNext(), state() -> {lang, paused, skipsNext}
+     * @param {object} hooks  open(), settings(), togglePause(), toggleSkipNext(), state() -> {lang, paused, skipsNext, persists}
      */
     _init(dir, hooks) {
         super._init(0.5, 'Pastille', false);
@@ -62,9 +73,13 @@ class PastilleIndicator extends PanelMenu.Button {
     }
 
     _fillMenu() {
-        const {lang, paused, skipsNext} = this._hooks.state();
+        const {lang, paused, skipsNext, persists} = this._hooks.state();
         const w = menuWords(lang, paused);
         this.menu.removeAll();
+        if (persists === false) {
+            this.menu.addMenuItem(new PopupMenu.PopupMenuItem(unsealedWords(lang).menu, {reactive: false}));
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        }
         this.menu.addAction(w.open, () => this._hooks.open());
         const skip = new PopupMenu.PopupSwitchMenuItem(w.skipNext, skipsNext);
         skip.connect('toggled', () => this._hooks.toggleSkipNext());
