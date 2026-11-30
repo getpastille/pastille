@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: MIT
 //! Pastille desktop app: a palette opened by a global shortcut or the menu bar icon, clipboard
 //! watching with privacy filters, simulated paste, opening at login, pastille:// links.
-//! macOS only.
+//! macOS and Linux: each platform's clipboard, front app and text recognition are in `platform`.
 
-#[cfg(not(target_os = "macos"))]
-compile_error!("Pastille is a macOS app.");
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+compile_error!("Pastille runs on macOS and Linux.");
 
 mod clipboard;
+#[cfg(target_os = "linux")]
+mod gnome;
 mod inbox;
 mod interface;
 mod login;
 mod open;
 mod seal;
-mod macos;
+#[cfg_attr(target_os = "macos", path = "macos.rs")]
+#[cfg_attr(target_os = "linux", path = "linux.rs")]
+mod platform;
 mod settings;
 mod store;
 mod tray;
@@ -189,12 +193,12 @@ fn check_image(state: &State<AppState>, clip: &PasteContent) -> Result<(), Strin
 
 #[tauri::command]
 fn accessibility_status() -> bool {
-    macos::accessibility_trusted()
+    platform::accessibility_trusted()
 }
 
 #[tauri::command]
 fn open_accessibility_settings() -> Result<(), String> {
-    macos::open_accessibility_settings()
+    platform::open_accessibility_settings()
 }
 
 /// Puts the item on the clipboard and nothing else.
@@ -231,7 +235,7 @@ fn paste(app: AppHandle, state: State<AppState>, clip: PasteContent) -> Result<(
 
 fn send_paste_keys() -> Result<(), String> {
     let mut enigo = Enigo::new(&enigo::Settings::default()).map_err(|e| e.to_string())?;
-    let modifier = Key::Meta;
+    let modifier = platform::PASTE_MODIFIER;
     enigo.key(modifier, Direction::Press).map_err(|e| e.to_string())?;
     enigo.key(Key::Unicode('v'), Direction::Click).map_err(|e| e.to_string())?;
     enigo.key(modifier, Direction::Release).map_err(|e| e.to_string())
@@ -272,8 +276,25 @@ fn report_open(ms: u64) {
     eprintln!("pastille: slow opening, {ms} ms");
 }
 
+/// Time for the window manager to name the window that took the focus.
+#[cfg(target_os = "linux")]
+const BLUR_SETTLE: Duration = Duration::from_millis(120);
+
+/// The palette was left: it closes, and leaves the focus where it went.
+fn leave(window: &tauri::Window) {
+    if window.is_visible().unwrap_or(false) {
+        window::note_blur_hide();
+    }
+    window::forget_focus(window);
+}
+
 /// Registers the opening shortcut, replacing the previous one.
 fn register_open(app: &AppHandle, accel: &str, previous: Option<&str>) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if gnome::is_gnome() {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        return gnome::bind(accel, &exe.to_string_lossy());
+    }
     let shortcuts = app.global_shortcut();
     if let Some(old) = previous.and_then(|p| p.parse::<Shortcut>().ok()) {
         let _ = shortcuts.unregister(old);
@@ -319,6 +340,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
     let dir = app.path().app_data_dir()?;
@@ -353,6 +375,8 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    platform::prefer_x11();
     if std::env::args().any(|a| a == "--register-login") {
         match login::apply(true) {
             Ok(()) => std::process::exit(0),
@@ -363,7 +387,10 @@ pub fn run() {
         }
     }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show(app)))
+        // A second launch shows the palette; GNOME's shortcut launches with --toggle.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|a| a == "--toggle") { window::toggle(app) } else { window::show(app) }
+        }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_uri_scheme_protocol("pimg", |ctx, request| serve_image(ctx.app_handle(), &request))
@@ -373,10 +400,20 @@ pub fn run() {
                 if !window::should_hide_on_blur() {
                     return;
                 }
-                if window.is_visible().unwrap_or(false) {
-                    window::note_blur_hide();
+                // On Linux a menu of the palette (a <select>) grabs the keyboard and GTK reports a
+                // loss of focus: the palette closes only if another window really took it.
+                #[cfg(target_os = "linux")]
+                {
+                    let window = window.clone();
+                    thread::spawn(move || {
+                        thread::sleep(BLUR_SETTLE);
+                        if !platform::focus_is_ours() {
+                            let _ = window.clone().run_on_main_thread(move || leave(&window));
+                        }
+                    });
                 }
-                window::forget_focus(window);
+                #[cfg(not(target_os = "linux"))]
+                leave(window);
             }
         })
         .invoke_handler(tauri::generate_handler![

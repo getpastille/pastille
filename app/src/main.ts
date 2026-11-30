@@ -5,6 +5,7 @@ import {Palette} from './controller';
 import {words} from './i18n';
 import type {Overlay} from './keys';
 import {installPeek} from './peek';
+import {primary, secondary} from './platform';
 import {routeKey} from './routing';
 import {start} from './startup';
 import {render} from './view';
@@ -51,7 +52,7 @@ function schedule(): void {
 function onKey(e: KeyboardEvent): void {
     const target = e.target as HTMLElement | null;
     const input = document.getElementById('q') as HTMLInputElement | null;
-    const press = {key: e.key, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey};
+    const press = {key: e.key, meta: primary(e), ctrl: secondary(e), alt: e.altKey, shift: e.shiftKey};
     const where = {
         typingElsewhere: target?.id === 'snippet',
         queryTextSelected: Boolean(input && target === input && input.selectionStart !== input.selectionEnd),

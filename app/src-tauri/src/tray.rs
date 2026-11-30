@@ -25,8 +25,15 @@ pub struct TrayItems {
     quit: MenuItem<Wry>,
 }
 
+/// The glyph as the menu bar shows it. macOS tints a template image to its theme; GNOME's top bar
+/// is dark in every theme, so on Linux the black glyph is drawn white.
 fn glyph(bytes: &'static [u8]) -> tauri::Result<Image<'static>> {
-    Image::from_bytes(bytes)
+    let image = Image::from_bytes(bytes)?;
+    if cfg!(target_os = "linux") {
+        let white: Vec<u8> = image.rgba().chunks_exact(4).flat_map(|p| [255, 255, 255, p[3]]).collect();
+        return Ok(Image::new_owned(white, image.width(), image.height()));
+    }
+    Ok(image)
 }
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {

@@ -18,6 +18,9 @@ use objc2_vision::{VNImageRequestHandler, VNRecognizeTextRequest, VNRequest, VNR
 use crate::clipboard::{PasteContent, Snapshot, Source};
 use crate::settings::SourceApp;
 
+/// The key held with V to paste.
+pub const PASTE_MODIFIER: enigo::Key = enigo::Key::Meta;
+
 /// Change count of the pasteboard right after Pastille itself wrote to it.
 static OWN_CHANGE: AtomicIsize = AtomicIsize::new(-1);
 
@@ -90,6 +93,11 @@ pub fn accessibility_trusted() -> bool {
 
 pub fn open_accessibility_settings() -> Result<(), String> {
     Command::new("open").arg(ACCESSIBILITY_PANE).status().map_err(|e| e.to_string()).map(|_| ())
+}
+
+/// Which engine reads the text of images: Apple Vision, built into macOS.
+pub fn ocr_engine() -> &'static str {
+    "vision"
 }
 
 /// The text of an image, read on this Mac by Apple Vision: one line per line of text, in reading
@@ -185,8 +193,15 @@ fn snapshot_of(pb: &NSPasteboard) -> Snapshot {
     Snapshot { own, types, app: front.map(|(app, _)| app), html, rtf, files, source: source.known() }
 }
 
+/// Puts an image on the pasteboard, as Pastille's own.
+pub fn write_image(image: arboard::ImageData) -> Result<(), String> {
+    arboard::Clipboard::new().and_then(|mut cb| cb.set_image(image)).map_err(|e| e.to_string())?;
+    mark_own();
+    Ok(())
+}
+
 /// Remembers that the current pasteboard content is Pastille's own, so it is not recorded again.
-pub fn mark_own() {
+fn mark_own() {
     OWN_CHANGE.store(NSPasteboard::generalPasteboard().changeCount(), Ordering::SeqCst);
 }
 

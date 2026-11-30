@@ -6,6 +6,7 @@ import {recognize} from '@pastille/core/recognize';
 import {describeFilters} from '@pastille/core/query';
 
 import {MOD, type Palette} from './controller';
+import {primary} from './platform';
 import {h, icon} from './dom';
 import type {Entry, Section} from './entries';
 import {renderOverlay} from './overlays';
@@ -17,8 +18,7 @@ import type {Item, Kind, Tab} from './types';
 const TABS: Tab[] = ['history', 'boards'];
 export const NEW_BOARD = '__new__';
 
-export const pretty = (accel: string) => accel
-    .replace(/Cmd\+?/, '⌘').replace(/Shift\+?/, '⇧').replace(/Alt\+?/, '⌥').replace(/Ctrl\+?/, '⌃');
+export {pretty} from './platform';
 
 export function render(root: HTMLElement, p: Palette): void {
     const overlay = renderOverlay(p);
@@ -126,7 +126,7 @@ function rowClasses(p: Palette, index: number, marked: boolean, extra = ''): str
 function onRowClick(p: Palette, index: number, open: () => void) {
     return (e: MouseEvent) => {
         if (e.shiftKey) p.mark(index, 'extend');
-        else if (MOD === '⌘' ? e.metaKey : e.ctrlKey) p.mark(index, 'toggle');
+        else if (primary(e)) p.mark(index, 'toggle');
         else open();
     };
 }

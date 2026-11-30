@@ -7,6 +7,7 @@ import {TIPS, isLang, plural, words} from '../src/i18n.ts';
 import {DEFAULT_SETTINGS, allowApp, excludeApp, isPaused, median, normalizeSettings, pauseEnd} from '../src/settings.ts';
 import {SUGGEST_AFTER, flatten, historySections, itemsOf, worthFavouriting} from '../src/entries.ts';
 import {imageTitle} from '../src/titles.ts';
+import {IS_MAC} from '../src/platform.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     typingElsewhere: false, queryEmpty: true, queryTextSelected: false, queryAllSelected: false,
@@ -193,8 +194,8 @@ test('entries: a search puts the copies pasted most and most lately first', () =
     assert.deepEqual(found.map(i => i.id), ['used', 'fresh']);
 });
 
-test('settings: ⇧⌘V opens by default; a pause ends on its own', () => {
-    assert.equal(DEFAULT_SETTINGS.openShortcut, 'Cmd+Shift+V');
+test('settings: ⇧⌘V opens by default on a Mac, Ctrl+P elsewhere; a pause ends on its own', () => {
+    assert.equal(DEFAULT_SETTINGS.openShortcut, IS_MAC ? 'Cmd+Shift+V' : 'Ctrl+P');
     const now = new Date(2026, 10, 27, 15).getTime();
     assert.equal(pauseEnd('5min', now), now + 300_000);
     assert.equal(pauseEnd('1h', now), now + 3_600_000);

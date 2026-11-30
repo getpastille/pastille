@@ -11,10 +11,17 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
 
 /// The default browser opens the page.
 pub fn page(url: &str) -> Result<(), String> {
-    run("open", &[url])
+    #[cfg(target_os = "macos")]
+    return run("open", &[url]);
+    #[cfg(target_os = "linux")]
+    return run("xdg-open", &[url]);
 }
 
-/// The app comes to the front, found by its bundle identifier.
+/// The app comes to the front, found by its bundle identifier (macOS) or its desktop file name
+/// (Linux, from the window's class).
 pub fn app(bundle: &str) -> Result<(), String> {
-    run("open", &["-b", bundle])
+    #[cfg(target_os = "macos")]
+    return run("open", &["-b", bundle]);
+    #[cfg(target_os = "linux")]
+    return run("gtk-launch", &[bundle]);
 }

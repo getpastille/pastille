@@ -31,6 +31,11 @@ fn reveal(app: &AppHandle, w: &WebviewWindow, at: u128) {
     }
     let _ = w.show();
     let _ = w.set_focus();
+    #[cfg(target_os = "linux")]
+    {
+        let window = w.clone();
+        let _ = w.run_on_main_thread(move || crate::platform::bring_to_front(&window));
+    }
     interface::emit(app, "opened", serde_json::json!({ "at": at }));
 }
 
@@ -56,6 +61,9 @@ fn open(app: &AppHandle, w: &WebviewWindow, opening: Opening, at: u128) {
     };
     match icon {
         Some(icon) => place_under(app, w, icon),
+        #[cfg(target_os = "linux")]
+        None => place_under_top_bar(app, w),
+        #[cfg(not(target_os = "linux"))]
         None => {
             let _ = w.center();
         }
@@ -67,7 +75,9 @@ pub fn hide(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.hide();
     }
-    // Gives the focus back to the previous app, which receives the paste.
+    // Gives the focus back to the previous app, which receives the paste. On Linux the window
+    // manager does it as the window goes.
+    #[cfg(target_os = "macos")]
     let _ = app.hide();
 }
 
@@ -108,6 +118,30 @@ pub fn show_under_tray(app: &AppHandle, icon: Rect) {
     if let Some(w) = app.get_webview_window(LABEL) {
         open(app, &w, Opening::UnderTray(icon), epoch_ms());
     }
+}
+
+/// GNOME's top bar, in logical pixels: the palette drops down just under it.
+#[cfg(target_os = "linux")]
+const TOP_BAR: f64 = 32.0;
+
+/// GNOME does not tell where its tray icon is, and under Wayland the pointer is not known to
+/// XWayland: the palette drops down under the top bar of the primary screen, on the right, where
+/// the icon sits.
+#[cfg(target_os = "linux")]
+fn place_under_top_bar(app: &AppHandle, w: &WebviewWindow) {
+    let Some(monitor) = app.primary_monitor().ok().flatten() else {
+        let _ = w.center();
+        return;
+    };
+    let scale = monitor.scale_factor();
+    let (pos, size) = (monitor.position(), monitor.size());
+    // The inner size: before the first showing GTK reports an outer size with room for shadows.
+    let win = w.inner_size().unwrap_or_default();
+    let gap = TRAY_GAP * scale;
+    let right = f64::from(pos.x) + f64::from(size.width);
+    let x = (right - f64::from(win.width) - gap).max(f64::from(pos.x));
+    let y = f64::from(pos.y) + (TOP_BAR + TRAY_GAP) * scale;
+    let _ = w.set_position(PhysicalPosition::new(x, y));
 }
 
 /// Puts the palette under the menu bar icon, centred on it and inside the screen.

@@ -53,9 +53,16 @@ test('⌘, opens the settings; French switches the whole interface and is kept',
 test('the opening shortcut can be changed in the settings', async ({page}) => {
     await start(page);
     await page.keyboard.press('ControlOrMeta+,');
-    await expect(page.getByLabel('Open Pastille')).toHaveValue('Cmd+Shift+V');
-    await page.getByLabel('Open Pastille').selectOption('Cmd+Alt+V');
-    await expect.poll(async () => (await settings(page)).openShortcut).toBe('Cmd+Alt+V');
+    const button = page.getByLabel('Open Pastille');
+    await button.click();
+    await expect(button).toHaveText('Type a shortcut…');
+    // Escape keeps the shortcut, and leaves the settings open.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', {name: 'Settings'})).toBeVisible();
+    await button.click();
+    await page.keyboard.press('Control+Alt+KeyP');
+    await expect.poll(async () => (await settings(page)).openShortcut).toBe('Ctrl+Alt+P');
+    await expect(page.getByLabel('Open Pastille')).toHaveText(/P$/);
 });
 
 test('the settings show how fast the palette opens', async ({page}) => {
