@@ -50,10 +50,12 @@ export function rows(p: RowSource, window?: RowWindow): Rows {
     const from = window?.from ?? 0;
     const until = window ? from + window.count : Infinity;
     const out: ViewRow[] = [];
+    const sectionRows: number[] = [];
     let row = 0;
     let index = 0;
     let focusRow = -1;
-    const sectionRows: number[] = [];
+    // Sections are few (a day, or the results): rows are counted section by section, and only the
+    // entries inside the window are visited, so a long history costs nothing outside it.
     for (const section of p.sections) {
         const title = sectionTitle(section, p.w);
         if (title) {
@@ -61,12 +63,14 @@ export function rows(p: RowSource, window?: RowWindow): Rows {
             sectionRows.push(row);
             row++;
         }
-        for (const entry of section.entries) {
-            const at = index++;
-            if (at === p.v.focus) focusRow = row;
-            if (row >= from && row < until) out.push(itemRow(p, entry.item, at, at === p.v.focus));
-            row++;
+        const count = section.entries.length;
+        if (p.v.focus >= index && p.v.focus < index + count) focusRow = row + p.v.focus - index;
+        for (let at = Math.max(0, from - row); at < count && row + at < until; at++) {
+            const entryIndex = index + at;
+            out.push(itemRow(p, section.entries[at].item, entryIndex, entryIndex === p.v.focus));
         }
+        row += count;
+        index += count;
     }
     return {rows: out, rowCount: row, focusRow, sectionRows};
 }

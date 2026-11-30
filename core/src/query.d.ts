@@ -19,3 +19,4 @@ export function parseQuery(text: string, now?: number): ParsedQuery;
 export function matchesQuery(item: Partial<Item> & Pick<Item, 'kind'>, q: ParsedQuery): boolean;
 export function findItems<T extends Item>(items: T[], text: string, now?: number): T[];
 export function describeFilters(text: string, now?: number): FilterChip[];
+export function forgetSearches(): void;

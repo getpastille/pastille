@@ -128,6 +128,9 @@ public final class PaletteHost {
 
     public func start() { call("start") }
 
+    /// Lets the copies' search texts go, for a palette that stays closed; they come back at the next search.
+    public func forgetSearches() { call("forgetSearches") }
+
     /// Lets JavaScriptCore free what the palette's code no longer holds.
     public func collectGarbage() {
         JSGarbageCollect(context.jsGlobalContextRef)

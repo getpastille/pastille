@@ -69,6 +69,10 @@ export class Palette {
     };
     sections: Section[] = [];
     entries: Entry[] = [];
+    /** The ids of the entries, and what the list was computed from: each key and drawing refreshes,
+     *  and recomputing the same list over a long history would cost each time. */
+    private entryIds: string[] | null = null;
+    private listKey: readonly unknown[] = [];
     private flashTimer = 0;
     private accessTimer = 0;
     /** The paste a risk card holds back until the person confirms it. */
@@ -96,12 +100,21 @@ export class Palette {
     /** Recomputes what the list shows; called before each drawing. */
     refresh(): void {
         const {store, v} = this;
-        this.sections = v.tab === 'history'
-            ? historySections(store.state.items, {text: v.query}, store.favouriteItems)
-            : plainSection(store.activeItems, v.query);
-        this.entries = flatten(this.sections);
+        // Dates (today, yesterday, a day filter) move on with the minute.
+        const key = [store.state, v.tab, v.query, store.activeBoardId, Math.floor(Date.now() / 60_000)];
+        if (key.some((part, i) => part !== this.listKey[i])) {
+            this.sections = v.tab === 'history'
+                ? historySections(store.state.items, {text: v.query}, store.favouriteItems)
+                : plainSection(store.activeItems, v.query);
+            this.entries = flatten(this.sections);
+            this.entryIds = null;
+            this.listKey = key;
+        }
         v.focus = Math.min(v.focus, Math.max(0, this.entries.length - 1));
-        v.marks = keepShown(v.marks, this.entries.flatMap(itemsOf).map(i => i.id));
+        if (v.marks.ids.size) {
+            this.entryIds ??= this.entries.flatMap(itemsOf).map(i => i.id);
+            v.marks = keepShown(v.marks, this.entryIds);
+        }
     }
 
     get focused(): Entry | undefined {

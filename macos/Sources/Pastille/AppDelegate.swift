@@ -138,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, self.palette?.isOpen != true else { return }
             self.palette = nil
             self.backend.forgetThumbnails()
+            self.host.forgetSearches()
             self.host.collectGarbage()
             Memory.relieve()
         }

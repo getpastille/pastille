@@ -7,3 +7,4 @@ export function search<T extends Pick<Item, 'kind'> & Partial<Item>>(items: T[],
 export function dayKey(ts: number, now?: number): 'today' | 'yesterday' | 'older';
 export function dayBucket(ts: number, now?: number): 'Aujourd’hui' | 'Hier' | 'Plus ancien';
 export function rankByUse<T extends {createdAt: number; uses?: number; usedAt?: number}>(items: T[], now?: number): T[];
+export function forgetSearchTexts(): void;
