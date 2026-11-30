@@ -97,12 +97,15 @@ case "startup" where args.count >= 3:  // what follows the app is passed to it (
     // for every app, AppKit or Qt. macOS 26 draws menu bar items itself, so they cannot tell, and some
     // apps (CopyQ) run a helper process of the same name that never answers.
     guard let bundle = Bundle(path: args[2]), let name = bundle.executableURL?.lastPathComponent else { fail("no app at \(args[2])") }
+    // By the executable's full path, not its name: Pastille Bench and the installed Pastille share
+    // the name "Pastille".
+    let executable = URL(fileURLWithPath: args[2]).standardizedFileURL.appendingPathComponent("Contents/MacOS/\(name)").path
     let pidsOf = { () -> [pid_t] in
         var pids = [pid_t](repeating: 0, count: 4096)
         let count = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size)))
         return pids.prefix(max(count, 0)).filter { pid in
-            var buffer = [CChar](repeating: 0, count: 256)
-            return proc_name(pid, &buffer, UInt32(buffer.count)) > 0 && String(cString: buffer) == name
+            var buffer = [CChar](repeating: 0, count: 4096)
+            return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 && String(cString: buffer) == executable
         }
     }
     let answers = { () -> Bool in
