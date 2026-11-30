@@ -1,0 +1,30 @@
+name: Bisect memory (temporary)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  memory:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [7d82eb8, 8a5fed6, 80fb7d7, 7574650, bc85062, 1fa48c5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Memory over six openings, three times
+        run: |
+          macos/scripts/bundle-engine.sh
+          cd macos
+          for run in 1 2 3; do swift test --filter openingThePaletteAgainAndAgainDoesNotGrowTheMemory 2>&1 | grep -E 'six openings|Test run with' || true; done
