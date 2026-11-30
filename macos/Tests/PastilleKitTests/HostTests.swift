@@ -356,3 +356,9 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     settle()
     #expect(try host.settings().settings.captureRules.excluded == ["com.termius-dmg.mac"])
 }
+
+/// A closed palette's memory goes back only if JavaScriptCore collects at once: this macOS must still
+/// export the synchronous collection, or the history stays twice its size in memory after use.
+@Test func javaScriptCoreStillCollectsSynchronously() {
+    #expect(PaletteHost.synchronousCollection != nil)
+}

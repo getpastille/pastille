@@ -131,8 +131,18 @@ public final class PaletteHost {
     /// Lets the copies' search texts go, for a palette that stays closed; they come back at the next search.
     public func forgetSearches() { call("forgetSearches") }
 
-    /// Lets JavaScriptCore free what the palette's code no longer holds.
+    /// JavaScriptCore's synchronous collection, when this macOS exports it. The public
+    /// `JSGarbageCollect` only reports an abandoned object graph: the heap then stays as large as the
+    /// palette left it (20 MB instead of 10 with 10,000 copies, measured). Found once; when a macOS
+    /// stops exporting it, `JSGarbageCollect` alone still runs.
+    static let synchronousCollection: (@convention(c) (JSContextRef?) -> Void)? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "JSSynchronousGarbageCollectForDebugging") else { return nil }
+        return unsafeBitCast(symbol, to: (@convention(c) (JSContextRef?) -> Void).self)
+    }()
+
+    /// Lets JavaScriptCore free, now, what the palette's code no longer holds.
     public func collectGarbage() {
+        PaletteHost.synchronousCollection?(context.jsGlobalContextRef)
         JSGarbageCollect(context.jsGlobalContextRef)
     }
 

@@ -141,6 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.host.forgetSearches()
             self.host.collectGarbage()
             Memory.relieve()
+            // AppKit lets the palette's views go a moment later: their pages go back then.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Memory.relieve() }
         }
         reliefWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + AppDelegate.reliefDelay, execute: work)
