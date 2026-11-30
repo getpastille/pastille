@@ -35,6 +35,38 @@ final class StatusItem: NSObject, NSMenuDelegate {
         return window.convertToScreen(button.convert(button.bounds, to: nil))
     }
 
+    /// Runs `action` once the menu bar has moved the new icon to its place, or after a second.
+    /// Just after launch, the icon waits below the main screen, where a screen below it may be.
+    func whenPlaced(_ action: @escaping () -> Void) {
+        waitForPlace(from: frame, tries: 20, action)
+    }
+
+    private func waitForPlace(from start: NSRect?, tries: Int, _ action: @escaping () -> Void) {
+        guard frame == start, tries > 0 else { return action() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.waitForPlace(from: start, tries: tries - 1, action)
+        }
+    }
+
+    /// The screen whose menu bar holds `icon`, if any.
+    static func screen(of icon: NSRect) -> NSScreen? {
+        let screens = NSScreen.screens
+        return menuBar(of: icon, among: screens.map { ($0.frame, bar(on: $0)) }).map { screens[$0] }
+    }
+
+    /// Which of `screens` has `icon` in its menu bar: the icon is near the screen's top edge,
+    /// below it, or just above it when the menu bar hides. A screen above does not count.
+    static func menuBar(of icon: NSRect, among screens: [(frame: NSRect, bar: CGFloat)]) -> Int? {
+        screens.firstIndex { screen in
+            (screen.frame.minX..<screen.frame.maxX).contains(icon.midX) && abs(icon.midY - screen.frame.maxY) <= screen.bar
+        }
+    }
+
+    /// The menu bar's height on `screen`: taller beside a notch.
+    static func bar(on screen: NSScreen) -> CGFloat {
+        max(NSStatusBar.system.thickness, screen.safeAreaInsets.top)
+    }
+
     /// The template glyphs drawn for 18 pt (app/assets/tray*.svg).
     static func glyph(_ name: String) -> NSImage? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) else {
