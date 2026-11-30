@@ -2,13 +2,14 @@
 // Settings: defaults, the choices offered, and a check of what comes back from disk.
 
 import {isLang} from './i18n.ts';
+import {IS_MAC} from './platform.ts';
+import {isShortcut} from './shortcut.ts';
 import type {Settings, SourceApp} from './types';
 
-export const OPEN_SHORTCUTS = ['Cmd+P', 'Cmd+Shift+V', 'Cmd+Alt+V', 'Cmd+Ctrl+V'] as const;
 export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: 'Cmd+Shift+V', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
+    lang: 'en', openShortcut: IS_MAC ? 'Cmd+Shift+V' : 'Ctrl+P', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
     hideSecrets: true, excludedApps: [], defaultAppsAdded: false, openAtLogin: true, pausedUntil: 0,
 };
 
@@ -38,7 +39,7 @@ export function normalizeSettings(raw: unknown): Settings {
     const bool = (key: keyof Settings) => typeof r[key] === 'boolean' ? r[key] as boolean : DEFAULT_SETTINGS[key] as boolean;
     return {
         lang: isLang(r.lang) ? r.lang : DEFAULT_SETTINGS.lang,
-        openShortcut: typeof r.openShortcut === 'string' && r.openShortcut ? r.openShortcut : DEFAULT_SETTINGS.openShortcut,
+        openShortcut: typeof r.openShortcut === 'string' && isShortcut(r.openShortcut) ? r.openShortcut : DEFAULT_SETTINGS.openShortcut,
         keepDays: (KEEP_DAYS as readonly number[]).includes(r.keepDays as number) ? r.keepDays as number : DEFAULT_SETTINGS.keepDays,
         cleanLinks: bool('cleanLinks'),
         rejoinPdf: bool('rejoinPdf'),

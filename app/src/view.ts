@@ -6,6 +6,7 @@ import {recognize} from '@pastille/core/recognize';
 import {describeFilters} from '@pastille/core/query';
 
 import {MOD, type Palette} from './controller';
+import {primary} from './platform';
 import {h, icon} from './dom';
 import type {Entry, Section} from './entries';
 import {renderOverlay} from './overlays';
@@ -17,8 +18,7 @@ import type {Item, Kind, Tab} from './types';
 const TABS: Tab[] = ['history', 'boards'];
 export const NEW_BOARD = '__new__';
 
-export const pretty = (accel: string) => accel
-    .replace(/Cmd\+?/, '⌘').replace(/Shift\+?/, '⇧').replace(/Alt\+?/, '⌥').replace(/Ctrl\+?/, '⌃');
+export {pretty} from './platform';
 
 export function render(root: HTMLElement, p: Palette): void {
     const overlay = renderOverlay(p);
@@ -92,11 +92,13 @@ function list(p: Palette): HTMLElement {
         return box;
     }
     let index = 0;
+    // In the history, a copy that is also a favourite carries a star; in Favorites they all are.
+    const favourites = p.v.tab === 'history' ? p.store.favouriteHashes : new Set<string>();
     for (const section of p.sections) {
         const title = sectionTitle(section, w);
         if (title) box.append(h('div', {class: 'section', role: 'presentation'}, title));
         for (const entry of section.entries)
-            box.append(row(p, entry.item, index++));
+            box.append(row(p, entry.item, index++, favourites.has(entry.item.hash)));
     }
     return box;
 }
@@ -126,7 +128,7 @@ function rowClasses(p: Palette, index: number, marked: boolean, extra = ''): str
 function onRowClick(p: Palette, index: number, open: () => void) {
     return (e: MouseEvent) => {
         if (e.shiftKey) p.mark(index, 'extend');
-        else if (MOD === '⌘' ? e.metaKey : e.ctrlKey) p.mark(index, 'toggle');
+        else if (primary(e)) p.mark(index, 'toggle');
         else open();
     };
 }
@@ -139,7 +141,7 @@ function peekAt(item: Item, rowId: string): void {
         hidePeek();
 }
 
-function row(p: Palette, item: Item, index: number): HTMLElement {
+function row(p: Palette, item: Item, index: number, favourite: boolean): HTMLElement {
     const marked = p.v.marks.ids.has(item.id);
     return h('div', {
         class: rowClasses(p, index, marked, ''), role: 'option', id: `row-${index}`,
@@ -154,6 +156,7 @@ function row(p: Palette, item: Item, index: number): HTMLElement {
     h('span', {class: 'texts'},
         h('span', {class: item.kind === 'code' ? 'preview mono' : 'preview'}, rowTitle(item, p.settings, p.w)),
         h('span', {class: 'detail'}, rowDetail(item, p.settings, p.w))),
+    favourite ? h('span', {class: 'fav', title: p.w('row.favourite'), 'aria-label': p.w('row.favourite')}, icon('star', 11)) : null,
     numberKey(index));
 }
 

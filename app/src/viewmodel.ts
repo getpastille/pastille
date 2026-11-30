@@ -8,6 +8,7 @@ import {hiddenChars} from '@pastille/core/shield';
 
 import {actionRows, boardRows} from './choices';
 import {MOD, type Palette} from './controller';
+import {ALT} from './platform';
 import {itemsOf, worthFavouriting} from './entries';
 import {TIPS, plural, type Words} from './i18n';
 import {shownImage} from './images';
@@ -76,7 +77,7 @@ export function statusText(p: Palette): string {
     const focused = v.tab === 'history' ? itemsOf(p.focused)[0] : undefined;
     if (focused && worthFavouriting(focused, p.store.favouriteHashes))
         return w('status.favourite', {n: focused.uses ?? 0, mod: MOD});
-    const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD});
+    const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD, alt: ALT});
     return w('status.tip', {tip});
 }
 

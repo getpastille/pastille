@@ -7,13 +7,15 @@ import {needsWarning} from '@pastille/core/shield';
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
 import {TIPS, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
+import {MOD} from './platform';
 import {NO_MARKS, extend, keepShown, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
 import type {Item, Settings, SourceApp, Tab} from './types';
 
 /** The modifier of every shortcut, as the palette writes it. */
-export const MOD = '⌘';
+export {MOD};
+
 const TABS: Tab[] = ['history', 'boards'];
 const FLASH_MS = 1800;
 const OPEN_SAMPLES = 20;
@@ -48,7 +50,7 @@ export interface ViewState {
     ocrEngine: OcrEngine;
 }
 
-export type OcrEngine = 'vision';
+export type OcrEngine = 'vision' | 'tesseract' | 'none';
 
 const today = () => new Date().toDateString();
 

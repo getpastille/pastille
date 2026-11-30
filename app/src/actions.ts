@@ -2,6 +2,7 @@
 // Every action of the palette, with its shortcut, for the ⌘K menu: one list to recognise, nothing to remember.
 
 import {MOD, type Palette} from './controller';
+import {ALT} from './platform';
 import {normalize} from '@pastille/core/search';
 import {PAUSES} from './settings';
 
@@ -28,7 +29,7 @@ export function availableActions(p: Palette): Action[] {
     // ⌘K opens short, and nothing is lost.
     const list: Array<Action | false | undefined> = [
         has && !many && {id: 'paste', label: w('action.paste'), keys: '↵', run: () => p.pasteFocused(false)},
-        has && !many && {id: 'original', label: w('action.pasteOriginal'), keys: '⌥↵', run: () => p.pasteFocused(true)},
+        has && !many && {id: 'original', label: w('action.pasteOriginal'), keys: `${ALT}↵`, run: () => p.pasteFocused(true)},
         many && {id: 'joined', label: w('action.pasteJoined', {n}), keys: '↵', run: () => p.pasteJoined('\n', false, targets)},
         many && {id: 'joinedComma', label: w('action.pasteJoinedComma', {n}), keys: '', run: () => p.pasteJoined(', ', false, targets)},
         many && {id: 'joinedSpace', label: w('action.pasteJoinedSpace', {n}), keys: '', rare: true, run: () => p.pasteJoined(' ', false, targets)},

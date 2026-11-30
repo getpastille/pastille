@@ -8,7 +8,9 @@ import {actionRows, boardRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {h} from './dom';
 import {LANGS, words} from './i18n';
-import {KEEP_DAYS, OPEN_SHORTCUTS, median} from './settings';
+import {IS_MAC} from './platform';
+import {KEEP_DAYS, median} from './settings';
+import {shortcutOf} from './shortcut';
 import type {Settings} from './types';
 import {pretty} from './view';
 import {previewText, riskWords} from './viewmodel';
@@ -100,6 +102,38 @@ function select<T extends string | number>(value: T, options: Array<[T, string]>
     }}, ...options.map(([v, label]) => h('option', {value: String(v), selected: v === value}, label)));
 }
 
+/**
+ * The shortcut as a button: a click listens, the next shortcut typed replaces it, Escape or a click
+ * elsewhere keeps the old one. The keys go nowhere else while it listens.
+ */
+function shortcutRecorder(p: Palette, value: string, onPick: (v: string) => void): HTMLElement {
+    const w = p.w;
+    const idle = pretty(value);
+    const stop = (button: HTMLButtonElement) => {
+        delete button.dataset.listening;
+        button.textContent = idle;
+    };
+    return h('button', {class: 'shortcut', type: 'button',
+        onClick: (e: Event) => {
+            const button = e.currentTarget as HTMLButtonElement;
+            button.dataset.listening = 'true';
+            button.textContent = w('settings.pressShortcut');
+        },
+        onBlur: (e: Event) => stop(e.currentTarget as HTMLButtonElement),
+        onKeydown: (e: KeyboardEvent) => {
+            const button = e.currentTarget as HTMLButtonElement;
+            if (!button.dataset.listening || e.key === 'Tab') return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.key === 'Escape') return stop(button);
+            const accel = shortcutOf(e, IS_MAC);
+            if (accel) {
+                stop(button);
+                onPick(accel);
+            }
+        }}, idle);
+}
+
 function toggleField(p: Palette, key: keyof Settings, label: string): HTMLElement {
     const id = `set-${key}`;
     return h('div', {class: 'field check'},
@@ -125,7 +159,7 @@ function settingsSheet(p: Palette): HTMLElement {
             field('set-lang', w('settings.language'),
                 select(s.lang, LANGS.map(l => [l, words(l)('lang.name')]), lang => save({lang}))),
             field('set-open', w('settings.open'),
-                select(s.openShortcut, OPEN_SHORTCUTS.map(k => [k, pretty(k)]), openShortcut => save({openShortcut}))),
+                shortcutRecorder(p, s.openShortcut, openShortcut => save({openShortcut}))),
             field('set-keep', w('settings.keep'),
                 select(s.keepDays, KEEP_DAYS.map(d => [d, w(`keep.${d}`)]), keepDays => save({keepDays}))),
             toggleField(p, 'cleanLinks', w('settings.cleanLinks')),

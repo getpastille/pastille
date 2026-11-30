@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-pub const OPEN_SHORTCUTS: [&str; 4] = ["Cmd+P", "Cmd+Shift+V", "Cmd+Alt+V", "Cmd+Ctrl+V"];
+/// Modifiers a shortcut may hold, each once: Cmd is ⌘ on a Mac, Super the Windows key elsewhere.
+const MODIFIERS: [&str; 5] = ["Ctrl", "Alt", "Shift", "Cmd", "Super"];
 const KEEP_DAYS: [u32; 5] = [0, 1, 7, 30, 90];
 const LANGS: [&str; 2] = ["en", "fr"];
 
@@ -62,12 +63,28 @@ fn lang_from(preferred: &[String]) -> &'static str {
 }
 
 fn preferred_languages() -> Vec<String> {
-    crate::macos::preferred_languages()
+    crate::platform::preferred_languages()
 }
 
-/// ⇧⌘V, as Paste and Raycast use it.
+/// ⇧⌘V on a Mac, as Paste and Raycast use it; Ctrl+P on Linux.
 fn default_shortcut() -> &'static str {
-    "Cmd+Shift+V"
+    if cfg!(target_os = "macos") { "Cmd+Shift+V" } else { "Ctrl+P" }
+}
+
+/// A shortcut that can open Pastille, as the interface writes it ("Ctrl+P", "Shift+Cmd+V"):
+/// modifiers once each, at least one besides Shift, then a letter, a digit, F1–F24 or Space.
+pub fn is_shortcut(accel: &str) -> bool {
+    let parts: Vec<&str> = accel.split('+').collect();
+    let Some((key, mods)) = parts.split_last() else { return false };
+    let function_key = key.strip_prefix('F').and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (1..=24).contains(&n))
+        && !key[1..].starts_with('0');
+    let key_ok = *key == "Space" || function_key || (key.len() == 1 && key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
+    let unique: HashSet<&&str> = mods.iter().collect();
+    key_ok
+        && unique.len() == mods.len()
+        && mods.iter().all(|m| MODIFIERS.contains(m))
+        && mods.iter().any(|m| *m != "Shift")
+        && !(unique.contains(&"Cmd") && unique.contains(&"Super"))
 }
 
 impl Settings {
@@ -76,7 +93,7 @@ impl Settings {
         let defaults = Self::default();
         let mut seen = HashSet::new();
         let excluded_apps = self.excluded_apps.into_iter().filter(|a| seen.insert(a.bundle.clone())).collect();
-        let shortcut_ok = OPEN_SHORTCUTS.contains(&self.open_shortcut.as_str()) || self.open_shortcut == default_shortcut();
+        let shortcut_ok = is_shortcut(&self.open_shortcut);
         Self {
             lang: if LANGS.contains(&self.lang.as_str()) { self.lang } else { defaults.lang },
             open_shortcut: if shortcut_ok { self.open_shortcut } else { defaults.open_shortcut },
@@ -158,7 +175,7 @@ mod tests {
         let app = SourceApp { name: "A".into(), bundle: "a".into() };
         let s = Settings {
             lang: "de".into(),
-            open_shortcut: "Cmd+Q".into(),
+            open_shortcut: "Hyper+Q".into(),
             keep_days: 3,
             excluded_apps: vec![app.clone(), app.clone()],
             ..Settings::default()
@@ -168,5 +185,15 @@ mod tests {
         assert_eq!(s.open_shortcut, default_shortcut());
         assert_eq!(s.keep_days, 0);
         assert_eq!(s.excluded_apps, vec![app]);
+    }
+
+    #[test]
+    fn any_well_formed_shortcut_is_kept() {
+        for ok in ["Ctrl+P", "Cmd+Shift+V", "Shift+Cmd+V", "Super+Alt+F12", "Ctrl+Alt+Space", "Ctrl+1"] {
+            assert!(is_shortcut(ok), "{ok}");
+        }
+        for bad in ["", "P", "Shift+P", "Ctrl+Ctrl+P", "Hyper+P", "Ctrl+p", "Cmd+Super+P", "Ctrl+F25", "Ctrl+F05"] {
+            assert!(!is_shortcut(bad), "{bad}");
+        }
     }
 }

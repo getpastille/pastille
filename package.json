@@ -12,7 +12,8 @@
     "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts macos/js/test/*.test.js",
     "e2e": "npm run e2e --workspace app",
     "macos:test": "macos/scripts/bundle-engine.sh && cd macos && swift test",
-    "macos:build": "macos/scripts/build-app.sh"
+    "macos:build": "macos/scripts/build-app.sh",
+    "linux:install": "scripts/install-linux.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0"

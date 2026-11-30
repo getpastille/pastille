@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Your clipboard, with a memory.</strong><br>
-  A keyboard-first clipboard manager for macOS. Free, open source, and your copies stay on your Mac.
+  A keyboard-first clipboard manager for macOS and Linux. Free, open source, and your copies stay on your computer.
 </p>
 
 <p align="center">
@@ -159,6 +159,28 @@ release is signed with the same certificate, so macOS asks for the keychain (cho
 and for Accessibility once, and keeps both across updates. Pastille then updates itself; an update
 is installed only if it carries the project's EdDSA signature.
 
+### Linux (Ubuntu, GNOME)
+
+Pastille runs on Ubuntu 24.04 and later with GNOME, from source, for your user only:
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-1 \
+  tesseract-ocr tesseract-ocr-fra   # Tesseract is optional: it lets search read images
+git clone https://github.com/perloudo/pastille && cd pastille
+scripts/install-linux.sh             # scripts/install-linux.sh --uninstall removes it
+```
+
+The script builds Pastille with Node.js 22 and Rust, installs it in `~/.local`, and starts it.
+Pastille then adds its shortcut to GNOME's keyboard shortcuts (<kbd>Ctrl</kbd><kbd>P</kbd>; in its
+settings, click the shortcut and type another), opens at login, and keeps the history's key in the
+GNOME keyring. The palette drops down under the top bar of the primary screen, below its icon.
+In the palette <kbd>Ctrl</kbd> and <kbd>Alt</kbd> play the parts of <kbd>⌘</kbd> and <kbd>⌥</kbd>.
+
+> [!NOTE]
+> Wayland lets no app press keys in another, so Pastille runs on XWayland. It pastes for you in
+> apps that run there too (Chrome, VS Code, Electron apps); in the others (Firefox, GNOME apps) the
+> choice is on the clipboard: press <kbd>Ctrl</kbd><kbd>V</kbd>.
+
 <details>
 <summary>Build from source</summary>
 
@@ -280,12 +302,14 @@ copy a choice to the clipboard for you to paste.
 `core/` holds the history model, classification, search, templates, paste tidying and retention, as
 plain JavaScript tested once. The palette's code in `app/src` runs on it. The Mac app in `macos/` is
 AppKit, with that JavaScript run by JavaScriptCore and no web view.
+The Linux app is the Tauri app in `app/src-tauri`: the same palette in a web view, with each
+platform's clipboard, shortcut and login in its own module (`macos.rs`, `linux.rs`, `gnome.rs`).
 
 ```
 core/     platform-independent logic (ES modules + .d.ts)
-app/      the palette's code in TypeScript, and its end-to-end tests in Chromium
+app/      the palette's code in TypeScript, its end-to-end tests in Chromium, and the Tauri app (Linux)
 macos/    the native macOS app: AppKit, the shared core run by JavaScriptCore
-scripts/  install, signature check, README pictures
+scripts/  install (macOS, Linux), signature check, README pictures
 .github/  release workflow: the universal .dmg, built on each version tag
 ```
 

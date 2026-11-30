@@ -181,14 +181,14 @@ fn rand_key() -> [u8; 32] {
     chacha20poly1305::ChaCha20Poly1305::generate_key(&mut OsRng).into()
 }
 
-/// Which engine reads the text of images: Apple Vision, built into macOS.
+/// Which engine reads the text of images: Apple Vision on macOS, Tesseract on Linux.
 pub fn ocr_engine() -> &'static str {
-    "vision"
+    crate::platform::ocr_engine()
 }
 
 /// The text of an image, one line per line of text; an empty string when there is none.
 pub fn ocr(png: &[u8], _langs: &str) -> String {
-    crate::macos::recognize_text(png)
+    crate::platform::recognize_text(png)
 }
 
 #[cfg(test)]

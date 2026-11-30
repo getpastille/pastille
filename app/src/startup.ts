@@ -24,7 +24,7 @@ export async function start(p: Palette, draw: () => void, schedule: () => void, 
     await p.loadSettings();
     p.v.shortcut = await invoke<string>('open_shortcut');
     p.v.ocrEngine = await invoke<OcrEngine>('ocr_engine');
-    p.store.ocrOn = true;
+    p.store.ocrOn = p.v.ocrEngine !== 'none';
     // Apple Intelligence names long copies when the Mac has it; without it, nothing changes.
     p.store.titlesOn = await invoke<boolean>('title_engine').catch(() => false);
     p.store.onChange(schedule);
