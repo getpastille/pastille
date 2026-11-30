@@ -47,6 +47,16 @@ final class StatusItem: NSObject, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.item.button?.image = StatusItem.glyph("tray") }
     }
 
+    /// The icon stays pressed, its grey square around it, while the palette is open, as the icon
+    /// of an open menu does. Pressed after the click that opened it, which lets go of the button.
+    func showOpen(_ open: Bool) {
+        guard open else {
+            item.button?.highlight(false)
+            return
+        }
+        DispatchQueue.main.async { [weak self] in self?.item.button?.highlight(true) }
+    }
+
     /// How far the copies pasted one by one are, or the icon alone once none wait.
     func showQueue(_ progress: QueueProgress?) {
         guard let button = item.button else { return }
