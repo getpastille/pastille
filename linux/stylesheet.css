@@ -104,6 +104,10 @@
 .pastille-button.small { padding: 2px 8px; }
 .pastille-button.capturing { color: #8b85ff; }
 
+/* Buttons on several lines */
+.pastille-lines { spacing: 6px; }
+.pastille-line { spacing: 6px; }
+
 /* Settings */
 .pastille-settings-box { spacing: 6px; padding-bottom: 8px; }
 .pastille-settings-heading { font-size: 11px; font-weight: 600; color: #75738a; padding-top: 8px; }

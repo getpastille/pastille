@@ -7,6 +7,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {shortcutOf} from './keys.js';
+import {lines} from './lines.js';
 
 const LANG_NAMES = {en: 'English', fr: 'Français'};
 const KEEP_DAYS = [0, 1, 7, 30, 90];
@@ -15,7 +16,8 @@ const TOGGLES = ['cleanLinks', 'rejoinPdf', 'tidyAi', 'hideSecrets'];
 const wrapped = (text, style_class) => {
     const l = new St.Label({text, style_class, x_expand: true});
     l.clutter_text.line_wrap = true;
-    l.clutter_text.line_wrap_mode = 2;
+    l.clutter_text.line_wrap_mode = 2; // Pango.WrapMode.WORD_CHAR
+    l.clutter_text.ellipsize = 0; // Pango.EllipsizeMode.NONE: the whole sentence, on several lines
     return l;
 };
 
@@ -115,14 +117,14 @@ class PastilleSettingsPane extends St.ScrollView {
     }
 
     _choices(options, current, pick) {
-        const row = new St.BoxLayout({style_class: 'pastille-settings-choices'});
-        for (const [value, text] of options) {
+        // Choices go on as many lines as they need, never cut.
+        const buttons = options.map(([value, text]) => {
             const b = new St.Button({label: text, can_focus: true,
                 style_class: value === current ? 'pastille-chip active' : 'pastille-chip'});
             b.connect('clicked', () => pick(value));
-            row.add_child(b);
-        }
-        return row;
+            return b;
+        });
+        return lines(buttons, 3, 'pastille-settings-choices');
     }
 
     _toggle(text, on, set) {

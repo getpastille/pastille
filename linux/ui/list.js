@@ -54,13 +54,19 @@ class PastilleRowList extends St.ScrollView {
         this._hooks = hooks;
         this._rows = [];
         this._tops = [];
-        this._drawn = new Map();
-        // A scroll view holds a scrollable child: a viewport, whose rows are placed by hand.
-        this._canvas = new St.Viewport({layout_manager: new Clutter.FixedLayout(), x_expand: true});
+        // Only the rows on screen exist, between two spacers that stand for the others: a
+        // vertical box gives every row the list's width.
+        this._canvas = new St.BoxLayout({vertical: true, x_expand: true});
+        this._above = new St.Widget({x_expand: true});
+        this._below = new St.Widget({x_expand: true});
+        this._canvas.add_child(this._above);
+        this._canvas.add_child(this._below);
+        this._height = 0;
+        this._range = [0, 0];
         this.set_child(this._canvas);
         this._lastPointer = null;
-        this.vadjustment.connect('notify::value', () => this._fill());
-        this.connect('notify::height', () => this._fill());
+        this.vadjustment.connect('notify::value', () => this._fill(false));
+        this.vadjustment.connect('notify::page-size', () => this._fill(false));
     }
 
     /** Shows these rows; `follow` scrolls to keep the focused one in sight (a key moved it). */
@@ -68,11 +74,9 @@ class PastilleRowList extends St.ScrollView {
         this._rows = rows;
         const {tops, height} = layout(rows);
         this._tops = tops;
-        this._canvas.set_height(height);
-        for (const actor of this._drawn.values()) actor.destroy();
-        this._drawn.clear();
+        this._height = height;
         if (follow) this._follow();
-        this._fill();
+        this._fill(true);
     }
 
     /** The focused row's image, if it has one. */
@@ -92,30 +96,30 @@ class PastilleRowList extends St.ScrollView {
         else if (bottom > adj.value + adj.page_size) adj.value = bottom - adj.page_size;
     }
 
-    _fill() {
+    /** Draws the rows in sight; `again` redraws them even if the same ones are in sight. */
+    _fill(again) {
         const adj = this.vadjustment;
         const page = adj.page_size || this.height || 400;
         const [from, to] = visibleRange(this._tops, this._rows, adj.value, adj.value + page);
-        for (const [i, actor] of this._drawn) {
-            if (i < from || i >= to) {
-                actor.destroy();
-                this._drawn.delete(i);
-            }
+        if (!again && from === this._range[0] && to === this._range[1]) return;
+        this._range = [from, to];
+        for (const child of this._canvas.get_children()) {
+            if (child !== this._above && child !== this._below) child.destroy();
         }
-        const width = this._canvas.width || this.width;
+        const rowHeight = i => this._rows[i].type === 'section' ? SECTION_HEIGHT : ROW_HEIGHT;
+        const top = from < this._rows.length ? this._tops[from] ?? 0 : this._height;
+        const bottom = to > 0 ? this._tops[to - 1] + rowHeight(to - 1) : 0;
+        this._above.set_height(top);
+        this._below.set_height(Math.max(0, this._height - Math.max(bottom, top)));
         for (let i = from; i < to; i++) {
-            if (this._drawn.has(i)) continue;
-            const actor = this._rows[i].type === 'section' ? this._section(this._rows[i]) : this._item(this._rows[i]);
-            actor.set_position(0, this._tops[i]);
-            if (width) actor.set_width(width);
-            this._canvas.add_child(actor);
-            this._drawn.set(i, actor);
+            const row = this._rows[i];
+            this._canvas.insert_child_below(row.type === 'section' ? this._section(row) : this._item(row), this._below);
         }
     }
 
     _section(row) {
         return new St.Label({style_class: 'pastille-section', text: row.title, height: SECTION_HEIGHT,
-            y_align: Clutter.ActorAlign.END});
+            x_expand: true, y_align: Clutter.ActorAlign.END});
     }
 
     _glyph(row) {

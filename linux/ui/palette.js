@@ -15,6 +15,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {RowList} from './list.js';
 import {OverlayPane} from './overlays.js';
 import {pressOf} from './keys.js';
+import {lines} from './lines.js';
 
 /** The palette's size, the web palette's and the Mac one's. */
 export const WIDTH = 360;
@@ -242,20 +243,19 @@ export const Palette = GObject.registerClass({
         this._boardBar.destroy_all_children();
         this._boardBar.visible = Boolean(board);
         if (!board) return;
-        const names = new St.BoxLayout({style_class: 'pastille-boards'});
-        for (const b of board.boards) {
+        // The boards go on as many lines as they need.
+        const buttons = board.boards.map(b => {
             const button = new St.Button({label: b.label, can_focus: false,
                 style_class: b.id === board.active ? 'pastille-board active' : 'pastille-board'});
             button.connect('clicked', () => this.call(() => this._host.setBoard(b.id)));
-            names.add_child(button);
-        }
+            return button;
+        });
         const add = new St.Button({label: '+', style_class: 'pastille-board', can_focus: false,
             accessible_name: board.newLabel});
         add.connect('clicked', () => this.call(() => this._host.newBoard()));
-        names.add_child(add);
+        const names = lines([...buttons, add], 4, 'pastille-boards');
         const row = new St.BoxLayout({vertical: true, x_expand: true});
-        row.add_child(new St.ScrollView({hscrollbar_policy: St.PolicyType.AUTOMATIC, vscrollbar_policy: St.PolicyType.NEVER,
-            child: names, x_expand: true, style_class: 'pastille-boards-scroll'}));
+        row.add_child(names);
         if (board.saved) {
             row.add_child(new St.Label({text: board.saved, style_class: 'pastille-saved'}));
         } else {

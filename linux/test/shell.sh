@@ -103,6 +103,13 @@ until_true() {
     return 1
 }
 EXT="Main.extensionManager.lookup('$UUID')"
+# With SHOTS=<folder>, saves what the palette looks like at a step: shot <name>.
+shot() {
+    [[ -n "${SHOTS:-}" ]] || return 0
+    mkdir -p "$SHOTS"
+    ev "(() => { const p = $STATE._palette; const [x, y] = p.get_transformed_position(); const f = imports.gi.Gio.File.new_for_path('$SHOTS/$1.png'); const s = f.replace(null, false, 0, null); new imports.gi.Shell.Screenshot().screenshot_area(Math.round(x), Math.round(y), Math.round(p.width), Math.round(p.height), s, (o, r) => { o.screenshot_area_finish(r); s.close(null); }); return true; })()" >/dev/null || true
+    sleep 0.5
+}
 # Presses keys on a virtual keyboard of the test shell, as a person would: press Control_L v
 # holds Control, types v, lets both go.
 press() {
@@ -161,8 +168,13 @@ then ok "Ctrl+P is Pastille's shortcut"; else fail "Ctrl+P is not bound to Pasti
 press Control_L p || fail 'keys not pressed'
 if until_true "$STATE._palette.isOpen && $STATE._palette.visible" 30; then ok 'the palette opens'
 else fail 'the palette did not open'; grep 'pastille:' "$LOG" | tail -5; fi
-if until_true "$STATE._palette._list._drawn.size > 0" 30; then ok 'the palette draws its rows'
+ROWS="$STATE._palette._list._canvas.get_children().filter(c => c instanceof imports.gi.St.Button)"
+if until_true "$ROWS.length > 0" 30; then ok 'the palette draws its rows'; shot rows
 else fail 'no row drawn' "$(ev "$STATE._palette._list._rows.length + ''")"; fi
+# A row spans the list, and its title shows (rows once came out 0 px wide, as an empty row).
+if until_true "(() => { const list = $STATE._palette._list; const row = $ROWS[0]; const title = row.get_child().get_children()[1].get_children()[0]; return row.width >= list.width - 24 && title.width > 40 && title.text.length > 0; })()" 30
+then ok 'a row spans the list and its title shows'
+else fail 'rows are drawn too narrow' "$(ev "(() => { const list = $STATE._palette._list; const row = $ROWS[0]; return [list.width, row.width, row.get_child().get_children()[1].width].join(' '); })()" || true)"; fi
 
 # Enter, typed on the keyboard, pastes the focused copy into the app in front.
 press Return || fail 'keys not pressed' 
@@ -195,21 +207,21 @@ press h; press e; press l
 if until_true "$VIEW.query === 'hel' && $VIEW.rows.every(r => r.type !== 'item' || /hel/i.test(r.title))" 30; then ok 'typing searches'
 else fail 'typing did not search' "$(ev "$VIEW.query" || true)"; fi
 press Control_L k
-if until_true "$STATE._palette._overlay.kind === 'actions' && $STATE._palette._overlay._list.get_n_children() > 0" 30; then ok 'Ctrl+K shows the actions'
+if until_true "$STATE._palette._overlay.kind === 'actions' && $STATE._palette._overlay._list.get_n_children() > 0" 30; then ok 'Ctrl+K shows the actions'; shot actions
 else fail 'no actions' "$(ev "JSON.stringify($VIEW.overlay)" || true)"; fi
 press Down; press Escape
 until_true "$STATE._palette._overlay.kind === null" 20 && ok 'Escape closes the actions' || fail 'the actions stayed'
 press Control_L y
-if until_true "$STATE._palette._overlay.kind === 'preview' && $STATE._palette._overlay._body.get_n_children() > 0" 30; then ok 'Ctrl+Y previews the copy'
+if until_true "$STATE._palette._overlay.kind === 'preview' && $STATE._palette._overlay._body.get_n_children() > 0" 30; then ok 'Ctrl+Y previews the copy'; shot preview
 else fail 'no preview' "$(ev "JSON.stringify($VIEW.overlay)" || true)"; fi
 press Escape
 press Control_L comma
-if until_true "$STATE._palette._overlay.kind === 'settings' && $STATE._palette._overlay._settings._box.get_n_children() > 10" 30; then ok 'Ctrl+, shows the settings'
+if until_true "$STATE._palette._overlay.kind === 'settings' && $STATE._palette._overlay._settings._box.get_n_children() > 10" 30; then ok 'Ctrl+, shows the settings'; shot settings
 else fail 'no settings' "$(ev "JSON.stringify($VIEW.overlay)" || true)"; fi
 press Escape
 press Control_L a; press BackSpace
 press Tab
-if until_true "$VIEW.tab === 'boards' && $STATE._palette._boardBar.visible" 30; then ok 'Tab goes to the boards'
+if until_true "$VIEW.tab === 'boards' && $STATE._palette._boardBar.visible" 30; then ok 'Tab goes to the boards'; shot boards
 else fail 'no boards tab' "$(ev "$VIEW.tab" || true)"; fi
 press Tab; press Escape
 until_true "!$STATE._palette.isOpen" 20 && ok 'Escape closes the palette' || fail 'the palette stayed open'
@@ -227,7 +239,7 @@ until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open'
 if until_true "$STATE._thumbnails.size > 0" 30; then ok 'its thumbnail is drawn'; else fail 'no thumbnail'; fi
 press Control_L y
 if until_true "$STATE._palette._overlay.kind === 'preview' && $STATE._palette._overlay._body.get_first_child() instanceof imports.gi.St.Icon" 30
-then ok 'Ctrl+Y shows the image'; else fail 'the image preview is missing'; fi
+then ok 'Ctrl+Y shows the image'; shot image-preview; else fail 'the image preview is missing'; fi
 press Escape
 
 # The shortcut, changed in the settings by typing a new one, opens the palette at once.
