@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Times what a person waits for, from the outside and the same way for every app, by watching the
 // windows macOS puts on screen (CGWindowList, polled every millisecond):
-//   startup <app path>             launch → the app's event loop answers (accessibility)
+//   startup <app path> [arg…]      launch (with its arguments) → the app's event loop answers
+//   away                           seconds since the last input; fails if the screen is locked or asleep
 //   palette <bundle id> <hotkey>   shortcut pressed → a window of the app of at least 150×150 pt is on screen
 //   search <bundle id> <hotkey> <query>   the palette open, the query typed in one burst → the list
 //                                  under the search field stops changing (screen captures, 400 ms still)
@@ -91,7 +92,7 @@ func fail(_ message: String) -> Never {
 
 let args = CommandLine.arguments
 switch args.count > 1 ? args[1] : "" {
-case "startup" where args.count == 3:
+case "startup" where args.count >= 3:  // what follows the app is passed to it ("--hidden")
     // Ready when the app's event loop answers (its role, asked through accessibility): the same signal
     // for every app, AppKit or Qt. macOS 26 draws menu bar items itself, so they cannot tell, and some
     // apps (CopyQ) run a helper process of the same name that never answers.
@@ -114,10 +115,17 @@ case "startup" where args.count == 3:
     let start = DispatchTime.now()
     let launcher = Process()
     launcher.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    launcher.arguments = ["-g", "-a", args[2]]
+    launcher.arguments = ["-g", "-a", args[2]] + (args.count > 3 ? ["--args"] + args[3...] : [])
     do { try launcher.run() } catch { fail("cannot launch \(args[2])") }
     guard let ms = wait(since: start, until: answers) else { fail("no answer within \(timeout) s") }
     print(String(format: "%.1f", ms))
+case "away" where args.count == 2:
+    // Prints the seconds since the last key or mouse event; fails when the screen is locked or
+    // asleep: what is measured on screen is measured only while nobody uses the Mac.
+    let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
+    print(Int(idle))
+    if session["CGSSessionScreenIsLocked"] as? Bool == true || CGDisplayIsAsleep(CGMainDisplayID()) != 0 { exit(1) }
 case "palette" where args.count == 4:
     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: args[2]).first else { fail("\(args[2]) is not running") }
     let pid = app.processIdentifier
@@ -157,5 +165,5 @@ case "search" where args.count == 5:
     guard let ms = settled else { fail(lastChange == nil ? "the list never changed" : "the list never settled") }
     print(String(format: "%.1f", ms))
 default:
-    fail("usage: timing.swift startup <app path> | palette <bundle id> <hotkey> | search <bundle id> <hotkey> <query> <expected>")
+    fail("usage: timing.swift startup <app path> [arg…] | away | palette <bundle id> <hotkey> | search <bundle id> <hotkey> <query> <expected>")
 }

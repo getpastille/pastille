@@ -82,3 +82,13 @@ import Testing
     letGo.excludedApps.removeAll { $0.bundle == bitwarden }
     #expect(!Settings.restore(letGo.json(), lang: "fr").captureRules.excluded.contains(bitwarden), "an app let go is not added back")
 }
+
+@Test func benchAndDevBuildsKeepToThemselves() {
+    #expect(Build(bundle: "io.github.perloudo.pastille") == .released)
+    #expect(Build(bundle: nil) == .released)
+    #expect(Build(bundle: "io.github.perloudo.pastille-dev") == .dev)
+    #expect(Build(bundle: "io.github.perloudo.pastille-bench") == .bench)
+    #expect(!Build.released.keyInFile && Build.dev.keyInFile && Build.bench.keyInFile)
+    #expect(Build.released.pasteboardName == nil && Build.dev.pasteboardName == nil)
+    #expect(Build.bench.pasteboardName == "io.github.perloudo.pastille-bench")
+}

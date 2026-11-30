@@ -29,7 +29,8 @@ func png(seed: Int) -> Data? {
     return bitmap.representation(using: .png, properties: [:])
 }
 
-let board = NSPasteboard.general
+// PASTEBOARD names another pasteboard than the general one (Pastille Bench reads its own).
+let board = ProcessInfo.processInfo.environment["PASTEBOARD"].map { NSPasteboard(name: NSPasteboard.Name($0)) } ?? .general
 for (index, line) in lines.enumerated() where index >= start {
     guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
     board.clearContents()
