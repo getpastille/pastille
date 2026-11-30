@@ -237,12 +237,16 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
             panel.center()
             return
         }
-        let visible = screen.visibleFrame
-        let x = min(max(anchor.midX - size.width / 2, visible.minX + 6), visible.maxX - size.width - 6)
-        // A hidden menu bar keeps the icon above the screen: stay below the bar's place and the notch.
-        let bar = max(NSStatusBar.system.thickness, screen.safeAreaInsets.top)
-        let top = anchor.minY > screen.frame.maxY ? screen.frame.maxY - bar : anchor.minY
-        panel.setFrameOrigin(NSPoint(x: x, y: top - size.height - 6))
+        panel.setFrameOrigin(Palette.origin(of: size, under: anchor, screen: screen.frame, visible: screen.visibleFrame,
+                                            bar: StatusItem.bar(on: screen)))
+    }
+
+    /// Centred under `icon`, inside the visible area. A hidden menu bar keeps the icon above the
+    /// screen: the palette then stays below the bar's place and the notch.
+    static func origin(of size: NSSize, under icon: NSRect, screen: NSRect, visible: NSRect, bar: CGFloat) -> NSPoint {
+        let x = min(max(icon.midX - size.width / 2, visible.minX + 6), visible.maxX - size.width - 6)
+        let top = icon.minY > screen.maxY ? screen.maxY - bar : icon.minY
+        return NSPoint(x: x, y: top - size.height - 6)
     }
 
     // MARK: Drawing

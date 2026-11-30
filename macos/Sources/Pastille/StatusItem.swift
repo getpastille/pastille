@@ -32,23 +32,36 @@ final class StatusItem: NSObject, NSMenuDelegate {
         return window.convertToScreen(button.convert(button.bounds, to: nil))
     }
 
-    /// Runs `action` once the menu bar has placed the icon on a screen, or after a second without.
-    /// Just after launch, the icon lies off every screen, and a palette opened under it too.
-    func whenPlaced(tries: Int = 0, _ action: @escaping () -> Void) {
-        let placed = frame.flatMap(StatusItem.screen(of:)) != nil
-        guard !placed, tries < 20 else { return action() }
+    /// Runs `action` once the menu bar has moved the new icon to its place, or after a second.
+    /// Just after launch, the icon waits below the main screen, where a screen below it may be.
+    func whenPlaced(_ action: @escaping () -> Void) {
+        waitForPlace(from: frame, tries: 20, action)
+    }
+
+    private func waitForPlace(from start: NSRect?, tries: Int, _ action: @escaping () -> Void) {
+        guard frame == start, tries > 0 else { return action() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.whenPlaced(tries: tries + 1, action)
+            self?.waitForPlace(from: start, tries: tries - 1, action)
         }
     }
 
-    /// The screen whose menu bar holds `icon`. A hidden menu bar keeps the icon just above its
-    /// screen. Just after launch, the icon lies below every screen, and no screen holds it.
+    /// The screen whose menu bar holds `icon`, if any.
     static func screen(of icon: NSRect) -> NSScreen? {
-        NSScreen.screens.first { $0.frame.intersects(icon) } ?? NSScreen.screens.first {
-            ($0.frame.minX..<$0.frame.maxX).contains(icon.midX)
-                && ($0.frame.minY...$0.frame.maxY + NSStatusBar.system.thickness).contains(icon.minY)
+        let screens = NSScreen.screens
+        return menuBar(of: icon, among: screens.map { ($0.frame, bar(on: $0)) }).map { screens[$0] }
+    }
+
+    /// Which of `screens` has `icon` in its menu bar: the icon is near the screen's top edge,
+    /// below it, or just above it when the menu bar hides. A screen above does not count.
+    static func menuBar(of icon: NSRect, among screens: [(frame: NSRect, bar: CGFloat)]) -> Int? {
+        screens.firstIndex { screen in
+            (screen.frame.minX..<screen.frame.maxX).contains(icon.midX) && abs(icon.midY - screen.frame.maxY) <= screen.bar
         }
+    }
+
+    /// The menu bar's height on `screen`: taller beside a notch.
+    static func bar(on screen: NSScreen) -> CGFloat {
+        max(NSStatusBar.system.thickness, screen.safeAreaInsets.top)
     }
 
     /// The template glyphs drawn for 18 pt (app/assets/tray*.svg).
