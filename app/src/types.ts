@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-export type {Board, Item, Kind, PasteContent, Source, SourceApp, State} from '@pastille/core/model';
+export type {Item, Kind, PasteContent, SourceApp, State} from '@pastille/core/model';
 import type {Source, SourceApp} from '@pastille/core/model';
 
 /** What the Rust side sends on each clipboard change. */

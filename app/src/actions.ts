@@ -59,6 +59,7 @@ export function availableActions(p: Palette): Action[] {
         ...PAUSES.map(pause => !p.paused &&
             {id: `pause-${pause}`, label: w(`action.pause${pause}`), keys: '', rare: pause !== '1h', run: () => p.pause(pause)}),
         {id: 'settings', label: w('action.settings'), keys: `${MOD},`, run: () => p.open('settings')},
+        {id: 'help', label: w('action.help'), keys: '', run: () => p.open('help')},
         has && history && {id: 'forgetDay', label: w('action.forgetDay'), keys: '', rare: true, run: () => p.forgetDay(one)},
         history && p.store.state.items.length > 0 &&
             {id: 'clear', label: w('action.clearHistory'), keys: '', rare: true, run: () => p.store.clearHistory()},

@@ -3,7 +3,7 @@
 // keyboard event) and the native macOS palette (from an AppKit key event).
 
 import type {Palette} from './controller';
-import {actionRows, boardRows, type Choice} from './choices';
+import {actionRows, boardRows, helpRows, type Choice} from './choices';
 import {command, cycle, type Press} from './keys';
 
 /** Where the key was typed, as only the interface drawing the palette knows it. */
@@ -40,6 +40,7 @@ function overlayKey(p: Palette, press: Press): boolean {
     const mod = press.meta;
     if (p.v.overlay === 'actions') return listKey(p, press, actionRows(p));
     if (p.v.overlay === 'boards') return listKey(p, press, boardRows(p));
+    if (p.v.overlay === 'help') return listKey(p, press, helpRows(p));
     if (p.v.overlay === 'edit' && mod && press.key === 'Enter') {
         p.saveEdit(p.v.overlayQuery);
         return true;

@@ -39,8 +39,10 @@ export function installPeek(): void {
 
 function open(rowId: string, src: string): void {
     const row = document.getElementById(rowId);
-    if (!row)
-        return hidePeek();
+    if (!row) {
+        hidePeek();
+        return;
+    }
     const rect = row.getBoundingClientRect();
     const below = rect.top + rect.height / 2 < window.innerHeight / 2;
     const left = Math.max(MARGIN_PX, Math.min(rect.left + INDENT_PX, window.innerWidth - MARGIN_PX - 240));

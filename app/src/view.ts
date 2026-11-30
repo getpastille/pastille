@@ -8,7 +8,6 @@ import {describeFilters} from '@pastille/core/query';
 import {MOD, type Palette} from './controller';
 import {primary} from './platform';
 import {h, icon} from './dom';
-import type {Entry, Section} from './entries';
 import {renderOverlay} from './overlays';
 import {hidePeek, showPeek} from './peek';
 import {rowDetail, rowTitle, sectionTitle} from './rowtext';
@@ -16,7 +15,7 @@ import {SAVED_MARK, emptyMessage, numberKey as numberLabel, statusText} from './
 import type {Item, Kind, Tab} from './types';
 
 const TABS: Tab[] = ['history', 'boards'];
-export const NEW_BOARD = '__new__';
+const NEW_BOARD = '__new__';
 
 export {pretty} from './platform';
 

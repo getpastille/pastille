@@ -12,18 +12,18 @@ const AI_SHORT_WORD = /^(?:grok|xai|bard|qwen|kimi|poe|msty|jan|lmstudio)$/;
 const bundleWords = bundle => bundle.split(/[.\-_]+|(?<=[a-z0-9])(?=[A-Z])/).map(w => w.toLowerCase()).filter(Boolean);
 
 /** Whether an app is an AI chat or a local model, by its bundle identifier. */
-export function isAiApp(bundle) {
+function isAiApp(bundle) {
     return bundleWords(bundle ?? '').some(w => AI_WORD.test(w) || AI_SHORT_WORD.test(w));
 }
 
 /** Web pages of AI chats, by host: the site itself or one of its subdomains. */
-export const AI_HOST = /(?:^|\.)(?:chatgpt\.com|openai\.com|claude\.ai|gemini\.google\.com|aistudio\.google\.com|notebooklm\.google\.com|bard\.google\.com|perplexity\.ai|mistral\.ai|copilot\.microsoft\.com|copilot\.cloud\.microsoft|m365\.cloud\.microsoft|grok\.com|deepseek\.com|qwen\.ai|qwenlm\.ai|kimi\.com|kimi\.ai|poe\.com|meta\.ai|you\.com|phind\.com|lmarena\.ai|t3\.chat|huggingface\.co(?=\/chat)|duck\.ai)$/i;
+const AI_HOST = /(?:^|\.)(?:chatgpt\.com|openai\.com|claude\.ai|gemini\.google\.com|aistudio\.google\.com|notebooklm\.google\.com|bard\.google\.com|perplexity\.ai|mistral\.ai|copilot\.microsoft\.com|copilot\.cloud\.microsoft|m365\.cloud\.microsoft|grok\.com|deepseek\.com|qwen\.ai|qwenlm\.ai|kimi\.com|kimi\.ai|poe\.com|meta\.ai|you\.com|phind\.com|lmarena\.ai|t3\.chat|huggingface\.co(?=\/chat)|duck\.ai)$/i;
 
 /** Pages of AI chats that live under a path of a larger site. */
 const AI_PATH = /^https?:\/\/(?:www\.)?(?:x\.com\/i\/grok|huggingface\.co\/chat|duckduckgo\.com\/\?.*\bia=chat|google\.[a-z.]+\/search\?.*\budm=50)\b/i;
 
 /** Apps that want Markdown as it is: editors, notes in Markdown, terminals, the AI apps themselves. */
-export const MARKDOWN_APPS = [
+const MARKDOWN_APPS = [
     'md.obsidian', 'net.shinyfrog.bear', 'pro.writer.mac', 'abnerworks.Typora', 'com.microsoft.VSCode',
     'com.todesktop.230313mzl4w4u92', 'dev.zed.Zed', 'com.apple.dt.Xcode', 'com.sublimetext.4',
     'com.panic.Nova', 'com.apple.Terminal', 'com.googlecode.iterm2', 'com.mitchellh.ghostty',
@@ -119,6 +119,7 @@ function htmlInline(line) {
         .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<strong>${a ?? b}</strong>`)
         .replace(/(^|[^\w*])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>')
         .replace(/(^|[^\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<em>$2</em>')
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: \u0000 marks where a code span was set aside.
         .replace(/\u0000(\d+)\u0000/g, (_, n) => `<code>${codes[Number(n)]}</code>`);
 }
 
@@ -161,7 +162,7 @@ export function markdownToHtml(text) {
         part.split(/\n[ \t]*\n/)
             .map(block => block.split('\n').filter(l => l.trim() && !isRule(l.trim())))
             .filter(lines => lines.length)
-            .forEach(lines => out.push(htmlBlock(lines)));
+            .forEach(lines => { out.push(htmlBlock(lines)); });
     });
     return out.join('');
 }

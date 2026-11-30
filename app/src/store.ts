@@ -18,7 +18,7 @@ const UNDO_DEPTH = 50;
 const SAVE_DELAY_MS = 400;
 const OCR_LANGS = 'fra+eng';
 /** What Vision reads in a copy: its image, or the one image file copied; null for anything else. */
-export function ocrSource(item: Item): {command: 'ocr' | 'ocr_file', path: string} | null {
+function ocrSource(item: Item): {command: 'ocr' | 'ocr_file', path: string} | null {
     if (item.kind === 'image' && item.imagePath) return {command: 'ocr', path: item.imagePath};
     const file = imageFileOf(item);
     return file ? {command: 'ocr_file', path: file} : null;
@@ -49,7 +49,7 @@ export interface Retention {
     hideSecrets: boolean;
 }
 
-export async function sha256(text: string): Promise<string> {
+async function sha256(text: string): Promise<string> {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -86,7 +86,7 @@ export class Store {
     }
 
     private emit(): void {
-        this.listeners.forEach(fn => fn());
+        for (const fn of this.listeners) fn();
     }
 
     private remove(state: State): void {

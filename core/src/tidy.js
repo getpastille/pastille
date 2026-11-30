@@ -27,7 +27,7 @@ export function cleanUrl(text) {
     const tracked = [...url.searchParams.keys()].filter(k => TRACKING.test(k));
     if (!tracked.length)
         return text;
-    tracked.forEach(k => url.searchParams.delete(k));
+    for (const k of tracked) url.searchParams.delete(k);
     if (![...url.searchParams.keys()].length)
         url.search = '';
     return url.toString();

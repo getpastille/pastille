@@ -217,7 +217,8 @@ tccutil reset Accessibility io.github.perloudo.pastille
 Open the palette with <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> (or <kbd>⌘</kbd><kbd>P</kbd>,
 <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>, <kbd>⌃</kbd><kbd>⌘</kbd><kbd>V</kbd> in the settings), or click
 the menu bar icon. You never need to learn this table: <kbd>⌘</kbd><kbd>K</kbd> lists every action
-with its key, the most used first.
+with its key, the most used first, and <kbd>⌘</kbd><kbd>K</kbd> → *Help* walks through each feature
+with an example.
 
 <p align="center">
   <picture>
@@ -232,7 +233,7 @@ with its key, the most used first.
 | <kbd>⇧</kbd><kbd>↵</kbd> | Paste the selected copies one by one: the first now, the next at each <kbd>⌘</kbd><kbd>V</kbd> |
 | <kbd>⌥</kbd><kbd>↵</kbd> | Paste the original, without formatting or tidying |
 | <kbd>⌘</kbd><kbd>T</kbd> | Add to your favorites |
-| <kbd>⌘</kbd><kbd>K</kbd> | Every action, with its shortcut |
+| <kbd>⌘</kbd><kbd>K</kbd> | Every action, with its shortcut; *Help* explains each feature |
 | <kbd>⌘</kbd><kbd>Y</kbd> · <kbd>⌘</kbd><kbd>E</kbd> | Show the copy in full · edit it (<kbd>⌘</kbd><kbd>↵</kbd> saves and pastes) |
 | <kbd>⌘</kbd><kbd>O</kbd> | Open the page or the app the copy came from |
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy without pasting |
@@ -332,12 +333,14 @@ engine/   the palette bundled for JavaScriptCore (macOS) and GJS (GNOME Shell)
 macos/    the native macOS app: AppKit, the palette run by JavaScriptCore
 linux/    the GNOME Shell extension: GJS and St, its tests (plain GJS, and a headless GNOME Shell)
 scripts/  install (macOS, Linux), signature check, README pictures
-.github/  release workflow: the universal .dmg, built on each version tag
+.github/  workflows: checks on every pull request; the universal .dmg, built on each version tag
 ```
 
 ```bash
 npm ci
 npm test               # core and palette unit tests (node --test)
+npm run lint           # Biome, the linter
+npm run deadcode       # knip: unused files, exports and dependencies
 npm run e2e            # the palette in Chromium, the native side faked (Playwright)
 npm run macos:test     # the native app's tests
 npm run linux:test     # the extension's logic and the palette's bundle, in GJS

@@ -16,6 +16,7 @@ Gio._promisify(Gio.File.prototype, 'load_contents_async', 'load_contents_finish'
 const IMAGE_FILE = /\.(png|jpe?g|gif|bmp|tiff?|webp)$/i;
 const MAX_IMAGE_FILE = 40 * 1024 * 1024;
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: a web address with a control character is refused.
 const isWebPage = url => typeof url === 'string' && /^https?:\/\//.test(url) && !/[\s\x00-\x1f]/.test(url);
 const isBundle = b => typeof b === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(b);
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Which command a key press means in the palette. Pure: the caller runs the command.
 
-export type Overlay = 'actions' | 'boards' | 'preview' | 'edit' | 'settings' | 'access' | 'risky';
+export type Overlay = 'actions' | 'boards' | 'preview' | 'edit' | 'settings' | 'access' | 'risky' | 'help' | 'tutorial';
 
 export type Command =
     | {kind: 'close'} | {kind: 'unmark'} | {kind: 'closeOverlay'}
@@ -41,7 +41,7 @@ export interface Context {
 /** Overlays that the same shortcut opens and closes. */
 const TOGGLES: Record<string, Overlay> = {k: 'actions', '/': 'actions', y: 'preview', ',': 'settings'};
 /** Overlays that ← leaves, back to the list, as Escape does (not the editor, where ← moves the caret). */
-const LEFT_CLOSES: ReadonlySet<Overlay> = new Set<Overlay>(['actions', 'boards', 'preview']);
+const LEFT_CLOSES: ReadonlySet<Overlay> = new Set<Overlay>(['actions', 'boards', 'preview', 'help']);
 
 /** The command for a key press, or null to let the field or the open overlay handle it. */
 export function command(p: Press, c: Context): Command | null {
@@ -50,6 +50,8 @@ export function command(p: Press, c: Context): Command | null {
     if (key === 'Escape')
         return c.overlay ? {kind: 'closeOverlay'} : c.hasMarks ? {kind: 'unmark'} : {kind: 'close'};
     if (c.overlay) {
+        // From a tutorial, ← goes back to the list of tutorials it was picked from.
+        if (c.overlay === 'tutorial' && key === 'ArrowLeft' && !mod && !p.shift) return {kind: 'open', overlay: 'help'};
         const back = key === 'ArrowLeft' && !mod && !p.shift && c.overlayQueryEmpty && LEFT_CLOSES.has(c.overlay);
         return back || (mod && TOGGLES[key] === c.overlay) ? {kind: 'closeOverlay'} : null;
     }

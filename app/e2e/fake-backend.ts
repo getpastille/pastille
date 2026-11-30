@@ -114,7 +114,8 @@ let seq = 0;
 const harness = {
     fake,
     copy: (clip: Partial<Clip> & {text?: string}) => {
-        fake.inbox.push({kind: 'text', text: '', hash: `h${(seq += 1)}-${clip.text ?? clip.imagePath ?? ''}`, ...clip});
+        seq += 1;
+        fake.inbox.push({kind: 'text', text: '', hash: `h${seq}-${clip.text ?? clip.imagePath ?? ''}`, ...clip});
         return emit('clips');
     },
     open: () => emit('opened', {at: Date.now()}),
