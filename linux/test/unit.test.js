@@ -293,6 +293,29 @@ test('backend: paste writes, closes the palette and presses the keys; copy does 
     }
 });
 
+test('backend: copies pasted one by one take the paste key, and the top bar shows how far they are', async () => {
+    const dir = tmp('queue');
+    try {
+        const {backend, calls} = fakeBackend(dir, {
+            armPasteKey: on => calls.push(['paste key', on]),
+            showQueue: progress => calls.push(['queue', progress]),
+        });
+        await backend.invoke('paste_key', {armed: true});
+        await backend.invoke('tray_state', {queue: {done: 1, total: 4}});
+        await backend.invoke('tray_state', {queue: {done: 9, total: 4}});
+        await backend.invoke('tray_state', {queue: null});
+        await backend.invoke('tray_state', {pasted: true});
+        await backend.invoke('paste_key', {armed: 'yes'});
+        eq(calls, [['paste key', true], ['queue', {done: 1, total: 4}], ['queue', null], ['queue', null], ['pasted'], ['paste key', false]]);
+        // The next copy waits on the clipboard: the paste key is pressed, nothing is written.
+        calls.length = 0;
+        await backend.invoke('press_paste');
+        eq(calls, [['press']]);
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('backend: settings are validated, saved, and a new shortcut is applied and announced', async () => {
     const dir = tmp('settings');
     try {

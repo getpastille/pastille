@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey!
     private var shortcut = ""
     private var poller: Timer?
+    private var pasteKey: PasteKeyTap!
     private let updater = Updater.make()
 
     /// The history key is read away from the main thread: macOS may ask for the keychain, and the
@@ -53,6 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         backend.onRedraw = { [weak self] in self?.palette?.setNeedsRender() }
         backend.onHide = { [weak self] in self?.palette?.close() }
         backend.onPasted = { [weak self] in self?.status.showPasted() }
+        // In the palette's own search field, ⌘V stays a paste of text.
+        pasteKey = PasteKeyTap(onPress: { [weak self] in self?.host.emit("paste-key") },
+                               letThrough: { [weak self] in self?.palette?.isOpen ?? false })
+        backend.onPasteKey = { [weak self] on in if on { self?.pasteKey.arm() } else { self?.pasteKey.disarm() } }
+        backend.onQueue = { [weak self] in self?.status.showQueue($0) }
         backend.onSettings = { [weak self] in self?.apply($0) }
         status.onOpen = { [weak self] in self?.toggle() }
         status.onSettings = { [weak self] in self?.openSettings() }

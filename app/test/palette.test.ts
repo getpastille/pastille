@@ -16,7 +16,7 @@ const ctx = (over: Partial<Context> = {}): Context => ({
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
 const cmd = (key: string, over: Partial<Press> = {}) => press(key, {meta: true, ...over});
 
-test('keys: ↵ pastes, ⌥↵ pastes the original; there is no stack any more', () => {
+test('keys: ↵ pastes, ⌥↵ pastes the original; ⇧↵ needs a selection', () => {
     assert.deepEqual(command(press('Enter'), ctx()), {kind: 'paste', original: false});
     assert.deepEqual(command(press('Enter', {alt: true}), ctx()), {kind: 'paste', original: true});
     assert.equal(command(press('Enter', {shift: true}), ctx()), null);

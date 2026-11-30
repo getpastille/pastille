@@ -11,6 +11,10 @@ interface Recorded {
     copied: PasteContent[];
     hidden: number;
     tray: Array<Record<string, unknown>>;
+    /** The paste key taken (true) or let go (false), for copies pasted one by one. */
+    pasteKey: boolean[];
+    /** How many times only the paste key was pressed, the copy being on the clipboard already. */
+    pressed: number;
     openedSettings: number;
     slowOpens: number[];
     opened: Array<{url: string | null, bundle: string | null}>;
@@ -47,7 +51,7 @@ const fake = {
     titleCalls: 0,
     titleFailures: seed.titleFailures ?? 0,
     inbox: ((window as unknown as {seedInbox?: Clip[]}).seedInbox ?? []) as Clip[],
-    recorded: {pasted: [], copied: [], hidden: 0, tray: [], openedSettings: 0, slowOpens: [], opened: [], ready: 0} as Recorded,
+    recorded: {pasted: [], copied: [], hidden: 0, tray: [], pasteKey: [], pressed: 0, openedSettings: 0, slowOpens: [], opened: [], ready: 0} as Recorded,
 };
 
 function command(cmd: string, args: Record<string, unknown> = {}): unknown {
@@ -67,6 +71,8 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
         fake.recorded.pasted.push(args.clip as PasteContent);
         return null;
     case 'copy': fake.recorded.copied.push(args.clip as PasteContent); return null;
+    case 'press_paste': fake.recorded.pressed += 1; return null;
+    case 'paste_key': fake.recorded.pasteKey.push(args.armed === true); return null;
     case 'hide_window': fake.recorded.hidden += 1; return null;
     case 'tray_state': fake.recorded.tray.push(args); return null;
     case 'report_open': fake.recorded.slowOpens.push(Number(args.ms)); return null;
@@ -114,6 +120,8 @@ const harness = {
     open: () => emit('opened', {at: Date.now()}),
     ignored: (reason: 'secret' | 'excluded') => emit('ignored', {reason}),
     search: (q: string) => emit('search', {q}),
+    /** The person pressed the paste key in an app while Pastille held it. */
+    pasteKey: () => emit('paste-key'),
     setTrusted: (trusted: boolean) => { fake.trusted = trusted; },
 };
 

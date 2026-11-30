@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The menu bar icon: a click opens the palette, a right click shows the menu (with "don't keep
-// the next copy", Maccy's ⌥⇧-click made visible); a check for a moment after each paste.
+// the next copy", Maccy's ⌥⇧-click made visible); a check for a moment after each paste, and
+// "2/4" beside it while copies wait to be pasted one by one.
 
 import AppKit
 import PastilleKit
@@ -44,6 +45,15 @@ final class StatusItem: NSObject, NSMenuDelegate {
     func showPasted() {
         item.button?.image = StatusItem.glyph("tray-check")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.item.button?.image = StatusItem.glyph("tray") }
+    }
+
+    /// How far the copies pasted one by one are, or the icon alone once none wait.
+    func showQueue(_ progress: QueueProgress?) {
+        guard let button = item.button else { return }
+        item.length = progress == nil ? NSStatusItem.squareLength : NSStatusItem.variableLength
+        button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+        button.title = progress.map { " \($0.label)" } ?? ""
+        button.imagePosition = progress == nil ? .imageOnly : .imageLeading
     }
 
     @objc private func clicked() {

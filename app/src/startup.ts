@@ -11,8 +11,11 @@ const RETENTION_EVERY_MS = 5 * 60_000;
 
 /** The copies the native side kept since the last time, oldest first. */
 async function takeClips(p: Palette): Promise<void> {
-    for (const clip of await invoke<Clip[]>('take_clips'))
+    const clips = await invoke<Clip[]>('take_clips');
+    for (const clip of clips)
         p.store.addClip(clip);
+    // A copy of the person's own ends the copies pasted one by one: ⌘V is theirs again.
+    if (clips.length) p.queue.copied();
 }
 
 /**
@@ -37,6 +40,8 @@ export async function start(p: Palette, draw: () => void, schedule: () => void, 
     await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
     await listen<{q: string}>('search', e => p.showSearch(e.payload.q));
     await listen('open-settings', () => p.open('settings'));
+    // The paste key, pressed in any app while copies wait to be pasted one by one.
+    await listen('paste-key', () => p.queue.next().catch(e => console.error('pastille: next copy not pasted', e)));
     // The menu's pause is done on the native side, which may run it before the interface loads.
     await listen('settings-changed', async () => {
         await p.loadSettings();

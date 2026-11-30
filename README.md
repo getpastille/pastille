@@ -96,6 +96,13 @@ Need several things at once? Select them with <kbd>⇧</kbd><kbd>↓</kbd> or <k
 <kbd>↵</kbd> pastes them as one block, one per line. Into a Markdown editor or a terminal, Markdown
 stays as it is.
 
+Filling a form from a mail? Select the name, the email and the address, and <kbd>⇧</kbd><kbd>↵</kbd>
+pastes them one by one: the first goes at once, then each <kbd>⌘</kbd><kbd>V</kbd>, in any app,
+pastes the next. A range comes out in the order you copied it, copies picked with
+<kbd>⌘</kbd>-click in the order you picked them. The menu bar icon shows how far you are (`2/3`).
+There is nothing to stop: it ends after the last copy, as soon as you copy something else, or after
+two minutes without pasting.
+
 ## Keep at hand what comes back
 
 Most of the time you paste what you just copied, so the latest copy is always on top. Your address,
@@ -222,6 +229,7 @@ with its key, the most used first.
 | Key | Action |
 |---|---|
 | <kbd>↵</kbd> · <kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd> | Paste the focused or numbered copy; several selected paste as one block |
+| <kbd>⇧</kbd><kbd>↵</kbd> | Paste the selected copies one by one: the first now, the next at each <kbd>⌘</kbd><kbd>V</kbd> |
 | <kbd>⌥</kbd><kbd>↵</kbd> | Paste the original, without formatting or tidying |
 | <kbd>⌘</kbd><kbd>T</kbd> | Add to your favorites |
 | <kbd>⌘</kbd><kbd>K</kbd> | Every action, with its shortcut |

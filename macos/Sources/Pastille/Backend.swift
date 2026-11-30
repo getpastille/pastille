@@ -13,6 +13,9 @@ final class Backend: HostBackend {
     var onRedraw: () -> Void = {}
     var onHide: () -> Void = {}
     var onPasted: () -> Void = {}
+    /// Copies wait to be pasted one by one: ⌘V, in any app, asks the palette for the next one.
+    var onPasteKey: (Bool) -> Void = { _ in }
+    var onQueue: (QueueProgress?) -> Void = { _ in }
     var onSettings: (Settings) -> Void = { _ in }
     private(set) var settings: Settings
     private var waiting: [[String: Any]] = []
@@ -99,9 +102,14 @@ final class Backend: HostBackend {
         case "open_accessibility_settings": Accessibility.request(); reply(.success(nil))
         case "paste": reply(paste(args["clip"], press: true))
         case "copy": reply(paste(args["clip"], press: false))
+        case "press_paste": reply(pressPaste())
+        case "paste_key":
+            onPasteKey(args["armed"] as? Bool == true)
+            reply(.success(nil))
         case "hide_window": onHide(); reply(.success(nil))
         case "tray_state":
             if args["pasted"] as? Bool == true { onPasted() }
+            if args.keys.contains("queue") { onQueue(QueueProgress(json: args["queue"])) }
             reply(.success(nil))
         case "open_source": reply(openSource(url: args["url"] as? String, bundle: args["bundle"] as? String))
         case "report_open":
@@ -196,6 +204,16 @@ final class Backend: HostBackend {
             }
         }
         return .success(nil)
+    }
+
+    /// The next copy of the queue is on the pasteboard already: only ⌘V is pressed.
+    private func pressPaste() -> Result<Any?, Error> {
+        do {
+            try Accessibility.pressPaste()
+            return .success(nil)
+        } catch {
+            return .failure(error)
+        }
     }
 
     /// Opens the web page a copy came from, or else the app it was made in.

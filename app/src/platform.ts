@@ -10,6 +10,8 @@ export const IS_MAC = /^mac/i.test(platform);
 export const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 /** The option key, as written before a key: ⌥↵, or Alt+↵. */
 export const ALT = IS_MAC ? '⌥' : 'Alt+';
+/** The shift key, as written before a key: ⇧↵, or Shift+↵. */
+export const SHIFT = IS_MAC ? '⇧' : 'Shift+';
 
 /** Whether the primary modifier is held. */
 export const primary = (e: {metaKey: boolean; ctrlKey: boolean}): boolean => IS_MAC ? e.metaKey : e.ctrlKey;
