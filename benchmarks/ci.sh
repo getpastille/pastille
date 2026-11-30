@@ -72,6 +72,18 @@ log "Measures"
 benchmarks/measure.sh
 end
 
+log "Trace: the frames of one search, Pastille and CopyQ"
+for app in "Pastille|io.github.perloudo.pastille|shift+cmd+v|$PASTILLE_APP" "CopyQ|io.github.hluk.CopyQ|ctrl+alt+v|/Applications/CopyQ.app"; do
+  IFS='|' read -r name bundle hotkey path <<< "$app"
+  for other in io.github.perloudo.pastille io.github.hluk.CopyQ; do osascript -e "tell application id \"$other\" to quit" >/dev/null 2>&1 || true; done
+  sleep 3
+  open -g -a "$path"; sleep 8
+  osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1 || true; sleep 2
+  mkdir -p "$OUT_DIR/trace/$name"
+  TRACE_DIR="$OUT_DIR/trace/$name" "$OUT_DIR/timing" search "$bundle" "$hotkey" 185 > "$OUT_DIR/trace/$name/ms.txt" || true
+done
+end
+
 sw_vers > "$OUT_DIR/machine.txt"
 sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize >> "$OUT_DIR/machine.txt"
 echo "results in $OUT_DIR"

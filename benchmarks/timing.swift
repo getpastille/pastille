@@ -8,6 +8,7 @@
 // Each prints one duration in milliseconds. A hotkey is written like "shift+cmd+v".
 
 import AppKit
+import ImageIO
 
 let timeout: TimeInterval = 10
 
@@ -84,6 +85,20 @@ func listImage(of window: [String: Any]) -> Data? {
     return data as Data
 }
 
+/// With TRACE_DIR set, each changed frame of a timed search is saved there as `<ms>.png`, the whole
+/// window, to see what changed and when.
+func traceFrame(of window: [String: Any], at ms: Double) {
+    guard let dir = ProcessInfo.processInfo.environment["TRACE_DIR"],
+          let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+          let id = window[kCGWindowNumber as String] as? UInt32 else { return }
+    typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    guard let image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, id, 1 << 0)?.takeRetainedValue() else { return }
+    let url = URL(fileURLWithPath: dir).appendingPathComponent(String(format: "%07.1f.png", ms)) as CFURL
+    guard let file = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil) else { return }
+    CGImageDestinationAddImage(file, image, nil)
+    CGImageDestinationFinalize(file)
+}
+
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("\(message)\n".utf8))
     exit(1)
@@ -147,7 +162,11 @@ case "search" where args.count == 5:
     while Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e9 < timeout {
         guard let now = list() else { break }
         let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e6
-        if now != last { lastChange = elapsed; last = now }
+        if now != last {
+            lastChange = elapsed
+            last = now
+            traceFrame(of: window, at: elapsed)
+        }
         if let changed = lastChange, elapsed - changed > 400 { settled = changed; break }
     }
     usleep(150_000)
