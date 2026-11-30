@@ -82,7 +82,21 @@ DESKTOP_ENTRY
 update-desktop-database -q "$DATA/applications" 2>/dev/null || true
 xdg-mime default "$ID.desktop" x-scheme-handler/pastille 2>/dev/null || true
 
-gnome-extensions enable "$UUID" 2>/dev/null || true
+# A shell started before the install does not know the extension yet: `gnome-extensions enable`
+# then fails, so the extension goes in the list the shell reads at login.
+if ! gnome-extensions enable "$UUID" 2>/dev/null; then
+    enabled="$(gsettings get org.gnome.shell enabled-extensions)"
+    if [[ "$enabled" != *"'$UUID'"* ]]; then
+        if [[ "$enabled" == "@as []" || "$enabled" == "[]" ]]; then enabled="['$UUID']"
+        else enabled="${enabled%]}, '$UUID']"; fi
+        gsettings set org.gnome.shell enabled-extensions "$enabled"
+    fi
+    disabled="$(gsettings get org.gnome.shell disabled-extensions)"
+    if [[ "$disabled" == *"'$UUID'"* ]]; then
+        disabled="$(printf '%s' "$disabled" | sed -e "s#'$UUID'##" -e 's/, ,/,/; s/\[, /[/; s/, \]/]/; s/^@as //')"
+        gsettings set org.gnome.shell disabled-extensions "$disabled"
+    fi
+fi
 
 command -v tesseract >/dev/null || \
     echo "Tip: sudo apt install tesseract-ocr tesseract-ocr-fra  (search finds images by their text)"
