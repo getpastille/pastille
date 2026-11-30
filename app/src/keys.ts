@@ -7,7 +7,7 @@ export type Command =
     | {kind: 'close'} | {kind: 'unmark'} | {kind: 'closeOverlay'}
     | {kind: 'move', step: 1 | -1} | {kind: 'extend', step: 1 | -1}
     | {kind: 'paste', original: boolean} | {kind: 'pasteOneByOne'} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
-    | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'undo'}
+    | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'held'} | {kind: 'undo'}
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
     | {kind: 'board', step: 1 | -1};
@@ -18,6 +18,8 @@ export interface Press {
     ctrl: boolean;
     alt: boolean;
     shift: boolean;
+    /** The key is held down and this press is its automatic repeat. */
+    repeat?: boolean;
 }
 
 export interface Context {
@@ -57,7 +59,9 @@ export function command(p: Press, c: Context): Command | null {
     }
     if (c.typingElsewhere)
         return null;
-    return arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
+    const found = arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
+    // Copies go one per press: a held ⌫ that has just emptied the search stops there.
+    return found?.kind === 'delete' && p.repeat ? {kind: 'held'} : found;
 }
 
 /** One step through a list that loops: ↑ on the first row goes to the last, ↓ on the last to the first. */

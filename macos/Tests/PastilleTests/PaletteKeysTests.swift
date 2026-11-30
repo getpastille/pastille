@@ -146,6 +146,45 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     #expect(p.debugPeeked == image)
 }
 
+/// ⌘K covers the list: the larger image of the focused copy goes with it.
+@MainActor @Test func theActionsHideTheImageOfTheFocusedCopy() throws {
+    let (p, host) = try hiddenPalette(count: 3)
+    let image = try #require(try host.view().rows.compactMap { if case .item(let i) = $0 { return i.imagePath } else { return nil } }.first)
+    #expect(p.debugKey(Press(key: "ArrowDown")))
+    p.debugRender()
+    #expect(p.debugKey(Press(key: "ArrowUp")))
+    p.debugRender()
+    #expect(p.debugPeeked == image)
+    #expect(p.debugKey(Press(key: "k", meta: true)))
+    p.debugRender()
+    #expect(p.debugPeeked == nil)
+}
+
+/// A deleted copy does not stay on screen as a larger image.
+@MainActor @Test func aDeletedImageDoesNotStayShown() throws {
+    let (p, host) = try hiddenPalette(count: 3)
+    let image = try #require(try host.view().rows.compactMap { if case .item(let i) = $0 { return i.imagePath } else { return nil } }.first)
+    #expect(p.debugKey(Press(key: "ArrowDown")))
+    p.debugRender()
+    #expect(p.debugKey(Press(key: "ArrowUp")))
+    p.debugRender()
+    #expect(p.debugPeeked == image)
+    #expect(p.debugKey(Press(key: "Delete")))
+    p.debugRender()
+    #expect(p.debugPeeked != image)
+}
+
+/// ⌫ held down to clear the search: its repeats delete no copy; a new press deletes one.
+@MainActor @Test func aHeldBackspaceDeletesNoCopy() throws {
+    let (_, host) = try hiddenPalette(count: 5)
+    let count = { try host.view().rows.filter { if case .item = $0 { return true } else { return false } }.count }
+    let before = try count()
+    for _ in 0..<10 { #expect(host.key(Press(key: "Backspace", isRepeat: true))) }
+    #expect(try count() == before)
+    #expect(host.key(Press(key: "Backspace")))
+    #expect(try count() == before - 1)
+}
+
 /// The settings' content in the given language, laid out in a window built in memory, never shown.
 @MainActor
 func settingsStack(_ host: PaletteHost, lang: String) throws -> (NSWindow, NSStackView) {

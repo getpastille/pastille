@@ -48,6 +48,7 @@ export function pressOf(event) {
         ctrl: Boolean(state & (Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK)),
         alt: Boolean(state & Clutter.ModifierType.MOD1_MASK),
         shift: Boolean(state & Clutter.ModifierType.SHIFT_MASK),
+        repeat: Boolean(event.get_flags() & Clutter.EventFlags.FLAG_REPEATED),
     };
 }
 

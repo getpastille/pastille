@@ -561,6 +561,7 @@ export class Palette {
         case 'openSource': this.openSource(); break;
         case 'selectAll': this.selectAll(); break;
         case 'delete': this.remove(); break;
+        case 'held': break;
         case 'undo': this.undo(); break;
         case 'favourite': this.favourite(); break;
         case 'copy': this.copy(); break;
