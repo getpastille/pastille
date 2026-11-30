@@ -76,7 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openURL(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
         try? LoginAgent.apply(enabled: backend.settings.openAtLogin)
-        if !CommandLine.arguments.contains("--hidden") { toggle() }
+        // A pastille:// link or the shortcut may have opened the palette during the wait.
+        if !CommandLine.arguments.contains("--hidden") {
+            status.whenPlaced { [weak self] in if self?.palette?.isOpen != true { self?.openPalette() } }
+        }
         Log.info("ready")
     }
 

@@ -233,13 +233,16 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     private func place(under anchor: NSRect?) {
         let size = panel.frame.size
-        guard let anchor, let screen = NSScreen.screens.first(where: { $0.frame.intersects(anchor) }) ?? NSScreen.main else {
+        guard let anchor, let screen = StatusItem.screen(of: anchor) else {
             panel.center()
             return
         }
         let visible = screen.visibleFrame
         let x = min(max(anchor.midX - size.width / 2, visible.minX + 6), visible.maxX - size.width - 6)
-        panel.setFrameOrigin(NSPoint(x: x, y: anchor.minY - size.height - 6))
+        // A hidden menu bar keeps the icon above the screen: stay below the bar's place and the notch.
+        let bar = max(NSStatusBar.system.thickness, screen.safeAreaInsets.top)
+        let top = anchor.minY > screen.frame.maxY ? screen.frame.maxY - bar : anchor.minY
+        panel.setFrameOrigin(NSPoint(x: x, y: top - size.height - 6))
     }
 
     // MARK: Drawing
