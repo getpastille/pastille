@@ -1,6 +1,6 @@
-<!-- Shown for a moment after each paste. Same grid as tray.svg. -->
+<!-- Shown for a moment after each paste. Same grid as tray.svg: the lines turn into a check.
+     One colour, no mask: linux/build.sh recolours #000 for the GNOME top bar. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
-  <rect x="8" y="5" width="22" height="16" rx="4" fill="none" stroke="#000" stroke-width="2" opacity=".45"/>
-  <rect x="4" y="13" width="28" height="19" rx="5" fill="none" stroke="#000" stroke-width="2.5"/>
-  <path d="M12 22.5l4 4 8-8" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M29.5 21.5A11.5 11.5 0 1 1 6.5 21.5A11.5 11.5 0 1 1 29.5 21.5Z M13.72 21.08L16.4 23.76L22.48 17.68L24.32 19.52L16.4 27.44L11.88 22.92Z" fill="#000" fill-rule="evenodd"/>
+  <path d="M15.5 3H20.5A2.5 2.5 0 0 1 23 5.5V10.5A2.5 2.5 0 0 1 20.5 13H15.5A2.5 2.5 0 0 1 13 10.5V5.5A2.5 2.5 0 0 1 15.5 3ZM16.5 5.5A1 1 0 0 0 16.5 7.5H19.5A1 1 0 0 0 19.5 5.5Z" fill="#000" fill-rule="evenodd"/>
 </svg>
