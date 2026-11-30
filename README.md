@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/assets/app-icon.png" width="112" alt="Pastille icon: a white P whose eye is an indigo dot">
+  <img src="app/assets/app-icon.png" width="112" alt="Pastille icon: a clip holding an indigo pastille">
 </p>
 
 <h1 align="center">Pastille</h1>

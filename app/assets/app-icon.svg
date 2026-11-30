@@ -1,14 +1,23 @@
-<!-- The monogram: a P whose eye is the pastille. 1024 px canvas, 824 px rounded square (macOS icon grid). -->
+<!-- The badge: a clipboard's clip holding a pastille instead of a sheet. 1024 px canvas, 824 px rounded square (macOS icon grid). -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2c2a36"/>
       <stop offset="1" stop-color="#17161c"/>
     </linearGradient>
+    <radialGradient id="pastille" cx=".4" cy=".35" r=".8">
+      <stop offset="0" stop-color="#7d75ff"/>
+      <stop offset="1" stop-color="#4a40d8"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
-  <rect x="300" y="250" width="132" height="540" rx="66" fill="#f7f7f9"/>
-  <rect x="366" y="250" width="179" height="380" fill="#f7f7f9"/>
-  <circle cx="545" cy="440" r="190" fill="#f7f7f9"/>
-  <circle cx="545" cy="440" r="80" fill="#5b52f0"/>
+  <circle cx="512" cy="590" r="250" fill="#000" opacity=".4" filter="url(#shadow)"/>
+  <circle cx="512" cy="565" r="250" fill="url(#pastille)"/>
+  <rect x="402" y="215" width="220" height="190" rx="44" fill="#f7f7f9"/>
+  <rect x="447" y="255" width="130" height="44" rx="22" fill="#2c2a36"/>
+  <rect x="372" y="560" width="280" height="40" rx="20" fill="#f7f7f9"/>
+  <rect x="372" y="640" width="180" height="40" rx="20" fill="#f7f7f9" opacity=".5"/>
 </svg>
