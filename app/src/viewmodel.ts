@@ -12,7 +12,7 @@ import {ALT} from './platform';
 import {itemsOf, worthFavouriting} from './entries';
 import {TIPS, plural, type Words} from './i18n';
 import {shownImage} from './images';
-import {ago, rowDetail, rowTitle, sectionTitle} from './rowtext';
+import {rowDetail, rowTitle, sectionTitle} from './rowtext';
 import type {Item, Tab} from './types';
 import {TUTORIALS, tutorialCard} from './tutorials';
 
@@ -20,12 +20,12 @@ export const SAVED_MARK = '⌕ ';
 const TABS: Tab[] = ['history', 'boards'];
 
 /** One line of the list. `index` is the entry's place, which the keyboard and clicks use. */
-export type ViewRow =
+type ViewRow =
     | {type: 'section', title: string}
     | {type: 'item', index: number, id: string, title: string, detail: string, kind: string, mono: boolean,
         focused: boolean, marked: boolean, imagePath?: string, swatch?: string, number?: string};
 
-export type ViewOverlay =
+type ViewOverlay =
     | {kind: 'actions' | 'boards' | 'help', title: string, placeholder: string, query: string, index: number,
         choices: Array<{label: string, keys: string}>}
     | {kind: 'preview', title: string, keys: string, text?: string, imagePath?: string, files?: string[], swatch?: string}

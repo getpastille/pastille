@@ -7,7 +7,7 @@ import {looksSecret} from './secrets.js';
 
 const MIN_LENGTH = 280;
 const MIN_LINES = 5;
-export const MAX_TITLE = 60;
+const MAX_TITLE = 60;
 
 const lines = text => text.split('\n').map(l => l.trim()).filter(Boolean);
 
@@ -102,7 +102,7 @@ export function ruleTitle(item) {
     const rules = item.kind === 'code' ? RULES : [subject, heading];
     for (const rule of rules) {
         const found = rule(item.text);
-        if (found && found.trim())
+        if (found?.trim())
             return shorten(found);
     }
     return null;

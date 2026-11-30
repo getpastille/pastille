@@ -3,5 +3,5 @@
 // (engine/build.sh), never the shell's global: the polyfill goes there.
 import {LiteURL} from './url-polyfill.js';
 
-// eslint-disable-next-line no-global-assign
+// biome-ignore lint/suspicious/noGlobalAssign: GJS has no URL; the palette's code expects the global one.
 URL = LiteURL;

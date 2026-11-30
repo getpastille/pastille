@@ -148,7 +148,7 @@ class PastilleSettingsPane extends St.ScrollView {
             return true;
         }
         const accel = shortcutOf(event);
-        if (accel && accel.includes('+')) {
+        if (accel?.includes('+')) {
             this.capturing = false;
             this._save({openShortcut: accel});
         }

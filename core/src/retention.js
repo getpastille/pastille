@@ -5,7 +5,7 @@
 import {looksOneTime, looksSecret} from './secrets.js';
 
 const DAY_MS = 86_400_000;
-export const SECRET_TTL_MS = 3_600_000;
+const SECRET_TTL_MS = 3_600_000;
 export const ONE_TIME_TTL_MS = 120_000;
 
 function expired(item, now, hideSecrets) {
