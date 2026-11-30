@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The sealed format of everything Pastille writes about copies, the same as the Rust app's
-// (app/src-tauri/src/seal.rs), so that one reads what the other wrote: "PASTILLE1\n", then a
+// (linux/lib/seal.js, and the former Rust app's), so that one reads what the other wrote: "PASTILLE1\n", then a
 // 12-byte nonce, the ciphertext and its 16-byte tag. ChaCha20-Poly1305 with the history key.
 
 import CryptoKit

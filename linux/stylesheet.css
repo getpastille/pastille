@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: MIT */
+/* The palette in GNOME Shell, in the web palette's dark colours (app/src/styles.css), which sit
+   with the shell's own dark popups. Sizes follow the web palette's. */
+
+.pastille-palette {
+    background-color: #1d1c23;
+    color: #ecebf2;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+}
+
+/* Search */
+.pastille-search-row { padding: 10px 12px 6px 14px; spacing: 8px; }
+.pastille-lens { color: #75738a; }
+.pastille-search {
+    background: none; border: none; box-shadow: none;
+    font-size: 15px; color: #ecebf2; padding: 4px 0; caret-color: #8b85ff;
+    selection-background-color: rgba(139, 133, 255, 0.4); selected-color: #ecebf2;
+}
+.pastille-search:focus { background: none; border: none; box-shadow: none; }
+.pastille-search StLabel.hint-text { color: #75738a; }
+
+/* Filters, tabs, boards */
+.pastille-head { padding: 0 14px 6px 14px; spacing: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.pastille-chips { spacing: 5px; }
+.pastille-chip {
+    font-size: 11.5px; padding: 1px 8px; border-radius: 99px;
+    background-color: rgba(139, 133, 255, 0.17); color: #8b85ff;
+}
+.pastille-chip:hover { background-color: rgba(139, 133, 255, 0.28); }
+.pastille-chip.active { background-color: #8b85ff; color: #1d1c23; }
+.pastille-tabs { spacing: 14px; }
+.pastille-tab { color: #a09eaf; font-size: 12px; font-weight: 500; padding: 2px 0; }
+.pastille-tab:hover { color: #ecebf2; }
+.pastille-tab.active { color: #ecebf2; border-bottom: 2px solid #8b85ff; }
+.pastille-board-bar { spacing: 8px; }
+.pastille-boards { spacing: 6px; }
+.pastille-board { font-size: 12px; color: #a09eaf; padding: 2px 8px; border-radius: 6px; }
+.pastille-board:hover { background-color: rgba(255, 255, 255, 0.065); color: #ecebf2; }
+.pastille-board.active { color: #ecebf2; font-weight: 600; background-color: rgba(255, 255, 255, 0.065); }
+.pastille-snippet {
+    background: none; border: none; border-bottom: 1px solid rgba(255, 255, 255, 0.08); box-shadow: none;
+    font-size: 12px; padding: 4px 0; border-radius: 0; color: #ecebf2;
+}
+.pastille-saved { font-size: 12px; color: #a09eaf; }
+.pastille-keys { font-family: monospace; font-size: 10.5px; color: #75738a; }
+
+/* The list */
+.pastille-list { padding: 4px 6px 6px 6px; }
+.pastille-section {
+    font-size: 10.5px; font-weight: 600; color: #75738a; padding: 0 10px 4px 14px;
+}
+.pastille-row { border-radius: 8px; padding: 0 10px 0 14px; color: #ecebf2; }
+.pastille-row.focused { background-color: rgba(255, 255, 255, 0.065); }
+.pastille-row.marked { background-color: rgba(139, 133, 255, 0.17); }
+.pastille-row-box { spacing: 10px; }
+.pastille-glyph-box {
+    width: 28px; height: 28px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.065);
+}
+.pastille-glyph { color: #a09eaf; }
+.pastille-thumb { border-radius: 6px; }
+.pastille-swatch { border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.08); }
+.pastille-title { font-size: 13px; }
+.pastille-title.mono, .mono { font-family: monospace; font-size: 12px; }
+.pastille-detail { font-size: 11px; color: #a09eaf; }
+.pastille-number { font-family: monospace; font-size: 10.5px; color: #75738a; }
+.pastille-row.focused .pastille-number { color: #a09eaf; }
+.pastille-empty { color: #a09eaf; text-align: center; padding: 48px 28px; }
+
+/* The status line */
+.pastille-foot { padding: 7px 12px 8px 14px; spacing: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.pastille-status { font-size: 11.5px; color: #a09eaf; }
+.pastille-status.flash { color: #ecebf2; }
+.pastille-actions { font-size: 11.5px; color: #a09eaf; padding: 2px 4px; border-radius: 6px; }
+.pastille-actions:hover { background-color: rgba(255, 255, 255, 0.065); color: #ecebf2; }
+
+/* What opens over the list */
+.pastille-overlay { background-color: #1d1c23; padding: 10px 14px; spacing: 8px; }
+.pastille-overlay-title { font-weight: 600; font-size: 13px; }
+.pastille-overlay-field, .pastille-edit-field {
+    background-color: rgba(255, 255, 255, 0.065); border: none; box-shadow: none; border-radius: 6px;
+    color: #ecebf2; padding: 6px 8px; caret-color: #8b85ff;
+}
+.pastille-edit-field { font-family: monospace; font-size: 12.5px; }
+.pastille-choices { spacing: 1px; }
+.pastille-choice { padding: 7px 10px; border-radius: 6px; color: #ecebf2; }
+.pastille-choice:hover, .pastille-choice.chosen { background-color: rgba(255, 255, 255, 0.065); }
+.pastille-choice-label { font-size: 13px; }
+.pastille-preview-body { spacing: 8px; }
+.pastille-preview-text { font-family: monospace; font-size: 12.5px; }
+.pastille-preview-swatch { border-radius: 8px; }
+.pastille-overlay-text { font-size: 13px; }
+.pastille-overlay-note { font-size: 11.5px; color: #a09eaf; }
+.pastille-overlay-buttons { spacing: 8px; padding-top: 6px; }
+.pastille-button {
+    padding: 5px 12px; border-radius: 6px; font-size: 12.5px; color: #ecebf2;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+.pastille-button:hover, .pastille-button:focus { background-color: rgba(255, 255, 255, 0.14); }
+.pastille-button.default { background-color: #8b85ff; color: #1d1c23; }
+.pastille-button.danger { color: #f07189; }
+.pastille-button.small { padding: 2px 8px; }
+.pastille-button.capturing { color: #8b85ff; }
+
+/* Settings */
+.pastille-settings-box { spacing: 6px; padding-bottom: 8px; }
+.pastille-settings-heading { font-size: 11px; font-weight: 600; color: #75738a; padding-top: 8px; }
+.pastille-settings-choices { spacing: 6px; }
+.pastille-settings-row { padding: 4px 2px; border-radius: 6px; }
+.pastille-settings-row:hover, .pastille-settings-row:focus { background-color: rgba(255, 255, 255, 0.065); }
+.pastille-settings-toggle { font-size: 12.5px; padding-left: 8px; }
+.pastille-check { color: #8b85ff; }
+.pastille-settings-note { font-size: 11.5px; color: #a09eaf; }
+.pastille-settings-app { spacing: 6px; }

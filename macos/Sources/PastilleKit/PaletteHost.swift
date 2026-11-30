@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The palette's code (app/src/host.ts: the web palette's controller without a screen) run by
 // JavaScriptCore, a JavaScript engine with no web page and no extra process. Swift answers its
-// commands as the Rust side of the Tauri app does, and draws the view it describes.
+// commands (app/src/native.ts), as the GNOME Shell extension does, and draws the view it describes.
 
 import CryptoKit
 import Foundation
@@ -172,7 +172,7 @@ public final class PaletteHost {
 
     public func saveSettings(_ settings: Settings) { call("saveSettings", settings.json()) }
 
-    /// An event of the native side (clips, opened, search…), as Tauri delivers them.
+    /// An event of the native side (clips, opened, search…), delivered through native.ts.
     public func emit(_ name: String, _ payload: [String: Any]? = nil) {
         let json = payload.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.map { String(decoding: $0, as: UTF8.self) } ?? ""
         call("emit", name, json)

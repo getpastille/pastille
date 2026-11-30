@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: MIT
+// The native side of the palette in GNOME Shell, as Backend.swift is on the Mac: it answers the
+// palette's commands (app/src/native.ts) and records copies. What touches the shell (the
+// clipboard, the keyboard, the palette on screen, the panel icon) comes in as `platform`, so this
+// file runs, and is tested, in plain GJS.
+
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+
+import {isOwn, refusal, sha256Hex, withOrigin} from './clips.js';
+import {isPaused, parse as parseSettings, togglePause, validated} from './settings.js';
+
+Gio._promisify(Gio.File.prototype, 'load_contents_async', 'load_contents_finish');
+
+/** An image file copied as a file is read where it lies, if it is one and not too large. */
+const IMAGE_FILE = /\.(png|jpe?g|gif|bmp|tiff?|webp)$/i;
+const MAX_IMAGE_FILE = 40 * 1024 * 1024;
+
+const isWebPage = url => typeof url === 'string' && /^https?:\/\//.test(url) && !/[\s\x00-\x1f]/.test(url);
+const isBundle = b => typeof b === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(b);
+
+/** What goes back on the clipboard for a paste or a copy, from the palette's JSON. */
+export function pasteContent(raw) {
+    const c = raw && typeof raw === 'object' ? raw : {};
+    const out = {text: typeof c.text === 'string' ? c.text : ''};
+    if (typeof c.html === 'string' && c.html) out.html = c.html;
+    if (Array.isArray(c.files)) out.files = c.files.filter(f => typeof f === 'string' && f.startsWith('/'));
+    if (typeof c.imagePath === 'string' && c.imagePath) out.imagePath = c.imagePath;
+    return out;
+}
+
+export class Backend {
+    /**
+     * @param {object} deps
+     * @param {import('./store.js').Store} deps.store
+     * @param {{engine(): Promise<string>, text(png: Uint8Array): Promise<string>}} deps.ocr
+     * @param {object} deps.platform  what touches the shell:
+     *   write(content, png|null), pressPaste(), hide(), showPasted(), frontApp() -> {name, bundle}|null,
+     *   openUri(uri), openApp(bundle) -> boolean, applyShortcut(accel), paletteShown() -> boolean
+     * @param {(name: string, payload?: object) => void} deps.emit  an event to the palette
+     * @param {(level: string, message: string) => void} [deps.log]
+     */
+    constructor({store, ocr, platform, emit, log = () => {}}) {
+        this.store = store;
+        this.ocr = ocr;
+        this.platform = platform;
+        this.emit = emit;
+        this.log = log;
+        this.settings = validated({});
+        this.waiting = [];
+        this.lastHash = '';
+        this.skipsNextCopy = false;
+    }
+
+    /** Reads the settings and the copies the former Linux app left waiting. */
+    async load() {
+        this.settings = parseSettings(await this.store.loadSettings());
+        this.waiting.push(...await this.store.takeLegacyInbox());
+        const sealed = await this.store.sealExisting();
+        if (sealed) this.log('info', `${sealed} images from an older version sealed`);
+    }
+
+    get excluded() {
+        return new Set(this.settings.excludedApps.map(a => a.bundle));
+    }
+
+    get paused() {
+        return isPaused(this.settings);
+    }
+
+    // ── Recording ────────────────────────────────────────────────────────
+
+    /**
+     * A copy happened. `snapshot` says what is known without reading it (formats, app in front,
+     * own copy); `read` reads it, given a way to keep an image, and gives a clip or null.
+     */
+    async copied(snapshot, read) {
+        if (isOwn(snapshot) || this.paused) return;
+        if (this.skipsNextCopy) {
+            this.skipsNextCopy = false;
+            return;
+        }
+        const reason = refusal(snapshot, {excluded: this.excluded});
+        if (reason) {
+            this.emit('ignored', {reason});
+            return;
+        }
+        const clip = await read({saveImage: png => this.store.savePng(sha256Hex(png), png)});
+        if (!clip || clip.hash === this.lastHash) return;
+        this.lastHash = clip.hash;
+        this.waiting.push(withOrigin(clip, snapshot));
+        this.emit('clips');
+    }
+
+    // ── The menu ─────────────────────────────────────────────────────────
+
+    async togglePause() {
+        await this.saveSettings(togglePause(this.settings));
+        this.emit('settings-changed');
+    }
+
+    toggleSkipNextCopy() {
+        this.skipsNextCopy = !this.skipsNextCopy;
+    }
+
+    // ── Commands ─────────────────────────────────────────────────────────
+
+    async invoke(command, args = {}) {
+        switch (command) {
+        case 'load_state': return this.store.loadState();
+        case 'save_state': return this.saveState(args);
+        case 'take_clips': return this.waiting.splice(0);
+        case 'load_settings': return this.settings;
+        case 'save_settings': return this.saveSettings(args.settings);
+        case 'open_shortcut': return this.settings.openShortcut;
+        case 'ocr_engine': return this.ocr.engine();
+        case 'ocr': return this.ocr.text(await this.store.readPng(args.path));
+        case 'ocr_file': return this.ocrFile(args.path);
+        // No on-device model names copies on Linux: the core's rules do.
+        case 'title_engine': return false;
+        case 'title': return null;
+        case 'target_app': return this.platform.frontApp()?.bundle ?? null;
+        // The shell presses keys for itself: no permission to ask.
+        case 'accessibility_status': return true;
+        case 'open_accessibility_settings': return null;
+        case 'paste': return this.paste(args.clip, true);
+        case 'copy': return this.paste(args.clip, false);
+        case 'hide_window': this.platform.hide(); return null;
+        case 'tray_state':
+            if (args.pasted === true) this.platform.showPasted();
+            return null;
+        case 'open_source': return this.openSource(args.url, args.bundle);
+        case 'report_open':
+            this.log('info', `slow opening: ${Number(args.ms) || '?'} ms`);
+            return null;
+        case 'ready': return null;
+        default:
+            throw new Error(`unknown command ${command}`);
+        }
+    }
+
+    async saveState({json, images}) {
+        if (typeof json !== 'string') throw new Error('invalid state');
+        await this.store.saveState(json);
+        // The images of copies still waiting are not in the history yet.
+        const pending = this.waiting.map(c => c.imagePath).filter(Boolean);
+        const keep = [...(Array.isArray(images) ? images : []), ...pending];
+        await this.store.gcImages(keep);
+        return null;
+    }
+
+    async saveSettings(raw) {
+        const previous = this.settings;
+        const next = validated(raw);
+        await this.store.saveSettings(next);
+        this.settings = next;
+        if (next.openShortcut !== previous.openShortcut) {
+            this.platform.applyShortcut(next.openShortcut);
+            this.emit('shortcuts-changed');
+        }
+        return next;
+    }
+
+    async paste(raw, press) {
+        const content = pasteContent(raw);
+        let png = null;
+        if (content.imagePath) {
+            if (!this.store.ownsImage(content.imagePath)) throw new Error('image path refused');
+            png = await this.store.readPng(content.imagePath);
+        }
+        this.platform.write(content, png);
+        this.platform.hide();
+        if (press) this.platform.pressPaste();
+        return null;
+    }
+
+    async ocrFile(path) {
+        if (typeof path !== 'string' || !GLib.path_is_absolute(path) || !IMAGE_FILE.test(path)) return '';
+        const file = Gio.File.new_for_path(path);
+        try {
+            const info = file.query_info('standard::size,standard::type', Gio.FileQueryInfoFlags.NONE, null);
+            if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > MAX_IMAGE_FILE) return '';
+            const [bytes] = await file.load_contents_async(null);
+            return this.ocr.text(bytes);
+        } catch {
+            return '';
+        }
+    }
+
+    openSource(url, bundle) {
+        if (isWebPage(url)) {
+            this.platform.openUri(url);
+            return null;
+        }
+        if (isBundle(bundle) && this.platform.openApp(bundle)) return null;
+        throw new Error('nothing to open');
+    }
+}

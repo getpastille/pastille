@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.pastille" path="/org/gnome/shell/extensions/pastille/">
+    <key name="open-shortcut" type="as">
+      <default><![CDATA[['<Control>p']]]></default>
+      <summary>Opens the palette</summary>
+      <description>Written by Pastille from its own settings (settings.json), where the palette changes it.</description>
+    </key>
+  </schema>
+</schemalist>

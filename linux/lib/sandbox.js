@@ -6,6 +6,8 @@
 
 import GLib from 'gi://GLib';
 
+import {randomBytes} from './random.js';
+
 const hexBytes = hex => Uint8Array.from(hex.match(/../g) ?? [], h => parseInt(h, 16));
 
 /**
@@ -50,7 +52,8 @@ export function makeSandbox({invoke, redraw, log}) {
         crypto: {
             randomUUID: () => GLib.uuid_string_random(),
             getRandomValues: array => {
-                for (let i = 0; i < array.length; i++) array[i] = GLib.random_int_range(0, 256);
+                const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+                bytes.set(randomBytes(bytes.length));
                 return array;
             },
             subtle: {

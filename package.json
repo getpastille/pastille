@@ -1,5 +1,6 @@
 {
   "name": "pastille",
+  "version": "0.5.3",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -13,7 +14,10 @@
     "e2e": "npm run e2e --workspace app",
     "macos:test": "macos/scripts/bundle-engine.sh && cd macos && swift test",
     "macos:build": "macos/scripts/build-app.sh",
-    "linux:install": "scripts/install-linux.sh"
+    "linux:install": "scripts/install-linux.sh",
+    "linux:build": "linux/build.sh",
+    "linux:test": "linux/test/run.sh",
+    "linux:test:shell": "linux/test/run.sh --shell"
   },
   "devDependencies": {
     "@noble/ciphers": "2.4.0",
