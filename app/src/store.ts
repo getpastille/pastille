@@ -219,6 +219,12 @@ export class Store {
         this.update(M.recordPaste(this.state, item.id, Date.now(), {forgetOneTime: this.forgetOneTime}));
     }
 
+    /** Presses the paste key for a copy put on the clipboard earlier (`copy`); it counts one more use. */
+    async pasteLoaded(item: Item): Promise<void> {
+        await invoke('press_paste');
+        this.update(M.recordPaste(this.state, item.id, Date.now(), {forgetOneTime: this.forgetOneTime}));
+    }
+
     /** Pastes the text read in an image instead of the image. */
     async pasteRead(item: Item): Promise<void> {
         if (!item.ocrText)

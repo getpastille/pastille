@@ -26,8 +26,8 @@ export class Paster {
         return this.device;
     }
 
-    /** Presses the paste keys for the app `bundle` (a window class), once the palette is gone. */
-    pressFor(bundle) {
+    /** Presses the paste keys for the app `bundle` (a window class), once the palette is gone; then `done`. */
+    pressFor(bundle, done = () => {}) {
         if (this.timer) GLib.source_remove(this.timer);
         this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PASTE_DELAY_MS, () => {
             this.timer = 0;
@@ -36,13 +36,16 @@ export class Paster {
             } catch (e) {
                 this.log('error', `simulated paste failed: ${e.message}`);
             }
+            done();
             return GLib.SOURCE_REMOVE;
         });
     }
 
     press(shifted) {
         const keyboard = this.keyboard();
-        const keys = shifted ? [Clutter.KEY_Control_L, Clutter.KEY_Shift_L] : [Clutter.KEY_Control_L];
+        // The right-hand modifiers: letting them go leaves alone the left Ctrl the person may still
+        // hold, from the Ctrl+V that asked for the next copy.
+        const keys = shifted ? [Clutter.KEY_Control_R, Clutter.KEY_Shift_R] : [Clutter.KEY_Control_R];
         const now = () => GLib.get_monotonic_time();
         for (const key of keys) keyboard.notify_keyval(now(), key, Clutter.KeyState.PRESSED);
         keyboard.notify_keyval(now(), Clutter.KEY_v, Clutter.KeyState.PRESSED);

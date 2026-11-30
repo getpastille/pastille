@@ -8,7 +8,8 @@ import {flatten, historySections, itemsOf, plainSection, type Entry, type Sectio
 import {TIPS, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
 import {MOD} from './platform';
-import {NO_MARKS, extend, keepShown, selectAll, toggle, type Marks} from './selection';
+import {PasteQueue} from './queue';
+import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
 import {TUTORIALS} from './tutorials';
@@ -73,6 +74,18 @@ export class Palette {
     /** The paste a risk card holds back until the person confirms it. */
     private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
+    /** The app the copies pasted one by one were checked against when the queue started. */
+    private queueTarget: string | undefined;
+    /** The copies pasted one by one (⇧↵), each with the paste key of the app in front. */
+    readonly queue = new PasteQueue<Item>({
+        paste: item => this.pasteFromQueue(item, false),
+        pasteLoaded: item => this.pasteFromQueue(item, true),
+        preload: async item => this.store.copy(item, this.pasteOptions(false, await this.target(), item)),
+        arm: on => { invoke('paste_key', {armed: on}).catch(e => console.error('pastille: paste key', e)); },
+        show: progress => { invoke('tray_state', {queue: progress}).catch(e => console.error('pastille: tray state', e)); },
+        setTimer: (fn, ms) => window.setTimeout(fn, ms),
+        clearTimer: id => clearTimeout(id as number),
+    });
 
     constructor(readonly redraw: () => void) {}
 
@@ -325,6 +338,35 @@ export class Palette {
         return this.paste(itemsOf(entry)[0], original);
     }
 
+    /** ⇧↵: the selected copies go one by one; the first now, each next one at the paste key of any app. */
+    async pasteOneByOne(items = queueOrder(this.v.marks, this.targets()), confirmed = false): Promise<void> {
+        if (items.length < 2) return this.paste(items[0]);
+        if (!(await invoke<boolean>('accessibility_status')))
+            return this.askAccess(items[0], false);
+        const target = await this.target();
+        if (!confirmed && this.holdRisky(items, target, () => this.pasteOneByOne(items, true))) return;
+        this.queueTarget = target;
+        this.v.marks = NO_MARKS;
+        try {
+            await this.queue.start(items);
+        } catch (e) {
+            this.flash(this.w('flash.pasteFailed', {error: String(e)}));
+        }
+    }
+
+    /**
+     * One copy of the queue, into the app in front now. A risky command on its way to a terminal
+     * the queue was not checked against ends the queue: there is no palette to show the card on.
+     */
+    private async pasteFromQueue(item: Item, loaded: boolean): Promise<void> {
+        const target = await this.target();
+        if (target !== this.queueTarget && needsWarning(item, target).length)
+            throw new Error(`risky paste held back in ${target}`);
+        if (loaded) await this.store.pasteLoaded(item);
+        else await this.store.paste(item, this.pasteOptions(false, target, item));
+        this.pastedTick();
+    }
+
     private askAccess(item: Item, original: boolean): void {
         Object.assign(this.v, {overlay: 'access', subject: item, pendingOriginal: original});
         clearInterval(this.accessTimer);
@@ -514,6 +556,7 @@ export class Palette {
             this.redraw(); break;
         }
         case 'paste': this.pasteFocused(c.original); break;
+        case 'pasteOneByOne': this.pasteOneByOne(); break;
         case 'pasteNth': this.paste(itemsOf(this.entries[c.index])[0]); break;
         case 'openSource': this.openSource(); break;
         case 'selectAll': this.selectAll(); break;

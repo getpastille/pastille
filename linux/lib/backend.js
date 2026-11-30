@@ -20,6 +20,13 @@ const MAX_IMAGE_FILE = 40 * 1024 * 1024;
 const isWebPage = url => typeof url === 'string' && /^https?:\/\//.test(url) && !/[\s\x00-\x1f]/.test(url);
 const isBundle = b => typeof b === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(b);
 
+/** How far the copies pasted one by one are, from the palette's JSON; null when none wait. */
+export function queueProgress(raw) {
+    const {done, total} = raw && typeof raw === 'object' ? raw : {};
+    const counts = Number.isInteger(done) && Number.isInteger(total) && done > 0 && done < total;
+    return counts ? {done, total} : null;
+}
+
 /** What goes back on the clipboard for a paste or a copy, from the palette's JSON. */
 export function pasteContent(raw) {
     const c = raw && typeof raw === 'object' ? raw : {};
@@ -129,6 +136,15 @@ export class Backend {
         case 'hide_window': this.platform.hide(); return null;
         case 'tray_state':
             if (args.pasted === true) this.platform.showPasted();
+            if ('queue' in args) this.platform.showQueue(queueProgress(args.queue));
+            return null;
+        // Copies wait to be pasted one by one: Ctrl+V, in any app, asks for the next one.
+        case 'paste_key':
+            this.platform.armPasteKey(args.armed === true);
+            return null;
+        // The next copy of the queue waits on the clipboard already: only the key is pressed.
+        case 'press_paste':
+            this.platform.pressPaste();
             return null;
         case 'open_source': return this.openSource(args.url, args.bundle);
         case 'report_open':

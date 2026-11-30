@@ -6,7 +6,7 @@ export type Overlay = 'actions' | 'boards' | 'preview' | 'edit' | 'settings' | '
 export type Command =
     | {kind: 'close'} | {kind: 'unmark'} | {kind: 'closeOverlay'}
     | {kind: 'move', step: 1 | -1} | {kind: 'extend', step: 1 | -1}
-    | {kind: 'paste', original: boolean} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
+    | {kind: 'paste', original: boolean} | {kind: 'pasteOneByOne'} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'undo'}
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
@@ -98,7 +98,8 @@ function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command
 function plain(key: string, mod: boolean, p: Press, c: Context): Command | null {
     if (mod)
         return null;
-    if (key === 'Enter') return p.shift ? null : {kind: 'paste', original: p.alt};
+    if (key === 'Enter' && p.shift) return c.hasMarks ? {kind: 'pasteOneByOne'} : null;
+    if (key === 'Enter') return {kind: 'paste', original: p.alt};
     if (key === 'Tab') return {kind: 'tab', step: p.shift ? -1 : 1};
     if (key === 'Delete') return {kind: 'delete'};
     if (key === 'Backspace' && (c.hasMarks || c.queryEmpty)) return {kind: 'delete'};

@@ -19,6 +19,7 @@ import {Bus} from './lib/dbus.js';
 import {historyKey} from './lib/keyring.js';
 import {Ocr} from './lib/ocr.js';
 import {Paster} from './lib/paste.js';
+import {PasteKey} from './lib/pastekey.js';
 import {makeSandbox} from './lib/sandbox.js';
 import {Sealer} from './lib/seal.js';
 import {accelerator} from './lib/settings.js';
@@ -70,6 +71,7 @@ export default class PastilleExtension extends Extension {
         this._settings = this.getSettings();
         const store = new Store(dataDir(), new Sealer(key), log);
         this._paster = new Paster(log);
+        this._pasteKey = new PasteKey({onPress: () => this._emit('paste-key'), log});
         this._backend = new Backend({
             store,
             ocr: new Ocr(log),
@@ -77,7 +79,13 @@ export default class PastilleExtension extends Extension {
             emit: (name, payload) => this._emit(name, payload),
             platform: {
                 write: (content, png) => this._clipboard.write(content, png),
-                pressPaste: () => this._paster.pressFor(frontApp()?.bundle),
+                // While copies wait to be pasted one by one, Ctrl+V is Pastille's: its own goes through.
+                pressPaste: () => {
+                    this._pasteKey?.release();
+                    this._paster?.pressFor(frontApp()?.bundle, () => this._pasteKey?.resume());
+                },
+                armPasteKey: on => (on ? this._pasteKey?.arm() : this._pasteKey?.disarm()),
+                showQueue: progress => this._indicator?.showQueue(progress),
                 hide: () => this._palette?.close(),
                 showPasted: () => this._indicator?.showPasted(),
                 frontApp,
@@ -156,6 +164,8 @@ export default class PastilleExtension extends Extension {
         this._palette = null;
         this._indicator?.destroy();
         this._indicator = null;
+        this._pasteKey?.destroy();
+        this._pasteKey = null;
         this._paster?.destroy();
         this._paster = null;
         this._disposeSandbox?.();

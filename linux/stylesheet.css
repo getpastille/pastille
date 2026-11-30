@@ -118,3 +118,4 @@
 .pastille-check { color: #8b85ff; }
 .pastille-settings-note { font-size: 11.5px; color: #a09eaf; }
 .pastille-settings-app { spacing: 6px; }
+.pastille-queue { font-size: 12px; font-weight: bold; padding-left: 4px; font-feature-settings: "tnum"; }

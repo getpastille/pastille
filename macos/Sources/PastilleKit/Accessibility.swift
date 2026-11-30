@@ -56,7 +56,7 @@ public enum Accessibility {
         return text?.isEmpty == false ? text : nil
     }
 
-    /// Presses ⌘V in the app in front.
+    /// Presses ⌘V in the app in front, marked as Pastille's own so the paste key's tap lets it through.
     public static func pressPaste() throws {
         guard trusted else { throw PasteError.notTrusted }
         let source = CGEventSource(stateID: .combinedSessionState)
@@ -64,6 +64,7 @@ public enum Accessibility {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: v, keyDown: down)
             event?.flags = .maskCommand
+            event?.setIntegerValueField(.eventSourceUserData, value: PasteKeyTap.ownMark)
             event?.post(tap: .cgAnnotatedSessionEventTap)
         }
     }

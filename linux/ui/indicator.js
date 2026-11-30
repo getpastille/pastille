@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Pastille's icon in the top bar, as its menu bar icon on the Mac: a click opens the palette, a
 // right click shows the menu (open, don't keep the next copy, pause, settings). It shows a check
-// for a moment after a paste.
+// for a moment after a paste, and "2/4" while copies wait to be pasted one by one.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -37,7 +37,11 @@ class PastilleIndicator extends PanelMenu.Button {
             check: Gio.FileIcon.new(Gio.File.new_for_path(`${dir}/icons/pastille-tray-check-symbolic.svg`)),
         };
         this._icon = new St.Icon({gicon: this._icons.tray, style_class: 'system-status-icon'});
-        this.add_child(this._icon);
+        this._queue = new St.Label({y_align: Clutter.ActorAlign.CENTER, style_class: 'pastille-queue', visible: false});
+        const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
+        box.add_child(this._icon);
+        box.add_child(this._queue);
+        this.add_child(box);
         this._flashId = 0;
         this.menu.connect('open-state-changed', (_menu, open) => {
             if (open) this._fillMenu();
@@ -79,6 +83,12 @@ class PastilleIndicator extends PanelMenu.Button {
             this._icon.gicon = this._icons.tray;
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    /** How far the copies pasted one by one are ("2/4"), or nothing once none wait. */
+    showQueue(progress) {
+        this._queue.text = progress ? `${progress.done}/${progress.total}` : '';
+        this._queue.visible = Boolean(progress);
     }
 
     /** Where the palette drops down from: under this icon. */

@@ -184,6 +184,42 @@ else fail 'nothing pasted into the app' "'$(cat "$OUT" 2>/dev/null)'"; fi
 if until_true "!$STATE._palette.isOpen" 20; then ok 'the palette closed after pasting'
 else fail 'the palette stayed open'; fi
 
+# Copies pasted one by one: three copies made in order, a range picked in the palette, ⇧↵ pastes the
+# oldest; then each Ctrl+V typed in the app pastes the next, and once they are all in, Ctrl+V is the
+# app's own again. Between two pastes the test waits as a person going to the next field would:
+# right after a paste, Pastille lets its own key through for a moment (linux/lib/pastekey.js).
+next_field() { sleep 0.5; press Return; }
+for word in Martin Lea lea@example.org; do
+    ev "global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('$word')))); true" >/dev/null
+    until_true "JSON.parse($STATE._host.view()).rows.find(r => r.id)?.title === '$word'" 50 || fail "the copy $word was not recorded"
+done
+press Control_L a; press BackSpace
+for _ in $(seq 20); do [[ ! -s "$OUT" ]] && break; sleep 0.1; done
+QUEUE_LABEL="$STATE._indicator._queue"
+press Control_L p
+until_true "$STATE._palette.isOpen && $STATE._palette.visible" 30 || fail 'the palette did not open for the queue'
+press Shift_L Down; press Shift_L Down
+press Shift_L Return
+for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == Martin ]] && break; sleep 0.1; done
+if [[ "$(cat "$OUT" 2>/dev/null)" == Martin ]]; then ok '⇧↵ pasted the oldest copy of the range first'
+else fail '⇧↵ did not paste the first copy' "'$(cat "$OUT" 2>/dev/null)'"; fi
+if until_true "$QUEUE_LABEL.visible && $QUEUE_LABEL.text === '1/3'" 30; then ok 'the top bar shows 1/3'
+else fail 'no count in the top bar' "$(ev "$QUEUE_LABEL.text" || true)"; fi
+next_field; press Control_L v
+for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea' ]] && break; sleep 0.1; done
+if [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea' ]]; then ok 'Ctrl+V in the app pasted the next copy'
+else fail 'Ctrl+V did not paste the next copy' "'$(cat "$OUT" 2>/dev/null)'"; fi
+next_field; press Control_L v
+for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org' ]] && break; sleep 0.1; done
+if [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org' ]]; then ok 'the third Ctrl+V pasted the last copy'
+else fail 'the last copy was not pasted' "'$(cat "$OUT" 2>/dev/null)'"; fi
+if until_true "!$QUEUE_LABEL.visible" 30; then ok 'the count is gone once every copy is in'
+else fail 'the count stayed'; fi
+sleep 0.5; press space; press Control_L v
+for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org lea@example.org' ]] && break; sleep 0.1; done
+if [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org lea@example.org' ]]; then ok "then Ctrl+V is the app's own again"
+else fail 'Ctrl+V is still taken after the queue' "'$(cat "$OUT" 2>/dev/null)'"; fi
+
 # The history is sealed on disk.
 sleep 1.5
 state="$XDG_DATA_HOME/io.github.perloudo.pastille/state.json"
