@@ -261,7 +261,7 @@ export class Store {
         return M.boardItems(this.state, this.activeBoard);
     }
 
-    /** Every favourite, once each: the copies of the groups, without the saved searches. */
+    /** Every pinned copy, once each: the copies of the boards, without the saved searches. */
     get favouriteItems(): Item[] {
         const seen = new Set<string>();
         return this.pinnableBoards.flatMap(b => b.items).filter(i => {
@@ -281,9 +281,10 @@ export class Store {
         return this.favouriteHashes.has(item.hash);
     }
 
-    /** The group ⌘T adds to: the one added to last, else the first. */
+    /** The board ⌘T adds to: Favorites; once deleted, the board added to last. */
     get favouriteBoardId(): string {
-        return this.boardsByUse()[0]?.id ?? M.DEFAULT_BOARD_ID;
+        return this.pinnableBoards.find(b => b.id === M.DEFAULT_BOARD_ID)?.id
+            ?? this.boardsByUse()[0]?.id ?? M.DEFAULT_BOARD_ID;
     }
 
     /** Boards that copies can be pinned to: saved searches fill themselves. */

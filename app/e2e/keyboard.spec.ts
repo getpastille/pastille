@@ -36,7 +36,7 @@ test('⌘K lists every action with its shortcut, filters as you type, and runs o
     await expect(menu.getByRole('option')).toHaveCount(1);
     await page.keyboard.press('Enter');
     await expect(menu).toHaveCount(0);
-    await page.getByRole('tab', {name: 'Favorites'}).click();
+    await page.getByRole('tab', {name: 'Boards'}).click();
     await expect(rows(page).first()).toContainText('keep me');
 });
 
@@ -72,11 +72,11 @@ test('the settings show how fast the palette opens', async ({page}) => {
     await expect(page.getByRole('dialog', {name: 'Settings'})).toContainText(/Opens in \d+ ms/);
 });
 
-test('Tab moves between the two tabs, History and Favorites', async ({page}) => {
+test('Tab moves between the two tabs, History and Boards', async ({page}) => {
     await start(page);
     await expect(page.getByRole('tab')).toHaveCount(2);
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('tab', {name: 'Favorites'})).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', {name: 'Boards'})).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Tab');
     await expect(page.getByRole('tab', {name: 'History'})).toHaveAttribute('aria-selected', 'true');
 });
@@ -92,10 +92,10 @@ test('⌘K « Help » lists the tutorials; ↵ opens one, ← goes back to the l
     await page.keyboard.type('favorites');
     await expect(help.getByRole('option')).toHaveCount(1);
     await page.keyboard.press('Enter');
-    const card = page.getByRole('dialog', {name: 'Keep a copy in your favorites'});
+    const card = page.getByRole('dialog', {name: 'Keep a copy in Favorites'});
     await expect(card).toContainText(/(⌘|Ctrl\+)T keeps the copy for good/);
     await page.keyboard.press('ArrowLeft');
-    await expect(page.getByRole('option', {name: /Keep a copy in your favorites/})).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('option', {name: /Keep a copy in Favorites/})).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 });
