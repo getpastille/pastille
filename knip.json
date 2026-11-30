@@ -1,0 +1,57 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "engine/jsc.js",
+        "engine/gjs.js",
+        "engine/test/*.test.js",
+        "macos/test/*.test.js",
+        "linux/extension.js",
+        "linux/lib/*.js",
+        "linux/ui/*.js",
+        "linux/vendor/noble.entry.js",
+        "linux/test/**/*.js"
+      ],
+      "project": [
+        "engine/**/*.js",
+        "linux/**/*.js",
+        "macos/test/**/*.js"
+      ]
+    },
+    "app": {
+      "entry": [
+        "src/host.ts",
+        "test/*.test.ts",
+        "e2e/*.spec.ts",
+        "e2e/fake-backend.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts",
+        "e2e/**/*.ts"
+      ]
+    },
+    "core": {
+      "entry": [
+        "test/*.test.js"
+      ],
+      "project": [
+        "src/**/*.js",
+        "test/**/*.js"
+      ],
+      "includeEntryExports": true
+    }
+  },
+  "ignoreDependencies": [
+    "gi",
+    "system",
+    "resource"
+  ],
+  "ignoreBinaries": [
+    "swift"
+  ],
+  "ignoreUnresolved": [
+    "../vendor/noble.js"
+  ]
+}

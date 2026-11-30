@@ -17,7 +17,7 @@ export interface RowSettings {
     hideSecrets: boolean;
 }
 
-export function ago(ts: number, w: Words, now = Date.now()): string {
+function ago(ts: number, w: Words, now = Date.now()): string {
     const s = Math.max(0, Math.round((now - ts) / 1000));
     if (s < 60) return w('ago.now');
     if (s < 3600) return w('ago.min', {n: Math.floor(s / 60)});
@@ -26,7 +26,7 @@ export function ago(ts: number, w: Words, now = Date.now()): string {
 }
 
 /** A secret shown masked in the list. */
-export function isHidden(item: Item, s: RowSettings): boolean {
+function isHidden(item: Item, s: RowSettings): boolean {
     return s.hideSecrets && looksSecret(item.text);
 }
 
@@ -43,7 +43,7 @@ function reading(item: Item): {title: string | null, hidden: number} {
 }
 
 /** A long copy's name: the one the rules find, else the one the on-device model wrote. */
-export function longTitle(item: Item): string | null {
+function longTitle(item: Item): string | null {
     if (!needsTitle(item)) return null;
     return reading(item).title ?? (item.title || null);
 }

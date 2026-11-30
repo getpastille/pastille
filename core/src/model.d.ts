@@ -2,7 +2,6 @@
 import type {Board, Item, Kind, PasteContent, Source, SourceApp, State} from './types';
 
 export type {Board, Item, Kind, PasteContent, Source, SourceApp, State};
-export const KINDS: Kind[];
 export const DEFAULT_BOARD_ID: string;
 export function emptyState(): State;
 export function addItem(state: State, item: Item, maxSize: number): State;
