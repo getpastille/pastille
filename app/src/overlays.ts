@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-// What opens over the list, one at a time: actions, boards, preview, editor, settings, permission.
+// What opens over the list, one at a time: actions, boards, preview, editor, settings, permission, help.
 
 import {imageSrc} from './native';
 import {recognize} from '@pastille/core/recognize';
 
-import {actionRows, boardRows} from './choices';
+import {actionRows, boardRows, helpRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {h} from './dom';
 import {LANGS, words} from './i18n';
@@ -13,6 +13,7 @@ import {KEEP_DAYS, median} from './settings';
 import {shortcutOf} from './shortcut';
 import type {Settings} from './types';
 import {pretty} from './view';
+import {TUTORIALS, tutorialCard} from './tutorials';
 import {previewText, riskWords} from './viewmodel';
 
 export function renderOverlay(p: Palette): HTMLElement | null {
@@ -24,6 +25,8 @@ export function renderOverlay(p: Palette): HTMLElement | null {
     case 'settings': return settingsSheet(p);
     case 'access': return accessCard(p);
     case 'risky': return riskyCard(p);
+    case 'help': return helpList(p);
+    case 'tutorial': return tutorialSheet(p);
     default: return null;
     }
 }
@@ -61,6 +64,22 @@ function boardPicker(p: Palette): HTMLElement {
     const title = p.v.boardGoto ? w('boards.gotoTitle') : w('boards.title');
     return sheet(title, filterInput(p, p.v.boardGoto ? w('boards.gotoFilter') : w('boards.new')),
         choices(boardRows(p), p.v.overlayIndex, title));
+}
+
+function helpList(p: Palette): HTMLElement {
+    const w = p.w;
+    return sheet(w('help.title'), filterInput(p, w('help.filter')),
+        choices(helpRows(p), p.v.overlayIndex, w('help.title')));
+}
+
+/** A tutorial, drawn as the preview sheet: the native palettes draw it with their preview. */
+function tutorialSheet(p: Palette): HTMLElement | null {
+    const t = TUTORIALS.find(x => x.id === p.v.tutorial);
+    if (!t) return null;
+    const card = tutorialCard(t, p.w);
+    return sheet(card.title,
+        h('div', {class: 'sheet-head'}, h('strong', {}, card.title), card.keys ? h('kbd', {}, card.keys) : null),
+        h('div', {class: 'sheet-body'}, h('pre', {class: 'preview-text'}, card.text)));
 }
 
 function previewSheet(p: Palette): HTMLElement {

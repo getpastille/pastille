@@ -3,7 +3,7 @@
 // run by JavaScriptCore. The native side draws `view()` with AppKit and sends back what the user
 // does: keys, typing, clicks. Every feature of the palette is the same code on both sides.
 
-import {actionRows, boardRows} from './choices';
+import {actionRows, boardRows, helpRows} from './choices';
 import {Palette} from './controller';
 import type {Press} from './keys';
 import {routeKey, type Where} from './routing';
@@ -57,7 +57,7 @@ export const host = {
     /** Typing in an overlay's field: the filter of a list, or the text being edited. */
     setOverlayQuery(text: string): void {
         p.v.overlayQuery = text;
-        if (p.v.overlay === 'actions' || p.v.overlay === 'boards') {
+        if (p.v.overlay === 'actions' || p.v.overlay === 'boards' || p.v.overlay === 'help') {
             p.v.overlayIndex = 0;
             p.redraw();
         }
@@ -65,7 +65,8 @@ export const host = {
 
     choose(index: number): void {
         p.refresh();
-        const rows = p.v.overlay === 'actions' ? actionRows(p) : p.v.overlay === 'boards' ? boardRows(p) : [];
+        const rows = p.v.overlay === 'actions' ? actionRows(p) : p.v.overlay === 'boards' ? boardRows(p)
+            : p.v.overlay === 'help' ? helpRows(p) : [];
         rows[index]?.run();
     },
 

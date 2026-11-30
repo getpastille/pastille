@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-// The lists the palette's overlays offer: the ⌘K actions, and the boards to pin to or go to.
+// The lists the palette's overlays offer: the ⌘K actions, the boards to pin to or go to, the tutorials.
 // Pure: drawn by the web interface and by the native macOS palette alike.
 
 import {availableActions, filterActions} from './actions';
 import type {Palette} from './controller';
+import {TUTORIALS, filterTutorials, tutorialTitle} from './tutorials';
 
 export interface Choice {
     label: string;
@@ -38,3 +39,10 @@ export function boardRows(p: Palette): Choice[] {
     return rows;
 }
 
+
+/** ⌘K « Help »: the tutorials whose title matches what is typed; ↵ opens one. */
+export function helpRows(p: Palette): Choice[] {
+    return filterTutorials(TUTORIALS, p.v.overlayQuery, p.w).map(t => ({
+        label: tutorialTitle(t, p.w), keys: t.keys, run: () => p.openTutorial(t.id),
+    }));
+}

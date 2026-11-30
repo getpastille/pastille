@@ -210,7 +210,8 @@ tccutil reset Accessibility io.github.perloudo.pastille
 Open the palette with <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> (or <kbd>⌘</kbd><kbd>P</kbd>,
 <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>, <kbd>⌃</kbd><kbd>⌘</kbd><kbd>V</kbd> in the settings), or click
 the menu bar icon. You never need to learn this table: <kbd>⌘</kbd><kbd>K</kbd> lists every action
-with its key, the most used first.
+with its key, the most used first, and <kbd>⌘</kbd><kbd>K</kbd> → *Help* walks through each feature
+with an example.
 
 <p align="center">
   <picture>
@@ -224,7 +225,7 @@ with its key, the most used first.
 | <kbd>↵</kbd> · <kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd> | Paste the focused or numbered copy; several selected paste as one block |
 | <kbd>⌥</kbd><kbd>↵</kbd> | Paste the original, without formatting or tidying |
 | <kbd>⌘</kbd><kbd>T</kbd> | Add to your favorites |
-| <kbd>⌘</kbd><kbd>K</kbd> | Every action, with its shortcut |
+| <kbd>⌘</kbd><kbd>K</kbd> | Every action, with its shortcut; *Help* explains each feature |
 | <kbd>⌘</kbd><kbd>Y</kbd> · <kbd>⌘</kbd><kbd>E</kbd> | Show the copy in full · edit it (<kbd>⌘</kbd><kbd>↵</kbd> saves and pastes) |
 | <kbd>⌘</kbd><kbd>O</kbd> | Open the page or the app the copy came from |
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy without pasting |

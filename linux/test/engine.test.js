@@ -97,6 +97,20 @@ const run = async () => {
     const pasted = called.filter(c => c.command === 'paste').at(-1)?.args?.clip?.text;
     check('a pasted link loses its tracking (URL polyfill)', pasted === 'https://example.org/page', pasted);
 
+    host.openActions();
+    host.setOverlayQuery('help');
+    host.key({...press, key: 'Enter'}, where);
+    let overlay = JSON.parse(host.view()).overlay;
+    check('⌘K « Help » lists the tutorials as a list', overlay?.kind === 'help' && overlay.choices.length >= 8,
+        JSON.stringify(overlay));
+    host.choose(overlay.choices.findIndex(c => c.label.includes('favorites')));
+    overlay = JSON.parse(host.view()).overlay;
+    check('a tutorial is drawn as the preview sheet, with Ctrl as its modifier',
+        overlay?.kind === 'preview' && overlay.keys === 'Ctrl+T' && overlay.text.includes('Ctrl+T'), JSON.stringify(overlay));
+    host.key({...press, key: 'ArrowLeft'}, where);
+    check('← goes back to the list of tutorials', JSON.parse(host.view()).overlay?.kind === 'help');
+    host.closeOverlay();
+
     await wait(1100);
     check('the history was saved', saved.includes('third copy'));
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
