@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Times what a person waits for, from the outside and the same way for every app, by watching the
 // windows macOS puts on screen (CGWindowList, polled every millisecond):
-//   startup <app path>             launch → the app's menu bar item is on screen
+//   startup <app path>             launch → the app's event loop answers (accessibility)
 //   palette <bundle id> <hotkey>   shortcut pressed → a window of the app of at least 150×150 pt is on screen
-//   search <bundle id> <hotkey> <query> <expected>   the palette open, the query typed → a text the app
-//                                  shows to accessibility contains <expected>
+//   search <bundle id> <hotkey> <query>   the palette open, the query typed in one burst → the list
+//                                  under the search field stops changing (screen captures, 400 ms still)
 // Each prints one duration in milliseconds. A hotkey is written like "shift+cmd+v".
 
 import AppKit
@@ -68,18 +68,20 @@ func press(_ hotkey: String) -> Bool {
     return true
 }
 
-/// Whether a text the app exposes to accessibility (VoiceOver reads the same) contains `expected`.
-func accessibleText(_ element: AXUIElement, contains expected: String, depth: Int) -> Bool {
-    guard depth < 40 else { return false }
-    for attribute in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
-        var value: CFTypeRef?
-        if AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
-           let text = value as? String, text.contains(expected) { return true }
-    }
-    var children: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
-          let list = children as? [AXUIElement] else { return false }
-    return list.prefix(60).contains { accessibleText($0, contains: expected, depth: depth + 1) }
+/// The lower part of a window (under its search field), as bytes, captured from the screen. The
+/// capture call is looked up at run time: macOS 26's SDK no longer declares it.
+func listImage(of window: [String: Any]) -> Data? {
+    typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+          let id = window[kCGWindowNumber as String] as? UInt32,
+          let bounds = window[kCGWindowBounds as String] as? [String: Double] else { return nil }
+    let capture = unsafeBitCast(symbol, to: Capture.self)
+    let x = bounds["X"] ?? 0, y = bounds["Y"] ?? 0, w = bounds["Width"] ?? 0, h = bounds["Height"] ?? 0
+    let lower = CGRect(x: x, y: y + h * 0.3, width: w, height: h * 0.7)
+    // optionIncludingWindow (1 << 3), boundsIgnoreFraming (1 << 0) | nominalResolution (1 << 4)
+    guard let image = capture(lower, 1 << 3, id, 1 << 0 | 1 << 4)?.takeRetainedValue(),
+          let data = image.dataProvider?.data else { return nil }
+    return data as Data
 }
 
 func fail(_ message: String) -> Never {
@@ -90,29 +92,31 @@ func fail(_ message: String) -> Never {
 let args = CommandLine.arguments
 switch args.count > 1 ? args[1] : "" {
 case "startup" where args.count == 3:
-    // macOS 26 draws menu bar items itself: the app's item is found through accessibility
-    // (its extras menu bar), the process through its name, with no run loop needed.
+    // Ready when the app's event loop answers (its role, asked through accessibility): the same signal
+    // for every app, AppKit or Qt. macOS 26 draws menu bar items itself, so they cannot tell, and some
+    // apps (CopyQ) run a helper process of the same name that never answers.
     guard let bundle = Bundle(path: args[2]), let name = bundle.executableURL?.lastPathComponent else { fail("no app at \(args[2])") }
-    let pidOf = { () -> pid_t? in
+    let pidsOf = { () -> [pid_t] in
         var pids = [pid_t](repeating: 0, count: 4096)
         let count = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size)))
-        return pids.prefix(max(count, 0)).first { pid in
+        return pids.prefix(max(count, 0)).filter { pid in
             var buffer = [CChar](repeating: 0, count: 256)
             return proc_name(pid, &buffer, UInt32(buffer.count)) > 0 && String(cString: buffer) == name
         }
     }
-    let hasMenuBarItem = { () -> Bool in
-        guard let pid = pidOf() else { return false }
-        var extras: CFTypeRef?
-        return AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), "AXExtrasMenuBar" as CFString, &extras) == .success
+    let answers = { () -> Bool in
+        pidsOf().contains { pid in
+            var role: CFTypeRef?
+            return AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXRoleAttribute as CFString, &role) == .success
+        }
     }
-    guard pidOf() == nil else { fail("\(name) is already running") }
+    guard pidsOf().isEmpty else { fail("\(name) is already running") }
     let start = DispatchTime.now()
     let launcher = Process()
     launcher.executableURL = URL(fileURLWithPath: "/usr/bin/open")
     launcher.arguments = ["-g", "-a", args[2]]
     do { try launcher.run() } catch { fail("cannot launch \(args[2])") }
-    guard let ms = wait(since: start, until: hasMenuBarItem) else { fail("no menu bar item within \(timeout) s") }
+    guard let ms = wait(since: start, until: answers) else { fail("no answer within \(timeout) s") }
     print(String(format: "%.1f", ms))
 case "palette" where args.count == 4:
     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: args[2]).first else { fail("\(args[2]) is not running") }
@@ -125,28 +129,32 @@ case "palette" where args.count == 4:
     usleep(300_000)
     _ = press("escape")
     _ = wait(since: DispatchTime.now(), until: { !windows(of: pid).contains(where: isLarge) })
-case "search" where args.count == 6:
+case "search" where args.count == 5:
+    // The query typed in one burst, timed until the list under the search field stops changing: what
+    // the person sees, captured from the screen, the same way for every app whatever draws it.
     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: args[2]).first else { fail("\(args[2]) is not running") }
     let pid = app.processIdentifier
     guard press(args[3]) else { fail("unknown hotkey \(args[3])") }
-    guard wait(since: DispatchTime.now(), until: { windows(of: pid).contains(where: isLarge) }) != nil else { fail("no window") }
-    usleep(500_000)
-    let query = args[4], expected = args[5]
-    let root = AXUIElementCreateApplication(pid)
-    var found: CFTypeRef?
-    AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &found)
-    let appWindows = found as? [AXUIElement] ?? []
-    let shown = { appWindows.contains { accessibleText($0, contains: expected, depth: 0) } }
-    guard !shown() else { fail("\(expected) is shown before the search") }
-    // The query is typed as one burst, as a fast typist does; the clock starts at the first key.
+    guard wait(since: DispatchTime.now(), until: { windows(of: pid).contains(where: isLarge) }) != nil,
+          let window = windows(of: pid).first(where: isLarge) else { fail("no window") }
+    usleep(400_000)
+    let list = { listImage(of: window) }
+    guard let before = list() else { fail("the window cannot be captured (Screen Recording permission?)") }
     let start = DispatchTime.now()
-    for character in query { guard press(String(character)) else { fail("cannot type \(character)") } }
-    let ms = wait(since: start, until: shown)
-    usleep(200_000)
+    for character in args[4] { guard press(String(character)) else { fail("cannot type \(character)") } }
+    var last = before, settled: Double?
+    var lastChange: Double?
+    while Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e9 < timeout {
+        guard let now = list() else { break }
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e6
+        if now != last { lastChange = elapsed; last = now }
+        if let changed = lastChange, elapsed - changed > 400 { settled = changed; break }
+    }
+    usleep(150_000)
     _ = press("escape")
-    usleep(200_000)
+    usleep(150_000)
     _ = press("escape")
-    guard let ms else { fail("\(expected) not shown within \(timeout) s") }
+    guard let ms = settled else { fail(lastChange == nil ? "the list never changed" : "the list never settled") }
     print(String(format: "%.1f", ms))
 default:
     fail("usage: timing.swift startup <app path> | palette <bundle id> <hotkey> | search <bundle id> <hotkey> <query> <expected>")

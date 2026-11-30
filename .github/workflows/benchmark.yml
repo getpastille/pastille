@@ -1,0 +1,51 @@
+name: Benchmark
+
+# The comparison of benchmarks/README.md, run on GitHub's macOS runner: a machine nobody uses, that
+# grants the shell Accessibility and Screen Recording. On demand, and when a pull request changes
+# the benchmark. About 40 minutes; the raw results are kept as an artifact.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'benchmarks/**'
+      - '.github/workflows/benchmark.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Benchmark
+        run: benchmarks/ci.sh
+
+      - name: Summary
+        if: always()
+        run: |
+          [ -f benchmarks/out/results.tsv ] && cat benchmarks/out/results.tsv >> "$GITHUB_STEP_SUMMARY" || true
+          [ -f benchmarks/out/privacy.tsv ] && cat benchmarks/out/privacy.tsv >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: |
+            benchmarks/out/results.tsv
+            benchmarks/out/privacy.tsv
+            benchmarks/out/copies-held.txt
+            benchmarks/out/machine.txt
+            benchmarks/out/copier.log
