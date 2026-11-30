@@ -39,9 +39,11 @@ func realisticHistory(in dir: URL, count: Int = 300) throws {
     try JSONSerialization.data(withJSONObject: state).write(to: dir.appendingPathComponent("state.json"))
 }
 
-/// Opening and closing the palette again and again must not grow the memory: after the first
-/// opening (which loads AppKit's text input, about 11 MB, as any app with a text field does),
-/// each opening gives back what it took. Measured in this process, the palette shown far off the
+/// Opening and closing the palette again and again must not grow the memory: once the first
+/// openings have set up what stays for good (AppKit's text input, about 11 MB, as any app with a
+/// text field; the script engine's compiled code), each opening gives back what it took. A palette
+/// kept by mistake at each opening adds 20 MB here; the noise of a CI runner, about 1.5 MB, comes
+/// from those first openings, so they are left out. Measured in this process, the palette shown far off the
 /// visible screen; each step in its own autorelease pool, as each turn of the event loop.
 @MainActor @Test func openingThePaletteAgainAndAgainDoesNotGrowTheMemory() throws {
     _ = NSApplication.shared
@@ -69,9 +71,11 @@ func realisticHistory(in dir: URL, count: Int = 300) throws {
         }
         spin(0.3)
     }
-    cycle()
-    let afterFirst = footprintMB()
-    for _ in 0..<5 { cycle() }
-    let afterSix = footprintMB()
-    #expect(afterSix - afterFirst < 1.5, "six openings: \(afterFirst) MB, then \(afterSix) MB")
+    // The first openings set up what stays for good (caches, the script engine's compiled code):
+    // measured once that is done, more openings must not take more.
+    for _ in 0..<3 { cycle() }
+    let settled = footprintMB()
+    for _ in 0..<6 { cycle() }
+    let afterMore = footprintMB()
+    #expect(afterMore - settled < 1.5, "three openings: \(settled) MB, six more: \(afterMore) MB")
 }
