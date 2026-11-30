@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds macos/build/Pastille.app (Apple silicon and Intel) and, with --dmg, Pastille_<version>.dmg.
-# APPLE_SIGNING_IDENTITY: a code-signing identity; ad hoc ("-") otherwise.
+# APPLE_SIGNING_IDENTITY: a code-signing identity. Required for Pastille itself: an ad hoc signature
+# changes at every build, and macOS then asks for the keychain and Accessibility again. --dev may
+# go without it (ad hoc), since Pastille Dev keeps its key in a file.
 # --dev: "Pastille Dev" (io.github.perloudo.pastille-dev, pastille-dev://), with its own history and
 # its key in a file: it runs next to an installed Pastille and never asks for the keychain.
 set -euo pipefail
@@ -12,6 +14,11 @@ BUILD=build
 if $DEV; then ID=io.github.perloudo.pastille-dev NAME="Pastille Dev" SCHEME=pastille-dev
 else ID=io.github.perloudo.pastille NAME=Pastille SCHEME=pastille; fi
 APP="$BUILD/$NAME.app"
+if ! $DEV && [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+  echo "error: set APPLE_SIGNING_IDENTITY to a stable code-signing identity, or build Pastille Dev with --dev." >&2
+  echo "       An ad hoc Pastille changes identity at every build: macOS asks for the keychain again." >&2
+  exit 1
+fi
 VERSION=$(node -p "require('$ROOT/package.json').version")
 # Updates (Sparkle): the latest release's feed, and the key its archives are signed with.
 FEED=https://github.com/perloudo/pastille/releases/latest/download/appcast.xml

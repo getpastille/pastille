@@ -132,7 +132,9 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 - A command copied in a browser that would download and run a script, run hidden text or lift a
   download's quarantine asks before it lands in a terminal: the "paste this to prove you are human"
   scam stops there.
-- The history and its images are encrypted on disk with a key kept in your keychain.
+- The history and its images are encrypted on disk with a key kept in your keychain. If the keychain
+  refuses the key, nothing is written: your copies stay in memory until you quit, Pastille says so,
+  and the encrypted history waits untouched for the next launch.
 
 <details>
 <summary>More: invisible characters, retention, pause</summary>
@@ -202,9 +204,11 @@ The script builds the native `Pastille.app`, replaces any installed Pastille, an
 LaunchAgent: Pastille opens at login, restarts if it stops abnormally, and stays closed after you quit
 it from the menu bar.
 
-macOS ties the Accessibility permission to the app's code signature. A build signed ad hoc (without
-`APPLE_SIGNING_IDENTITY`) counts as a new app after every rebuild. Any stable identity works,
-including a self-signed code-signing certificate in your login keychain. After you change identity,
+macOS ties the keychain answer and the Accessibility permission to the app's code signature, so the
+script refuses to build Pastille without `APPLE_SIGNING_IDENTITY`: a build signed ad hoc would count as
+a new app after every rebuild. Any stable identity works, including a self-signed code-signing
+certificate in your login keychain. `macos/scripts/build-app.sh --dev` builds Pastille Dev instead,
+signed ad hoc, with its own history and its key in a file. After you change identity,
 remove the old entry once:
 
 ```bash

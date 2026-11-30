@@ -24,7 +24,7 @@ import {makeSandbox} from './lib/sandbox.js';
 import {Sealer} from './lib/seal.js';
 import {accelerator} from './lib/settings.js';
 import {Store, dataDir} from './lib/store.js';
-import {Indicator, menuWords} from './ui/indicator.js';
+import {Indicator, menuWords, unsealedWords} from './ui/indicator.js';
 import {Palette} from './ui/palette.js';
 
 const SHORTCUT_KEY = 'open-shortcut';
@@ -122,9 +122,14 @@ export default class PastilleExtension extends Extension {
             togglePause: () => this._backend.togglePause().catch(e => log('error', `pause: ${e.message}`)),
             toggleSkipNext: () => this._backend.toggleSkipNextCopy(),
             state: () => ({lang: this._backend.settings.lang, paused: this._backend.paused,
-                skipsNext: this._backend.skipsNextCopy}),
+                skipsNext: this._backend.skipsNextCopy, persists: store.persists}),
         });
         Main.panel.addToStatusArea(this.uuid, this._indicator);
+        if (!store.persists) {
+            log('error', 'no history key: the history stays in memory for this session');
+            const words = unsealedWords(this._backend.settings.lang);
+            Main.notify(words.title, words.body);
+        }
 
         this._applyShortcut(this._backend.settings.openShortcut);
         this._shortcutAction = Main.wm.addKeybinding(SHORTCUT_KEY, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,

@@ -9,7 +9,7 @@ public enum Keychain {
     static let service = "io.github.perloudo.pastille"
     static let account = "history-key"
 
-    /// The history key; nil when the keychain refuses, and the history then stays unsealed.
+    /// The history key; nil when the keychain refuses, and the history then stays in memory only.
     public static func historyKey() -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -24,7 +24,7 @@ public enum Keychain {
         case errSecItemNotFound:
             return create()
         case let status:
-            Log.error("keychain: \(status); the history stays unsealed")
+            Log.error("keychain: \(status); the history stays in memory only")
             return nil
         }
     }
@@ -41,7 +41,7 @@ public enum Keychain {
         ]
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else {
-            Log.error("keychain: \(status); the history stays unsealed")
+            Log.error("keychain: \(status); the history stays in memory only")
             return nil
         }
         return key

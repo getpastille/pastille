@@ -28,3 +28,7 @@ let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appen
     let sealed = try Sealer(key: Data(repeating: 1, count: 32)).seal(Data("x".utf8))
     #expect(throws: (any Error).self) { try Sealer(key: Data(repeating: 2, count: 32)).open(sealed) }
 }
+
+@Test func withoutAKeyNothingIsSealedInClear() {
+    #expect(throws: SealError.noKey) { try Sealer(key: nil).seal(Data("a secret".utf8)) }
+}

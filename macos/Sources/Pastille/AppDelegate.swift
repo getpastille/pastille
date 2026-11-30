@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         host = try PaletteHost(script: String(contentsOf: script, encoding: .utf8), backend: backend)
         backend.host = host
-        status = StatusItem(backend: backend, updater: updater)
+        status = StatusItem(backend: backend, updater: updater, persists: store.persists)
         settingsWindow = SettingsWindow(host: host, updater: updater)
         hotKey = HotKey { [weak self] in self?.toggle() }
 
@@ -76,11 +76,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openURL(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
         try? LoginAgent.apply(enabled: backend.settings.openAtLogin)
+        if !store.persists { warnUnsealed() }
         // A pastille:// link or the shortcut may have opened the palette during the wait.
         if !CommandLine.arguments.contains("--hidden") {
             status.whenPlaced { [weak self] in if self?.palette?.isOpen != true { self?.openPalette() } }
         }
         Log.info("ready")
+    }
+
+    /// The keychain gave no key: say so once, plainly, rather than keep a history in clear.
+    private func warnUnsealed() {
+        Log.error("no history key: the history stays in memory for this session")
+        let words = NativeWords.unsealed(backend.settings.lang)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = words.title
+        alert.informativeText = words.body
+        alert.addButton(withTitle: words.keep)
+        alert.addButton(withTitle: words.quit)
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertSecondButtonReturn { NSApp.terminate(nil) }
     }
 
     /// What acts outside the palette: the shortcut that opens it.

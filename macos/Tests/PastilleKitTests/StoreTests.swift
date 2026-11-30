@@ -25,6 +25,48 @@ func tempDir(_ name: String) -> URL {
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("state.json.unreadable").path))
 }
 
+@Test func withoutAKeyTheHistoryAndItsImagesNeverReachTheDisk() throws {
+    let dir = tempDir("nokey")
+    let store = try Store(dir: dir, key: nil)
+    #expect(!store.persists)
+    try store.saveState(#"{"items":[{"text":"private"}]}"#)
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("state.json").path))
+    let path = try store.savePNG(hash: "abc", png: Data("PNGDATA".utf8))
+    #expect(!FileManager.default.fileExists(atPath: path))
+    #expect(try store.readPNG(path: path) == Data("PNGDATA".utf8))
+    #expect(store.gcImages(keep: []) == 1)
+    #expect(throws: (any Error).self) { try store.readPNG(path: path) }
+}
+
+@Test func withoutAKeyASealedHistoryIsLeftExactlyWhereItIs() throws {
+    let dir = tempDir("nokey-sealed")
+    try Store(dir: dir, key: Data(repeating: 3, count: 32)).saveState(#"{"items":[{"text":"kept"}]}"#)
+    let before = try Data(contentsOf: dir.appendingPathComponent("state.json"))
+    let locked = try Store(dir: dir, key: nil)
+    #expect(locked.loadState() == "")
+    try locked.saveState(#"{"items":[]}"#)
+    #expect(try Data(contentsOf: dir.appendingPathComponent("state.json")) == before)
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("state.json.unreadable").path))
+    #expect(try Store(dir: dir, key: Data(repeating: 3, count: 32)).loadState() == #"{"items":[{"text":"kept"}]}"#)
+}
+
+@Test func aHistorySetAsideIsNeverReplacedByTheNextOne() throws {
+    let dir = tempDir("aside-twice")
+    try Store(dir: dir, key: Data(repeating: 3, count: 32)).saveState(#"{"first":true}"#)
+    let second = try Store(dir: dir, key: Data(repeating: 4, count: 32))
+    #expect(second.loadState() == "")
+    try second.saveState(#"{"second":true}"#)
+    #expect(try Store(dir: dir, key: Data(repeating: 5, count: 32)).loadState() == "")
+    let asides = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("state.json.unreadable") }
+    #expect(asides.count == 2)
+    let opened = asides.compactMap { name in
+        [3, 4].lazy.compactMap { byte in
+            try? Sealer(key: Data(repeating: UInt8(byte), count: 32)).open(Data(contentsOf: dir.appendingPathComponent(name)))
+        }.first.map { String(decoding: $0, as: UTF8.self) }
+    }
+    #expect(Set(opened) == [#"{"first":true}"#, #"{"second":true}"#])
+}
+
 @Test func imagesAreKeptByHashSealedAndOnlyFromTheirFolder() throws {
     let dir = tempDir("images")
     let store = try Store(dir: dir, key: Data(repeating: 5, count: 32))
