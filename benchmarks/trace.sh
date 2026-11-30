@@ -11,7 +11,8 @@ ditto "$OUT/downloads/copyq/CopyQ.app" /Applications/CopyQ.app && hdiutil detach
 codesign --force --deep --sign - /Applications/CopyQ.app
 APPLE_SIGNING_IDENTITY=- macos/scripts/build-app.sh >/dev/null
 APP=$PWD/macos/build/Pastille.app
-node benchmarks/corpus.mjs | head -1000 > "$OUT/corpus-1000.jsonl"
+node benchmarks/corpus.mjs > "$OUT/corpus.jsonl"
+head -1000 "$OUT/corpus.jsonl" > "$OUT/corpus-1000.jsonl"
 swiftc -O -o "$OUT/copier" benchmarks/copier.swift
 swiftc -O -o "$OUT/timing" benchmarks/timing.swift
 open -g -a "$APP" --args --hidden
