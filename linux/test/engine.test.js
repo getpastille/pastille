@@ -102,7 +102,7 @@ const run = async () => {
     let overlay = JSON.parse(host.view()).overlay;
     check('⌘K « Help » lists the tutorials as a list', overlay?.kind === 'help' && overlay.choices.length >= 8,
         JSON.stringify(overlay));
-    host.choose(overlay.choices.findIndex(c => c.label.includes('favorites')));
+    host.choose(overlay.choices.findIndex(c => c.label.toLowerCase().includes('favorites')));
     overlay = JSON.parse(host.view()).overlay;
     check('a tutorial is drawn as the preview sheet, with Ctrl as its modifier',
         overlay?.kind === 'preview' && overlay.keys === 'Ctrl+T' && overlay.text.includes('Ctrl+T'), JSON.stringify(overlay));

@@ -27,6 +27,8 @@ import {Store, dataDir} from './lib/store.js';
 import {Indicator, menuWords, unsealedWords} from './ui/indicator.js';
 import {Palette} from './ui/palette.js';
 
+/** How long a closed palette keeps its search texts, for a quick reopening. */
+const RELIEF_SECONDS = 3;
 const SHORTCUT_KEY = 'open-shortcut';
 /** Images shown at once at most; the rest are read again when shown. */
 const MAX_THUMBNAILS = 120;
@@ -113,8 +115,17 @@ export default class PastilleExtension extends Extension {
             settingsHooks: this._settingsHooks(),
             log,
         });
-        // A closed palette lets its images go: it costs only the history while it sleeps.
-        this._palette.connect('closed', () => this._thumbnails.clear());
+        // A closed palette lets its images go at once, and its search texts once it has stayed closed
+        // a moment (a quick reopening keeps them): it costs only the history while it sleeps.
+        this._palette.connect('closed', () => {
+            this._thumbnails.clear();
+            this._cancelRelief();
+            this._reliefId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT_IDLE, RELIEF_SECONDS, () => {
+                this._reliefId = 0;
+                if (!this._palette?.isOpen) this._host?.forgetSearches();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
 
         this._indicator = new Indicator(this.path, {
             open: () => this._toggle(),
@@ -157,7 +168,13 @@ export default class PastilleExtension extends Extension {
         log('info', `started${key ? '' : ' (no keyring: the history is not encrypted)'}`);
     }
 
+    _cancelRelief() {
+        if (this._reliefId) GLib.source_remove(this._reliefId);
+        this._reliefId = 0;
+    }
+
     _stop() {
+        this._cancelRelief();
         this._bus?.destroy();
         this._bus = null;
         this._clipboard?.stop();

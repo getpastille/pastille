@@ -19,6 +19,7 @@ const {Store} = await load('lib/store.js');
 const {Backend, pasteContent} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
 const {parseLink} = await load('lib/dbus.js');
+const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 
 let failures = 0;
 let count = 0;
@@ -169,6 +170,36 @@ test('seal: opens a file sealed by another implementation (OpenSSL), with the sa
 test('seal: the Mac app\'s test file, sealed in the Rust app\'s format, opens here too', () => {
     const plain = new Sealer(new Uint8Array(32).fill(7)).open(fixture('sealed.bin'));
     eq(new TextDecoder().decode(plain), '{"items":[],"sealed":"by the Rust format"}');
+});
+
+// ── The list's geometry ──────────────────────────────────────────────────
+
+test('list geometry: rows are placed from the count and the section titles alone', () => {
+    // Rows: 0 section, 1-3 copies, 4 section, 5-9 copies.
+    const g = new RowGeometry(10, [0, 4]);
+    eq(g.top(0), 0);
+    eq(g.top(1), SECTION_HEIGHT);
+    eq(g.top(4), SECTION_HEIGHT + 3 * ROW_HEIGHT);
+    eq(g.top(5), 2 * SECTION_HEIGHT + 3 * ROW_HEIGHT);
+    eq(g.height, 2 * SECTION_HEIGHT + 8 * ROW_HEIGHT);
+    ok(g.isSection(4) && !g.isSection(5), 'sections');
+    // Built row by row, as the list did before, the places are the same.
+    let y = 0;
+    for (let row = 0; row < 10; row++) {
+        eq(g.top(row), y, `row ${row}`);
+        y += g.heightOf(row);
+    }
+});
+
+test('list geometry: the rows in sight of ten thousand are found without visiting the others', () => {
+    const sections = [0, 3000, 7000];
+    const g = new RowGeometry(10_003, sections);
+    const [first, end] = g.visibleRange(g.top(5000), g.top(5000) + 400);
+    ok(first <= 5000 && first >= 5000 - 7, `first ${first}`);
+    ok(end >= 5010 && end <= 5000 + 11 + 7, `end ${end}`);
+    eq(g.visibleRange(0, 400)[0], 0);
+    eq(g.visibleRange(g.height - 10, g.height)[1], 10_003);
+    eq(new RowGeometry().visibleRange(0, 400), [0, 0]);
 });
 
 // ── Storage ──────────────────────────────────────────────────────────────

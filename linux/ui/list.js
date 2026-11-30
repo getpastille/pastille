@@ -1,44 +1,19 @@
 // SPDX-License-Identifier: MIT
-// The list of copies: only the rows on screen exist, so a history of thousands opens and scrolls
-// as fast as one of ten. Rows are drawn from the palette's view (ViewRow), as RowViews.swift does.
+// The list of copies: only the rows on screen exist, and only they are built by the palette's
+// code, so a history of thousands opens and scrolls as fast as one of ten. Rows are drawn from the
+// palette's view (ViewRow), as RowViews.swift does; the list asks for the others as they come in sight.
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-export const ROW_HEIGHT = 40;
-export const SECTION_HEIGHT = 26;
-/** Rows drawn above and below the visible ones, so a quick scroll shows no blank. */
-const OVERSCAN = 6;
+import {ROW_HEIGHT, SECTION_HEIGHT, RowGeometry} from './rowgeometry.js';
+
+/** Rows asked for at once when they scroll into sight. */
+const PAGE = 40;
 
 const GLYPHS = {link: 'insert-link-symbolic', code: 'utilities-terminal-symbolic', image: 'image-x-generic-symbolic',
     file: 'text-x-generic-symbolic', text: 'format-justify-left-symbolic'};
-
-/** Where each row starts, and the list's height. */
-export function layout(rows) {
-    const tops = new Array(rows.length);
-    let y = 0;
-    rows.forEach((row, i) => {
-        tops[i] = y;
-        y += row.type === 'section' ? SECTION_HEIGHT : ROW_HEIGHT;
-    });
-    return {tops, height: y};
-}
-
-/** The rows that cross [from, to), as indexes into `rows`. */
-export function visibleRange(tops, rows, from, to) {
-    let lo = 0;
-    let hi = rows.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        const bottom = tops[mid] + (rows[mid].type === 'section' ? SECTION_HEIGHT : ROW_HEIGHT);
-        if (bottom <= from) lo = mid + 1;
-        else hi = mid;
-    }
-    let end = lo;
-    while (end < rows.length && tops[end] < to) end++;
-    return [Math.max(0, lo - OVERSCAN), Math.min(rows.length, end + OVERSCAN)];
-}
 
 export const RowList = GObject.registerClass(
 class PastilleRowList extends St.ScrollView {
@@ -47,13 +22,16 @@ class PastilleRowList extends St.ScrollView {
      * @param {(index: number) => void} hooks.onHover
      * @param {(index: number, shift: boolean, ctrl: boolean) => void} hooks.onClick
      * @param {(path: string, size: number) => Gio.Icon|null} hooks.thumbnail  null while it loads
+     * @param {(from: number, count: number) => object[]} hooks.fetch  rows of the list as last computed
      */
     _init(hooks) {
         super._init({style_class: 'pastille-list', x_expand: true, y_expand: true,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC});
         this._hooks = hooks;
-        this._rows = [];
-        this._tops = [];
+        /** The rows built so far, by row. */
+        this._rows = new Map();
+        this._geometry = new RowGeometry();
+        this._focusRow = -1;
         // Only the rows on screen exist, between two spacers that stand for the others: a
         // vertical box gives every row the list's width.
         this._canvas = new St.BoxLayout({vertical: true, x_expand: true});
@@ -61,7 +39,6 @@ class PastilleRowList extends St.ScrollView {
         this._below = new St.Widget({x_expand: true});
         this._canvas.add_child(this._above);
         this._canvas.add_child(this._below);
-        this._height = 0;
         this._range = [0, 0];
         this.set_child(this._canvas);
         this._lastPointer = null;
@@ -69,29 +46,49 @@ class PastilleRowList extends St.ScrollView {
         this.vadjustment.connect('notify::page-size', () => this._fill(false));
     }
 
-    /** Shows these rows; `follow` scrolls to keep the focused one in sight (a key moved it). */
-    show(rows, follow) {
-        this._rows = rows;
-        const {tops, height} = layout(rows);
-        this._tops = tops;
-        this._height = height;
+    /**
+     * Shows a window of rows, from `from`, of a list of `count` rows whose section titles are at
+     * `sections`; `follow` scrolls to keep the focused row in sight (a key moved it).
+     */
+    show(rows, from, count, sections, focusRow, follow) {
+        this._rows = new Map(rows.map((row, i) => [from + i, row]));
+        this._geometry = new RowGeometry(count, sections);
+        this._focusRow = focusRow;
         if (follow) this._follow();
         this._fill(true);
     }
 
+    /** The rows to ask for at the next drawing: those in sight, and a page around them. */
+    wantedRows() {
+        const adj = this.vadjustment;
+        const [first, end] = this._geometry.visibleRange(adj.value, adj.value + (adj.page_size || this.height || 400));
+        const from = Math.max(0, first - PAGE / 2);
+        return [from, Math.max(end - from, 15) + PAGE];
+    }
+
+    /** A row, asked for now if it was not sent with the drawing. */
+    _row(row) {
+        if (!this._rows.has(row)) {
+            const start = Math.floor(row / PAGE) * PAGE;
+            const fetched = this._hooks.fetch(start, Math.min(PAGE, this._geometry.count - start)) ?? [];
+            for (const [i, fetchedRow] of fetched.entries()) this._rows.set(start + i, fetchedRow);
+        }
+        return this._rows.get(row);
+    }
+
     /** The focused row's image, if it has one. */
     focusedImage() {
-        return this._rows.find(r => r.type === 'item' && r.focused)?.imagePath ?? null;
+        return this._focusRow >= 0 ? this._row(this._focusRow)?.imagePath ?? null : null;
     }
 
     _follow() {
-        const i = this._rows.findIndex(r => r.type === 'item' && r.focused);
+        const i = this._focusRow;
         if (i < 0) return;
         const adj = this.vadjustment;
-        const top = this._tops[i];
+        const top = this._geometry.top(i);
         const bottom = top + ROW_HEIGHT;
         // The section title above the first row stays in sight with it.
-        const above = i > 0 && this._rows[i - 1].type === 'section' ? SECTION_HEIGHT : 0;
+        const above = i > 0 && this._geometry.isSection(i - 1) ? SECTION_HEIGHT : 0;
         if (top - above < adj.value) adj.value = Math.max(0, top - above);
         else if (bottom > adj.value + adj.page_size) adj.value = bottom - adj.page_size;
     }
@@ -100,19 +97,20 @@ class PastilleRowList extends St.ScrollView {
     _fill(again) {
         const adj = this.vadjustment;
         const page = adj.page_size || this.height || 400;
-        const [from, to] = visibleRange(this._tops, this._rows, adj.value, adj.value + page);
+        const g = this._geometry;
+        const [from, to] = g.visibleRange(adj.value, adj.value + page);
         if (!again && from === this._range[0] && to === this._range[1]) return;
         this._range = [from, to];
         for (const child of this._canvas.get_children()) {
             if (child !== this._above && child !== this._below) child.destroy();
         }
-        const rowHeight = i => this._rows[i].type === 'section' ? SECTION_HEIGHT : ROW_HEIGHT;
-        const top = from < this._rows.length ? this._tops[from] ?? 0 : this._height;
-        const bottom = to > 0 ? this._tops[to - 1] + rowHeight(to - 1) : 0;
+        const top = from < g.count ? g.top(from) : g.height;
+        const bottom = to > 0 ? g.top(to) : 0;
         this._above.set_height(top);
-        this._below.set_height(Math.max(0, this._height - Math.max(bottom, top)));
+        this._below.set_height(Math.max(0, g.height - Math.max(bottom, top)));
         for (let i = from; i < to; i++) {
-            const row = this._rows[i];
+            const row = this._row(i);
+            if (!row) continue;
             this._canvas.insert_child_below(row.type === 'section' ? this._section(row) : this._item(row), this._below);
         }
     }

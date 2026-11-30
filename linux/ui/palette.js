@@ -72,6 +72,7 @@ export const Palette = GObject.registerClass({
         this._list = new RowList({
             onHover: i => this.call(() => this._host.hover(i)),
             onClick: (i, shift, ctrl) => this.call(() => this._host.click(i, shift, ctrl)),
+            fetch: (from, count) => this.call(() => JSON.parse(this._host.rows(from, count))) ?? [],
             thumbnail,
         });
         this._empty = new St.Label({style_class: 'pastille-empty', x_align: Clutter.ActorAlign.CENTER,
@@ -180,7 +181,8 @@ export const Palette = GObject.registerClass({
 
     render() {
         if (!this.isOpen) return;
-        const vm = this.call(() => JSON.parse(this._host.view()));
+        const [from, count] = this._list.wantedRows();
+        const vm = this.call(() => JSON.parse(this._host.view(from, count)));
         if (!vm) return;
         this._drawing = true;
         try {
@@ -192,7 +194,7 @@ export const Palette = GObject.registerClass({
         this._drawChips(vm.chips);
         this._drawTabs(vm.tabs, vm.tab);
         this._drawBoard(vm.board);
-        this._list.show(vm.rows, this._followFocus);
+        this._list.show(vm.rows, vm.rowsFrom, vm.rowCount, vm.sectionRows, vm.focusRow, this._followFocus);
         this._followFocus = false;
         this._empty.visible = Boolean(vm.empty) && !vm.overlay;
         this._empty.text = vm.empty ? `${vm.empty.title}\n${vm.empty.text}` : '';
