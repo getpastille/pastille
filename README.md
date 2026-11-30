@@ -155,6 +155,7 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 Download `Pastille_<version>_universal.dmg` from the
 [latest release](https://github.com/perloudo/pastille/releases/latest) (Apple silicon and Intel,
 macOS 12 or later), open it and drag Pastille to Applications.
+It lives in the menu bar, as a small badge: a clip holding a round pastille.
 
 > [!IMPORTANT]
 > The build is not notarised, so the first time macOS refuses to open it. Open System Settings →
