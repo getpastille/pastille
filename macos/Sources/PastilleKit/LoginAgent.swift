@@ -49,8 +49,14 @@ public enum LoginAgent {
         """
     }
 
+    /// The agent has a single name: only the released app may write or remove it, never a
+    /// development or benchmark build running beside it.
+    public static func manages(bundle: String?) -> Bool { bundle == ownBundle }
+
     /// Writes or removes the LaunchAgent; only an installed app (inside a .app) registers itself.
-    public static func apply(enabled: Bool, executable: String = Bundle.main.executablePath ?? "") throws {
+    public static func apply(enabled: Bool, executable: String = Bundle.main.executablePath ?? "",
+                             bundle: String? = Bundle.main.bundleIdentifier) throws {
+        guard manages(bundle: bundle) else { return }
         let fm = FileManager.default
         guard enabled else {
             if fm.fileExists(atPath: plistURL.path) { try fm.removeItem(at: plistURL) }

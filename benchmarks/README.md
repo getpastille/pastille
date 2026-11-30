@@ -85,6 +85,34 @@ benchmarks/measure.sh
 Your terminal needs the Accessibility permission (the scripts press the apps' shortcuts). While the
 copier runs, do not copy anything yourself.
 
+## Results — 1 December 2026
+
+Same MacBook Air M1, the same 1,000 copies. Pastille built from `main` after the performance work
+(production build, signed, with its update checker); Maccy 2.8.0, Clipy 1.4.2, CopyQ 17.0.0 kept the
+histories of the first run. Only what was missing or had changed was measured. Raw data:
+[`results/2026-12-01-macbook-air-m1.tsv`](results/2026-12-01-macbook-air-m1.tsv).
+
+| p50 / p95 | Pastille | Maccy | Clipy | CopyQ |
+|---|---|---|---|---|
+| Startup (menu bar item through accessibility) | 220 / 388 ms | 741 / 912 ms | 903 / 1,047 ms | not measured ¹ |
+| Palette opening | 90 / 106 ms | (81 / 89 ms on 30 Nov) | (104 / 122 ms) | (155 / 166 ms) |
+| Search "185", "350", "571" (from the screen) | 86, 61, 93 ms | 497, 517, 529 ms | no search field | 37, 46, 36 ms |
+| Memory after 20 openings and the searches | 36 MB | (99 MB) | (40 MB) | (85 MB) |
+| CPU at rest · network | 0.02 % · none | | | |
+| Disk · app | 2.4 MB · 5.7 MB | | | |
+
+¹ CopyQ runs a helper process of the same name; the run asked it, and it never answers. The tool now
+asks every process of the name, and startup becomes "the app's event loop answers" for every app.
+
+Pastille's memory at rest in this run (35 MB) is left out: Pastille shows its palette at launch and the
+run measured it open. In a development build with the palette closed it takes 15 MB with 1,000 copies
+and 19 MB with 9,900; `measure.sh` now closes every window first. A complete rerun of all four apps on
+one machine is running in CI (`.github/workflows/benchmark.yml`); its results replace these.
+
+The search times end when the list under the search field stops changing on screen, captured about
+every 9 ms: they include drawing, and Pastille's 61–93 ms against its 2–10 ms of searching in the
+script point at its drawing, being looked into.
+
 ## Results — 30 November 2026
 
 MacBook Air M1, 16 GB, macOS 26.5, on mains power. Pastille 0.6.1, Maccy 2.8.0, Clipy 1.4.2, CopyQ 17.0.0.
