@@ -42,7 +42,8 @@ func paletteOpenBench(count: Int) throws {
     palette.debugRender()
     #expect(try host.view().rows.count >= count)
 
-    report(count, "view(): JS rows + JSON + decode", try milliseconds(30) { _ = try host.view() })
+    report(count, "view(): every row", try milliseconds(30) { _ = try host.view() })
+    report(count, "view(rows:): the rows on screen", try milliseconds(30) { _ = try host.view(rows: 0..<55) })
     report(count, "warm opening (opened + render)", milliseconds(30) {
         host.emit("opened", ["at": (Date().timeIntervalSince1970 * 1000).rounded()])
         palette.debugRender()

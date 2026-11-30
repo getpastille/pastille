@@ -10,6 +10,7 @@ import {routeKey, type Where} from './routing';
 import {excludeApp, isApp, median, normalizeSettings} from './settings';
 import {start} from './startup';
 import type {Tab} from './types';
+import {rows, type RowWindow} from './rowlist';
 import {viewModel} from './viewmodel';
 
 /** What the native side provides: a way to be told the palette changed. */
@@ -31,6 +32,12 @@ function schedule(): void {
     });
 }
 
+/** A window of rows, when the native side gave a valid one. */
+function rowWindow(from?: number, count?: number): RowWindow | undefined {
+    return Number.isInteger(from) && Number.isInteger(count) && (from as number) >= 0 && (count as number) >= 0
+        ? {from: from as number, count: count as number} : undefined;
+}
+
 /**
  * Every call from the native side starts from the list as it is now: the web interface recomputes
  * it before each drawing, the native side may act before drawing.
@@ -38,10 +45,15 @@ function schedule(): void {
 export const host = {
     start: () => start(p, schedule, schedule),
 
-    /** The palette as plain data, freshly computed. */
-    view(): string {
+    /** The palette as plain data, freshly computed; with `from` and `count`, only those rows of the list. */
+    view(from?: number, count?: number): string {
         p.refresh();
-        return JSON.stringify(viewModel(p));
+        return JSON.stringify(viewModel(p, rowWindow(from, count)));
+    },
+
+    /** Rows `from` to `from + count` of the list as it was last computed, for a list being scrolled. */
+    rows(from: number, count: number): string {
+        return JSON.stringify(rows(p, rowWindow(from, count) ?? {from: 0, count: 0}).rows);
     },
 
     /** True when the key was the palette's; false lets the field it was typed in have it. */

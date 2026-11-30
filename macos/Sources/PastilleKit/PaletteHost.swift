@@ -133,9 +133,19 @@ public final class PaletteHost {
         JSGarbageCollect(context.jsGlobalContextRef)
     }
 
-    public func view() throws -> ViewModel {
-        guard let json = call("view")?.toString(), lastError == nil else { throw HostError.script(lastError ?? "no view") }
+    /// The palette as the script computes it now; with `rows`, only that window of the list.
+    public func view(rows window: Range<Int>? = nil) throws -> ViewModel {
+        let value = window.map { call("view", $0.lowerBound, $0.count) } ?? call("view")
+        guard let json = value?.toString(), lastError == nil else { throw HostError.script(lastError ?? "no view") }
         return try JSONDecoder().decode(ViewModel.self, from: Data(json.utf8))
+    }
+
+    /// Rows of the list as last computed, for a list being scrolled.
+    public func rows(_ window: Range<Int>) throws -> [ViewRow] {
+        guard let json = call("rows", window.lowerBound, window.count)?.toString(), lastError == nil else {
+            throw HostError.script(lastError ?? "no rows")
+        }
+        return try JSONDecoder().decode([ViewRow].self, from: Data(json.utf8))
     }
 
     /// True when the key was the palette's.
