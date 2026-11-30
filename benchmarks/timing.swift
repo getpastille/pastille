@@ -101,10 +101,12 @@ case "startup" where args.count == 3:
             return proc_name(pid, &buffer, UInt32(buffer.count)) > 0 && String(cString: buffer) == name
         }
     }
+    // Ready: the app's event loop answers (its role, asked through accessibility). The same signal for
+    // every app, AppKit or Qt; macOS 26 draws menu bar items itself, so they cannot tell.
     let hasMenuBarItem = { () -> Bool in
         guard let pid = pidOf() else { return false }
-        var extras: CFTypeRef?
-        return AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), "AXExtrasMenuBar" as CFString, &extras) == .success
+        var role: CFTypeRef?
+        return AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXRoleAttribute as CFString, &role) == .success
     }
     guard pidOf() == nil else { fail("\(name) is already running") }
     let start = DispatchTime.now()
@@ -112,7 +114,7 @@ case "startup" where args.count == 3:
     launcher.executableURL = URL(fileURLWithPath: "/usr/bin/open")
     launcher.arguments = ["-g", "-a", args[2]]
     do { try launcher.run() } catch { fail("cannot launch \(args[2])") }
-    guard let ms = wait(since: start, until: hasMenuBarItem) else { fail("no menu bar item within \(timeout) s") }
+    guard let ms = wait(since: start, until: hasMenuBarItem) else { fail("no answer within \(timeout) s") }
     print(String(format: "%.1f", ms))
 case "palette" where args.count == 4:
     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: args[2]).first else { fail("\(args[2]) is not running") }
