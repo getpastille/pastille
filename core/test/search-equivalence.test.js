@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {editDistance, normalize, rankByUse, search} from '../src/search.js';
+import {editDistance, forgetSearchTexts, normalize, prepareSearch, rankByUse, search} from '../src/search.js';
 
 // The search before it was made fast, kept as the reference: the fast search must find exactly
 // the same copies, in the same order, for every query.
@@ -114,4 +114,15 @@ test('ranking by use gives the same order as sorting every copy by its score', (
         }));
         assert.deepEqual(rankByUse(items, now).map(i => i.id), reference(items).map(i => i.id), `round ${round}`);
     }
+});
+
+test('preparing the search a slice at a time changes no result, and stops after each slice', () => {
+    forgetSearchTexts();
+    const items = corpus(3000);
+    const step = prepareSearch(items);
+    let slices = 0;
+    while (step(0)) slices++;
+    assert.ok(slices > 10, `${slices} slices: a slice of 0 ms stops after one batch`);
+    for (const query of queries())
+        assert.deepEqual(search(items, query).map(i => i.id), referenceSearch(items, query).map(i => i.id), `query ${JSON.stringify(query)}`);
 });

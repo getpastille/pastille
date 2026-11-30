@@ -118,7 +118,8 @@ export function findItems(items, text, now = Date.now()) {
     const known = found.get(items);
     if (known && known.text === text && known.minute === minute) return known.result;
     const q = parseQuery(text, now);
-    const result = search(items.filter(i => matchesQuery(i, q)), q.words);
+    const filtered = q.app || q.kind || q.from !== null;
+    const result = search(filtered ? items.filter(i => matchesQuery(i, q)) : items, q.words);
     found.set(items, {text, minute, result});
     return result;
 }

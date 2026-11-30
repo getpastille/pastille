@@ -19,7 +19,22 @@ export interface Query {
     now?: number;
 }
 
-const asEntries = (items: Item[]): Entry[] => items.map((item): Entry => ({type: 'item', item}));
+// An entry never changes: each copy keeps its own, so that a key typed does not make thousands again.
+let entryOf = new WeakMap<Item, Entry>();
+
+const asEntries = (items: Item[]): Entry[] => items.map(item => {
+    let entry = entryOf.get(item);
+    if (!entry) {
+        entry = {type: 'item', item};
+        entryOf.set(item, entry);
+    }
+    return entry;
+});
+
+/** Lets the entries go with the search texts, for a palette that stays closed. */
+export function forgetEntries(): void {
+    entryOf = new WeakMap();
+}
 
 /** How many pastes make a copy worth a favourite. */
 export const SUGGEST_AFTER = 3;
@@ -39,7 +54,8 @@ export function historySections(items: Item[], q: Query, favourites: Item[] = []
     if (q.text.trim()) {
         const favoured = findItems(favourites, q.text, now);
         const hashes = new Set(favoured.map(i => i.hash));
-        const found = rankByUse(findItems(items, q.text, now), now).filter(i => !hashes.has(i.hash));
+        const ranked = rankByUse(findItems(items, q.text, now), now);
+        const found = hashes.size ? ranked.filter(i => !hashes.has(i.hash)) : ranked;
         return [
             ...(favoured.length ? [{key: 'favourites' as const, count: favoured.length, entries: asEntries(favoured)}] : []),
             ...(found.length ? [{key: 'results' as const, count: found.length, entries: asEntries(found)}] : []),
@@ -60,7 +76,7 @@ export function plainSection(items: Item[], text: string, now = Date.now()): Sec
     return found.length ? [{key: 'plain', count: found.length, entries: asEntries(found)}] : [];
 }
 
-export const flatten = (sections: Section[]): Entry[] => sections.flatMap(s => s.entries);
+export const flatten = (sections: Section[]): Entry[] => sections.length === 1 ? sections[0].entries : sections.flatMap(s => s.entries);
 
 /** The copy an entry stands for, as a list (none for no entry). */
 export const itemsOf = (entry: Entry | undefined): Item[] => entry ? [entry.item] : [];

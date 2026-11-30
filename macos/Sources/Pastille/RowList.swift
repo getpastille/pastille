@@ -14,7 +14,7 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private var rowCount = 0
     private var sectionRows: Set<Int> = []
     /// Rows of the list as the palette's script last computed it, for rows scrolled into sight.
-    var fetch: (Range<Int>) -> [ViewRow] = { _ in [] }
+    var rowsAt: (Range<Int>) -> [ViewRow] = { _ in [] }
     private static let page = 40
     var onHover: (Int, NSView) -> Void = { _, _ in }
     var onClick: (Int, Bool, Bool) -> Void = { _, _, _ in }
@@ -83,7 +83,7 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         guard row >= 0, row < rowCount else { return nil }
         if let built = rows[row] { return built }
         let start = row / RowList.page * RowList.page
-        for (offset, fetched) in fetch(start..<min(rowCount, start + RowList.page)).enumerated() { rows[start + offset] = fetched }
+        for (offset, fetched) in rowsAt(start..<min(rowCount, start + RowList.page)).enumerated() { rows[start + offset] = fetched }
         return rows[row]
     }
 

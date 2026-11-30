@@ -22,7 +22,7 @@ class PastilleRowList extends St.ScrollView {
      * @param {(index: number) => void} hooks.onHover
      * @param {(index: number, shift: boolean, ctrl: boolean) => void} hooks.onClick
      * @param {(path: string, size: number) => Gio.Icon|null} hooks.thumbnail  null while it loads
-     * @param {(from: number, count: number) => object[]} hooks.fetch  rows of the list as last computed
+     * @param {(from: number, count: number) => object[]} hooks.rowsAt  rows of the list as last computed
      */
     _init(hooks) {
         super._init({style_class: 'pastille-list', x_expand: true, y_expand: true,
@@ -70,7 +70,7 @@ class PastilleRowList extends St.ScrollView {
     _row(row) {
         if (!this._rows.has(row)) {
             const start = Math.floor(row / PAGE) * PAGE;
-            const fetched = this._hooks.fetch(start, Math.min(PAGE, this._geometry.count - start)) ?? [];
+            const fetched = this._hooks.rowsAt(start, Math.min(PAGE, this._geometry.count - start)) ?? [];
             for (const [i, fetchedRow] of fetched.entries()) this._rows.set(start + i, fetchedRow);
         }
         return this._rows.get(row);

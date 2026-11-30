@@ -8,7 +8,11 @@ const FUZZY_MIN_LENGTH = 5;
  * @param {string} s
  * @returns {string}
  */
+const NOT_ASCII = /[\u0080-\uffff]/;
+
 export function normalize(s) {
+    // Most copies are plain ASCII: they have no accent to take off.
+    if (!NOT_ASCII.test(s)) return s.toLowerCase();
     return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
@@ -40,13 +44,31 @@ let haystacks = new WeakMap();
 // matter, then as copies arrive; a word of a copy deleted since may stay, and then finds nothing.
 const vocabulary = new Set();
 let inVocabulary = new WeakSet();
-const WORD_BREAK = /[^\p{L}\p{N}]+/u;
+
+// The words long enough to be one typo away from a typed word (four letters or more), taken from a
+// search text, which has no capital: a regular expression finds them faster than a loop over the
+// characters (measured in JavaScriptCore), and plain ASCII text needs no Unicode classes.
+const LONG_WORDS_ASCII = /[a-z0-9]{4,}/g;
+const LONG_WORDS = /[\p{L}\p{N}]{4,}/gu;
+
+/** Adds the words of `text` long enough to be one typo away from a typed word. */
+function addWords(text) {
+    const words = text.match(NOT_ASCII.test(text) ? LONG_WORDS : LONG_WORDS_ASCII);
+    if (words) for (const word of words) vocabulary.add(word);
+}
+
+// Words of copies deleted since stay in the vocabulary; past this many, it starts again from the copies.
+const VOCABULARY_LIMIT = 200_000;
 
 function addToVocabulary(items) {
+    if (vocabulary.size > VOCABULARY_LIMIT) {
+        vocabulary.clear();
+        inVocabulary = new WeakSet();
+    }
     for (const item of items) {
         if (inVocabulary.has(item)) continue;
         inVocabulary.add(item);
-        for (const token of haystackOf(item).split(WORD_BREAK)) if (token.length >= FUZZY_MIN_LENGTH - 1) vocabulary.add(token);
+        addWords(haystackOf(item));
     }
 }
 
@@ -66,17 +88,19 @@ function haystackOf(item) {
     return text;
 }
 
-/** Lets the copies' search texts go, for a palette that stays closed: they come back at the next search. */
+/**
+ * Lets the copies' search texts go, for a palette that stays closed: they come back at the next
+ * search. The vocabulary stays: far smaller, it spares the next typo going through every copy again.
+ */
 export function forgetSearchTexts() {
     haystacks = new WeakMap();
-    vocabulary.clear();
-    inVocabulary = new WeakSet();
-    nearWords.clear();
     last = null;
 }
 
 const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-const LETTER = '[\\p{L}\\p{N}]';
+// The patterns are tested on words of the vocabulary, made of letters and digits only: any
+// character there is a letter or a digit, and a pattern without Unicode classes compiles at once.
+const LETTER = '.';
 
 /**
  * Every word one typo away from `word` (one letter changed, added, removed, or two neighbours
@@ -132,6 +156,34 @@ function matchWord(word, text) {
     if (word.length < FUZZY_MIN_LENGTH)
         return -1;
     return nearWordsOf(word).some(near => holdsWord(text, near)) ? 1 : -1;
+}
+
+/**
+ * Prepares the search of `items` a little at a time, while the person has not typed yet: each call
+ * works for about `budgetMs` and says whether there is more to do. A search that comes first simply
+ * prepares what it needs itself, as before.
+ * @param {Array<object>} items
+ * @returns {(budgetMs?: number) => boolean}
+ */
+export function prepareSearch(items) {
+    let at = 0;
+    return (budgetMs = 8) => {
+        const end = Date.now() + budgetMs;
+        if (vocabulary.size > VOCABULARY_LIMIT) {
+            vocabulary.clear();
+            inVocabulary = new WeakSet();
+        }
+        while (at < items.length) {
+            const item = items[at++];
+            const text = haystackOf(item);
+            if (!inVocabulary.has(item)) {
+                inVocabulary.add(item);
+                addWords(text);
+            }
+            if (at % 64 === 0 && Date.now() >= end) break;
+        }
+        return at < items.length;
+    };
 }
 
 let last = null;

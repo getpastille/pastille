@@ -12,6 +12,7 @@ import {start} from './startup';
 import type {Tab} from './types';
 import {forgetSearches} from '@pastille/core/query';
 
+import {forgetEntries} from './entries';
 import {rows, type RowWindow} from './rowlist';
 import {viewModel} from './viewmodel';
 
@@ -56,6 +57,7 @@ export const host = {
     /** The palette was let go: its search texts go too, so that a closed palette costs only the history. */
     forgetSearches(): void {
         forgetSearches();
+        forgetEntries();
     },
 
     /** Rows `from` to `from + count` of the list as it was last computed, for a list being scrolled. */

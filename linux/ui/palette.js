@@ -72,7 +72,7 @@ export const Palette = GObject.registerClass({
         this._list = new RowList({
             onHover: i => this.call(() => this._host.hover(i)),
             onClick: (i, shift, ctrl) => this.call(() => this._host.click(i, shift, ctrl)),
-            fetch: (from, count) => this.call(() => JSON.parse(this._host.rows(from, count))) ?? [],
+            rowsAt: (from, count) => this.call(() => JSON.parse(this._host.rows(from, count))) ?? [],
             thumbnail,
         });
         this._empty = new St.Label({style_class: 'pastille-empty', x_align: Clutter.ActorAlign.CENTER,
