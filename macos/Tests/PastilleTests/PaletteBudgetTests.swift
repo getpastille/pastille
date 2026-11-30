@@ -74,7 +74,8 @@ private func p95Milliseconds(_ runs: Int = 20, pause: Double = 0, _ work: () -> 
     var slowestTyping = 0.0
     for query in ["m", "me", "mee", "meeting", "meetng", "git checkout"] {
         // Keys come at least 50 ms apart: the event loop runs in between, as it does for a person.
-        let typing = p95Milliseconds(10, pause: 0.05) {
+        // Twenty keys, so that the p95 is a p95 and not the single slowest key.
+        let typing = p95Milliseconds(20, pause: 0.05) {
             typed += 1
             host.setQuery(typed % 2 == 0 ? query : query + " ")
             palette.debugRender()
