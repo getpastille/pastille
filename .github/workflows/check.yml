@@ -6,10 +6,8 @@ name: Check
 #   linux  — the GNOME extension's logic and the palette's bundle in GJS
 #   macos  — the Mac app's tests in Swift, with the budgets of opening (≤ 75 ms) and typing (≤ 50 ms)
 # The GNOME Shell session test (linux/test/shell.sh) needs systemd-logind: it stays with its script.
-# The budgets hold on a MacBook Air M1; shared CI runners are slower, so they get twice the time.
-
-env:
-  PASTILLE_BUDGET_SCALE: 2
+# The budgets are in milliseconds of a MacBook Air M1: each test times a fixed calibration work
+# (benchmarks/calibration.js) and gives a slower runner as much more time as that work takes it.
 
 on:
   pull_request:

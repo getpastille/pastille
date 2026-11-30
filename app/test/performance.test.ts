@@ -1,5 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {runInThisContext} from 'node:vm';
 
 import {findItems, forgetSearches} from '@pastille/core/query';
 import {rankByUse} from '@pastille/core/search';
@@ -16,8 +19,14 @@ import type {Item} from '../src/types.ts';
 // not for a slower search.
 
 const COPIES = 10_000;
-/** The budgets hold on the reference machine; a slower one (a CI runner) sets PASTILLE_BUDGET_SCALE. */
-const SCALE = Number(process.env.PASTILLE_BUDGET_SCALE) || 1;
+/**
+ * The budgets are in milliseconds of the reference machine, a MacBook Air M1, where the calibration
+ * work (benchmarks/calibration.js) takes 16 ms in Node: a slower machine, a CI runner, gets as much
+ * more time as that same work takes it, and a faster one no less.
+ */
+const REFERENCE_CALIBRATION_MS = 16;
+const SCALE = Math.max(1, runInThisContext(readFileSync(join(import.meta.dirname, '../../benchmarks/calibration.js'), 'utf8')) /
+    REFERENCE_CALIBRATION_MS);
 const SEARCH_BUDGET_MS = 50 * SCALE;
 const ROWS_BUDGET_MS = 5 * SCALE;
 const RUNS = 15;

@@ -53,8 +53,9 @@ Times are reported as median (p50) and p95, never as a mean: what people live wi
 ## Budgets checked at every change
 
 Pastille 1.0's budgets are tests: a change that breaks one fails the Check workflow. They hold on the
-reference machine, a MacBook Air M1 (16 GB, macOS 26); CI runners are slower and get twice the time
-(`PASTILLE_BUDGET_SCALE=2` in `.github/workflows/check.yml`).
+reference machine, a MacBook Air M1 (16 GB, macOS 26). Each budget test first times a fixed piece of
+work (`calibration.js`: 60 ms in JavaScriptCore, 16 ms in Node on the M1) and gives a slower machine,
+such as a CI runner, as much more time as that work takes it there; a faster machine gets no less.
 
 | Budget | Where | Measured on the M1 |
 |---|---|---|

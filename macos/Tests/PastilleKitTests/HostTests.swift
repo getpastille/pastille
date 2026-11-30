@@ -362,3 +362,17 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
 @Test func javaScriptCoreStillCollectsSynchronously() {
     #expect(PaletteHost.synchronousCollection != nil)
 }
+
+/// A host let go stops its script's timers: a later test (or palette) must not run its code.
+@MainActor @Test func aHostLetGoStopsItsTimers() throws {
+    let backend = FakeBackend()
+    var host: PaletteHost? = try startedHost(backend)
+    settle()
+    weak var gone = host
+    host = nil
+    settle(0.2)
+    #expect(gone == nil, "nothing keeps the host alive")
+    let saves = backend.asked.count
+    settle(0.5)
+    #expect(backend.asked.count == saves, "no timer of the host ran after it was let go")
+}

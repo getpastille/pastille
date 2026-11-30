@@ -92,6 +92,12 @@ public final class PaletteHost {
         }
     }
 
+    /// A host let go stops its script's timers: otherwise they would keep running its code (the
+    /// retention every few minutes, the search being prepared) for nobody.
+    deinit {
+        timers.values.forEach { $0.invalidate() }
+    }
+
     private func schedule(_ fn: JSValue, ms: Double, repeats: Bool) -> Int {
         let id = nextTimer
         nextTimer += 1

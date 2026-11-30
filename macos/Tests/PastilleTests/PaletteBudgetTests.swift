@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import JavaScriptCore
 import Testing
 @testable import Pastille
 @testable import PastilleKit
@@ -11,8 +12,17 @@ import Testing
 // in the app itself (benchmarks/measure.sh): this test process keeps what a real app gives back.
 
 private let copies = 10_000
-/// The budgets hold on the reference machine; a slower one (a CI runner) sets PASTILLE_BUDGET_SCALE.
-private let scale = Double(ProcessInfo.processInfo.environment["PASTILLE_BUDGET_SCALE"] ?? "") ?? 1
+/// The budgets are in milliseconds of the reference machine, a MacBook Air M1, where the calibration
+/// work (benchmarks/calibration.js) takes 60 ms in JavaScriptCore: a slower machine, a CI runner, gets
+/// as much more time as that same work takes it, and a faster one no less.
+private let referenceCalibrationMs = 60.0
+private let scale: Double = {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("benchmarks/calibration.js")
+    guard let script = try? String(contentsOf: url, encoding: .utf8),
+          let measured = JSContext()?.evaluateScript(script)?.toDouble(), measured.isFinite, measured > 0 else { return 1 }
+    return max(1, measured / referenceCalibrationMs)
+}()
 private let openingBudgetMs = 75.0 * scale
 private let typingBudgetMs = 50.0 * scale
 
@@ -30,6 +40,8 @@ private func p95Milliseconds(_ runs: Int = 20, pause: Double = 0, _ work: () -> 
 }
 
 @MainActor @Test func tenThousandCopiesOpenAndTypeWithinBudget() throws {
+    // Calibrated first, apart from what is timed.
+    let scale = scale
     _ = NSApplication.shared
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pastille-budget-\(UUID().uuidString)")
     try realisticHistory(in: dir, count: copies)
@@ -71,5 +83,6 @@ private func p95Milliseconds(_ runs: Int = 20, pause: Double = 0, _ work: () -> 
         #expect(typing <= typingBudgetMs, "typing \"\(query)\" takes \(typing) ms at p95")
     }
 
-    print(String(format: "budgets: opening %.1f ms, cold opening %.1f ms, slowest typing %.1f ms (p95)", opening, cold, slowestTyping))
+    print(String(format: "budgets (×%.1f for this machine): opening %.1f ms, cold opening %.1f ms, slowest typing %.1f ms (p95)",
+                 scale, opening, cold, slowestTyping))
 }
