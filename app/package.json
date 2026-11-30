@@ -5,18 +5,15 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "tauri": "tauri",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@pastille/core": "*",
-    "@tauri-apps/api": "^2.12.1"
+    "@pastille/core": "*"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.1",
     "typescript": "^5.9.3",
     "vite": "^7.1.12"
-  }
+  },
+  "description": "The palette's code, without a screen (host.ts), shared by the native apps; and the same palette in the DOM, the end-to-end tests' bench"
 }

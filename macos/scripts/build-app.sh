@@ -12,7 +12,7 @@ BUILD=build
 if $DEV; then ID=io.github.perloudo.pastille-dev NAME="Pastille Dev" SCHEME=pastille-dev
 else ID=io.github.perloudo.pastille NAME=Pastille SCHEME=pastille; fi
 APP="$BUILD/$NAME.app"
-VERSION=$(node -p "require('$ROOT/app/src-tauri/tauri.conf.json').version")
+VERSION=$(node -p "require('$ROOT/package.json').version")
 # Updates (Sparkle): the latest release's feed, and the key its archives are signed with.
 FEED=https://github.com/perloudo/pastille/releases/latest/download/appcast.xml
 ED_KEY=$(cat scripts/sparkle-public-key.txt)
@@ -30,8 +30,7 @@ lipo -create .build/arm64-apple-macosx/release/Pastille .build/x86_64-apple-maco
 cp "$BUILD/engine.js" "$APP/Contents/Resources/"
 # The framework's macOS slice is already universal; ditto keeps its symbolic links.
 ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
-cp "$ROOT/app/src-tauri/icons/icon.icns" "$APP/Contents/Resources/AppIcon.icns"
-cp "$ROOT/app/src-tauri/icons/tray.png" "$ROOT/app/src-tauri/icons/tray-check.png" "$APP/Contents/Resources/"
+cp Resources/AppIcon.icns Resources/tray.png Resources/tray-check.png "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

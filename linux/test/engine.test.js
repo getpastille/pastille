@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: MIT
+// The palette's bundle for GNOME Shell, run by plain GJS with a fake backend: it starts, takes
+// the copies that waited, draws them, and a key press pastes. Run by linux/test/run.sh.
+//   gjs -m linux/test/engine.test.js <engine.js>
+
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+import System from 'system';
+
+import {makeSandbox} from '../lib/sandbox.js';
+
+const [enginePath] = ARGV;
+if (!enginePath) throw new Error('usage: engine.test.js <engine.js>');
+const {createEngine} = await import(Gio.File.new_for_path(enginePath).get_uri());
+
+let failures = 0;
+const check = (name, ok, detail = '') => {
+    print(`${ok ? 'ok' : 'not ok'} - ${name}${ok || !detail ? '' : `: ${detail}`}`);
+    if (!ok) failures++;
+};
+
+const called = [];
+const inbox = [
+    {kind: 'text', text: 'first copy', hash: 'h1', copiedAt: Date.now() - 2000},
+    {kind: 'text', text: 'https://example.org/page?utm_source=x', hash: 'h2', copiedAt: Date.now() - 1000},
+];
+const settings = {lang: 'en', openShortcut: 'Ctrl+P', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
+    hideSecrets: true, excludedApps: [], openAtLogin: true, pausedUntil: 0};
+let saved = '';
+const answers = {
+    load_settings: () => settings,
+    open_shortcut: () => settings.openShortcut,
+    ocr_engine: () => 'none',
+    title_engine: () => false,
+    load_state: () => saved,
+    save_state: args => { saved = args.json; return null; },
+    take_clips: () => inbox.splice(0),
+    ready: () => null,
+    accessibility_status: () => true,
+    target_app: () => null,
+    paste: () => null,
+    hide_window: () => null,
+    tray_state: () => null,
+};
+let redraws = 0;
+const logs = [];
+const {sandbox, dispose} = makeSandbox({
+    invoke: async (command, args) => {
+        called.push({command, args});
+        const answer = answers[command];
+        if (!answer) throw new Error(`fake backend: unknown command ${command}`);
+        return answer(args);
+    },
+    redraw: () => { redraws++; },
+    log: (level, message) => logs.push(`${level}: ${message}`),
+});
+
+check('the shell global is left alone', typeof globalThis.navigator === 'undefined' && typeof globalThis.document === 'undefined');
+
+const host = createEngine(sandbox);
+check('the bundle gives PastilleHost', typeof host?.view === 'function' && typeof host?.emit === 'function');
+check('the engine did not touch the real global', typeof globalThis.URL === 'undefined' && typeof globalThis.navigator === 'undefined');
+
+const loop = GLib.MainLoop.new(null, false);
+const wait = (ms) => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { resolve(); return GLib.SOURCE_REMOVE; }));
+
+const run = async () => {
+    host.start();
+    for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
+    check('start() reaches ready', called.some(c => c.command === 'ready'), JSON.stringify(called.map(c => c.command)));
+
+    const view = JSON.parse(host.view());
+    const items = view.rows.filter(r => r.type === 'item');
+    check('the waiting copies are drawn, newest first', items.length === 2 && items[0].title.includes('example.org'),
+        JSON.stringify(items.map(r => r.title)));
+    check('Linux names its modifier Ctrl', view.actionsKeys === 'Ctrl+K', view.actionsKeys);
+    check('the palette asked to be drawn', redraws > 0);
+
+    host.emit('clips', '');
+    inbox.push({kind: 'text', text: 'third copy', hash: 'h3', copiedAt: Date.now()});
+    host.emit('clips', '');
+    await wait(50);
+    const after = JSON.parse(host.view()).rows.filter(r => r.type === 'item');
+    check('a copy announced by an event comes in', after.length === 3 && after[0].title === 'third copy',
+        JSON.stringify(after.map(r => r.title)));
+
+    const press = {key: 'Enter', meta: false, ctrl: false, alt: false, shift: false};
+    const where = {typingElsewhere: false, queryTextSelected: false, queryAllSelected: false};
+    check('Enter belongs to the palette', host.key(press, where) === true);
+    await wait(50);
+    const paste = called.find(c => c.command === 'paste');
+    check('Enter pastes the focused copy', paste?.args?.clip?.text === 'third copy', JSON.stringify(paste));
+
+    const link = JSON.parse(host.view()).rows.find(r => r.type === 'item' && r.title.includes('example.org'));
+    host.click(link.index, false, false);
+    await wait(50);
+    const pasted = called.filter(c => c.command === 'paste').at(-1)?.args?.clip?.text;
+    check('a pasted link loses its tracking (URL polyfill)', pasted === 'https://example.org/page', pasted);
+
+    await wait(1100);
+    check('the history was saved', saved.includes('third copy'));
+    check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
+};
+
+run().catch(e => { check('no exception', false, e?.stack ?? String(e)); }).finally(() => {
+    dispose();
+    loop.quit();
+});
+await loop.runAsync();
+print(failures ? `# ${failures} failed` : '# all passed');
+System.exit(failures ? 1 : 0);

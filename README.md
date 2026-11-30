@@ -161,25 +161,23 @@ is installed only if it carries the project's EdDSA signature.
 
 ### Linux (Ubuntu, GNOME)
 
-Pastille runs on Ubuntu 24.04 and later with GNOME, from source, for your user only:
+On Linux, Pastille is a GNOME Shell extension (GNOME 46 or later: Ubuntu 24.04 and later, Fedora
+40 and later), installed from source for your user only, with Node.js 22:
 
 ```bash
-sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-1 \
-  tesseract-ocr tesseract-ocr-fra   # Tesseract is optional: it lets search read images
+sudo apt install tesseract-ocr tesseract-ocr-fra   # optional: lets search read images
 git clone https://github.com/perloudo/pastille && cd pastille
 scripts/install-linux.sh             # scripts/install-linux.sh --uninstall removes it
 ```
 
-The script builds Pastille with Node.js 22 and Rust, installs it in `~/.local`, and starts it.
-Pastille then adds its shortcut to GNOME's keyboard shortcuts (<kbd>Ctrl</kbd><kbd>P</kbd>; in its
-settings, click the shortcut and type another), opens at login, and keeps the history's key in the
-GNOME keyring. The palette drops down under the top bar of the primary screen, below its icon.
-In the palette <kbd>Ctrl</kbd> and <kbd>Alt</kbd> play the parts of <kbd>⌘</kbd> and <kbd>⌥</kbd>.
+Log out and back in: GNOME Shell loads extensions at login. Open the palette with
+<kbd>Ctrl</kbd><kbd>P</kbd> (in its settings, click the shortcut and type another) or from its icon in
+the top bar; it drops down under that icon. In the palette <kbd>Ctrl</kbd> and <kbd>Alt</kbd> play
+the parts of <kbd>⌘</kbd> and <kbd>⌥</kbd>. The history's key stays in the GNOME keyring.
 
-> [!NOTE]
-> Wayland lets no app press keys in another, so Pastille runs on XWayland. It pastes for you in
-> apps that run there too (Chrome, VS Code, Electron apps); in the others (Firefox, GNOME apps) the
-> choice is on the clipboard: press <kbd>Ctrl</kbd><kbd>V</kbd>.
+Running inside GNOME Shell, Pastille sees every copy and pastes for you in every app, Wayland or
+not, with no permission to ask. A Pastille installed before as a separate app is stopped and
+removed by the script; its history, settings and key carry over.
 
 <details>
 <summary>Build from source</summary>
@@ -248,8 +246,10 @@ The interface speaks English or French (Settings → Language).
 
 ## What Pastille does not do
 
-- It does not sync between Macs. Your history never leaves the one it was copied on.
-- It runs on macOS only, 12 or later.
+- It does not sync between computers. Your history never leaves the one it was copied on.
+- It runs on macOS 12 or later, and on Linux with GNOME 46 or later (not KDE or other desktops).
+- On Linux, a paste is plain text: the formatting (HTML) of a copy is kept in the history but not
+  written back, since GNOME Shell offers one format per paste to an extension.
 - It is not notarised by Apple yet (see [Install](#install)).
 
 ## Questions
@@ -276,6 +276,10 @@ which reads `appcast.xml` from the latest GitHub release.
 To remove Pastille, quit it from the menu bar, delete the app, then these files. If the key no longer
 opens the history, Pastille moves it to `state.json.unreadable` and starts an empty one.
 
+On Linux the same files are in `~/.local/share/io.github.perloudo.pastille/`, the key in the GNOME
+keyring (service `io.github.perloudo.pastille`, account `history-key`), and the extension in
+`~/.local/share/gnome-shell/extensions/pastille@perloudo.github.io/`.
+
 </details>
 
 <details>
@@ -300,15 +304,25 @@ copy a choice to the clipboard for you to paste.
 <summary>Architecture, tests and the README pictures</summary>
 
 `core/` holds the history model, classification, search, templates, paste tidying and retention, as
-plain JavaScript tested once. The palette's code in `app/src` runs on it. The Mac app in `macos/` is
-AppKit, with that JavaScript run by JavaScriptCore and no web view.
-The Linux app is the Tauri app in `app/src-tauri`: the same palette in a web view, with each
-platform's clipboard, shortcut and login in its own module (`macos.rs`, `linux.rs`, `gnome.rs`).
+plain JavaScript tested once. The palette's code in `app/src` runs on it, with no screen
+(`host.ts`) and one way to the system it runs on (`native.ts`: commands and events). Each native
+app runs that code in its own JavaScript engine, answers its commands and draws what it describes
+with its own widgets:
+
+- `macos/`: AppKit, the palette run by JavaScriptCore;
+- `linux/`: a GNOME Shell extension, the palette run by the shell's GJS in a scope of its own (its
+  globals never reach the shell's), drawn with St; the clipboard read and written from inside the
+  compositor, the paste key pressed on a virtual keyboard.
+
+`engine/build.sh` bundles the palette for each (`jsc`, `gjs`). The DOM palette in `app/src` is the
+end-to-end tests' bench.
 
 ```
 core/     platform-independent logic (ES modules + .d.ts)
-app/      the palette's code in TypeScript, its end-to-end tests in Chromium, and the Tauri app (Linux)
-macos/    the native macOS app: AppKit, the shared core run by JavaScriptCore
+app/      the palette's code in TypeScript, and its end-to-end tests in Chromium (Playwright)
+engine/   the palette bundled for JavaScriptCore (macOS) and GJS (GNOME Shell)
+macos/    the native macOS app: AppKit, the palette run by JavaScriptCore
+linux/    the GNOME Shell extension: GJS and St, its tests (plain GJS, and a headless GNOME Shell)
 scripts/  install (macOS, Linux), signature check, README pictures
 .github/  release workflow: the universal .dmg, built on each version tag
 ```
@@ -318,6 +332,8 @@ npm ci
 npm test               # core and palette unit tests (node --test)
 npm run e2e            # the palette in Chromium, the native side faked (Playwright)
 npm run macos:test     # the native app's tests
+npm run linux:test     # the extension's logic and the palette's bundle, in GJS
+npm run linux:test:shell  # and the whole extension in a throwaway headless GNOME Shell
 scripts/readme-media.sh  # redraws docs/media from the real palette, in memory, never on screen
 ```
 

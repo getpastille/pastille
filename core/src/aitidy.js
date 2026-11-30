@@ -28,6 +28,10 @@ export const MARKDOWN_APPS = [
     'com.todesktop.230313mzl4w4u92', 'dev.zed.Zed', 'com.apple.dt.Xcode', 'com.sublimetext.4',
     'com.panic.Nova', 'com.apple.Terminal', 'com.googlecode.iterm2', 'com.mitchellh.ghostty',
     'dev.warp.Warp-Stable', 'net.kovidgoyal.kitty', 'io.alacritty', 'org.alacritty', 'com.github.wez.wezterm',
+    // Linux window classes, as the GNOME Shell extension names an app.
+    'code', 'code-oss', 'vscodium', 'cursor', 'obsidian', 'zed', 'dev.zed.zed', 'sublime_text', 'typora',
+    'org.gnome.texteditor', 'gnome-text-editor', 'gnome-terminal', 'gnome-terminal-server', 'org.gnome.console',
+    'kgx', 'org.gnome.ptyxis', 'kitty', 'alacritty', 'org.wezfurlong.wezterm', 'ghostty', 'tilix', 'konsole',
 ];
 
 const hostOf = url => {

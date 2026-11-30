@@ -3,17 +3,26 @@
 // filter) and shell commands that a web page asks you to paste into a terminal ("ClickFix").
 // Rules only, no model.
 
-/** Apps that run what is pasted into them. */
+/**
+ * Apps that run what is pasted into them: bundle identifiers on macOS, window classes on Linux
+ * (lower case, as the GNOME Shell extension names an app).
+ */
 export const TERMINALS = [
     'com.apple.Terminal', 'com.googlecode.iterm2', 'com.mitchellh.ghostty', 'dev.warp.Warp-Stable',
     'net.kovidgoyal.kitty', 'io.alacritty', 'org.alacritty', 'co.zeit.hyper', 'com.github.wez.wezterm',
+    'gnome-terminal', 'gnome-terminal-server', 'org.gnome.terminal', 'org.gnome.console', 'kgx', 'org.gnome.ptyxis',
+    'ptyxis', 'kitty', 'alacritty', 'org.wezfurlong.wezterm', 'tilix', 'com.gexperts.tilix', 'terminator', 'konsole',
+    'org.kde.konsole', 'xterm', 'xfce4-terminal', 'foot', 'ghostty', 'dev.warp.warp', 'warp', 'blackbox',
+    'com.raggesilver.blackbox', 'io.elementary.terminal', 'guake', 'tabby', 'hyper',
 ];
 
-/** Browsers, where a page can put anything on the clipboard. */
+/** Browsers, where a page can put anything on the clipboard (macOS bundles, then Linux window classes). */
 export const BROWSERS = [
     'com.apple.Safari', 'com.google.Chrome', 'company.thebrowser.Browser', 'com.microsoft.edgemac',
     'com.brave.Browser', 'org.mozilla.firefox', 'com.operasoftware.Opera', 'com.vivaldi.Vivaldi',
     'app.zen-browser.zen', 'com.kagi.kagimacOS',
+    'firefox', 'firefox-esr', 'firefox_firefox', 'google-chrome', 'google-chrome-beta', 'chromium', 'chromium-browser',
+    'brave-browser', 'microsoft-edge', 'vivaldi-stable', 'opera', 'zen', 'librewolf', 'org.gnome.epiphany',
 ];
 
 const TAG_BLACK_FLAG = 0x1F3F4;

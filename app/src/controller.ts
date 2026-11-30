@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The palette's state and every operation on it; the keyboard, ⌘K and the mouse all come here.
 
-import {invoke} from '@tauri-apps/api/core';
+import {invoke} from './native';
 import {needsWarning} from '@pastille/core/shield';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';

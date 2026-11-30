@@ -4,7 +4,7 @@ name: Release
 # self-signed certificate (secrets MACOS_CERT_P12, MACOS_CERT_PASSWORD) so that macOS keeps the
 # keychain answer and the Accessibility permission across updates, and its .dmg; signs the .dmg for
 # Sparkle (secret SPARKLE_PRIVATE_KEY), and attaches both with appcast.xml to a draft GitHub release
-# named after the version in app/src-tauri/tauri.conf.json. Publishing the draft makes it the update
+# named after the version in package.json. Publishing the draft makes it the update
 # every installed Pastille is offered (releases/latest/download/appcast.xml).
 # Push a tag such as v0.2.0, or run it by hand from the Actions tab.
 
@@ -25,9 +25,9 @@ jobs:
       - name: Check that the tag matches the app version
         if: github.ref_type == 'tag'
         run: |
-          version="v$(jq -r .version app/src-tauri/tauri.conf.json)"
+          version="v$(jq -r .version package.json)"
           if [[ "$GITHUB_REF_NAME" != "$version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match the app version $version in tauri.conf.json"
+            echo "::error::Tag $GITHUB_REF_NAME does not match the app version $version in package.json"
             exit 1
           fi
 
@@ -62,7 +62,7 @@ jobs:
             echo "::error::The SPARKLE_PRIVATE_KEY secret is missing: installed apps could not update"
             exit 1
           fi
-          version="$(jq -r .version app/src-tauri/tauri.conf.json)"
+          version="$(jq -r .version package.json)"
           printf '%s' "$SPARKLE_PRIVATE_KEY" |
             macos/scripts/make-appcast.sh "macos/build/Pastille_${version}_universal.dmg" "$version" > macos/build/appcast.xml
 
@@ -70,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          version="$(jq -r .version app/src-tauri/tauri.conf.json)"
+          version="$(jq -r .version package.json)"
           dmg="macos/build/Pastille_${version}_universal.dmg"
           feed=macos/build/appcast.xml
           cat > notes.md <<'NOTES'

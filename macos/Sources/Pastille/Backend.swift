@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The native side of the palette, as the Rust side of the Tauri app was: it answers the palette's
+// The native side of the palette, as linux/lib/backend.js is in GNOME Shell: it answers the palette's
 // commands (the history on disk, pasting, reading images, opening a source) and records copies.
 
 import AppKit

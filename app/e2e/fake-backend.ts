@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Stands in for the Rust side in end-to-end tests: same commands and events, in memory.
+// Stands in for the native side in end-to-end tests: same commands and events, in memory, given
+// to the palette as the `__native` object the native apps provide.
 
-import {mockConvertFileSrc, mockIPC} from '@tauri-apps/api/mocks';
-import {emit} from '@tauri-apps/api/event';
+import {dispatch, type NativeBridge} from '../src/native';
 
 import type {Clip, PasteContent, Settings} from '../src/types';
 
@@ -83,8 +83,24 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
     }
 }
 
-mockConvertFileSrc('macos');
-mockIPC((cmd, args) => command(cmd, args as Record<string, unknown>), {shouldMockEvents: true});
+/** Answers later, as a native side does: never in the middle of the caller's own code. */
+const bridge: NativeBridge = {
+    invoke(cmd, argsJson, resolve, reject) {
+        queueMicrotask(() => {
+            try {
+                const answer = command(cmd, JSON.parse(argsJson) as Record<string, unknown>);
+                resolve(answer === undefined ? undefined : JSON.stringify(answer));
+            } catch (e) {
+                reject(e instanceof Error ? e.message : String(e));
+            }
+        });
+    },
+};
+(globalThis as {__native?: NativeBridge}).__native = bridge;
+
+/** An event of the native side, delivered after the current task like a real one. */
+const emit = (name: string, payload: unknown = null): Promise<void> =>
+    new Promise(resolve => setTimeout(() => { dispatch(name, payload); resolve(); }, 0));
 
 let seq = 0;
 

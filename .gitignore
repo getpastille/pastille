@@ -1,8 +1,6 @@
 node_modules/
 dist/
 app/dist/
-app/src-tauri/target/
-app/src-tauri/gen/
 *.compiled
 graphify-out/
 .DS_Store
@@ -12,3 +10,4 @@ backlog/
 
 # Local roadmap page (Pastille Next idea basket)
 docs/pastille-next.html
+linux/build/

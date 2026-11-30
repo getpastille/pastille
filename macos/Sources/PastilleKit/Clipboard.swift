@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Reading and writing the pasteboard, with the Rust app's rules (app/src-tauri/src/clipboard.rs):
+// Reading and writing the pasteboard, with the rules the Linux extension shares (linux/lib/clips.js):
 // what must never be kept (passwords, excluded apps, a pause) is dropped here, before anything
 // reaches the history or the disk.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Opening at login, as the Rust app does it (app/src-tauri/src/login.rs): a LaunchAgent opens
+// Opening at login, as the former Tauri app did it: a LaunchAgent opens
 // Pastille at login and reopens it if it stops abnormally; quitting from the menu (exit 0) leaves
 // it closed until the next login. What Pastille reports goes to ~/Library/Logs/Pastille.log.
 

@@ -1,0 +1,6 @@
+{
+  "uuid": "pastille-test-helper@perloudo.github.io",
+  "name": "Pastille test helper",
+  "description": "Only in the throwaway headless shell of linux/test/shell.sh: lets the tests drive the shell through org.gnome.Shell.Eval.",
+  "shell-version": ["46", "47", "48", "49"]
+}
