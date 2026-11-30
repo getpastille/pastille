@@ -29,6 +29,15 @@ import Testing
     #expect(p.contains("--hidden"))
 }
 
+@Test func onlyTheReleasedAppTouchesTheLoginAgent() {
+    // The agent has one name: a development or benchmark build that wrote or removed it would
+    // take the place of the installed Pastille at login, or take it away.
+    #expect(LoginAgent.manages(bundle: "io.github.perloudo.pastille"))
+    #expect(!LoginAgent.manages(bundle: "io.github.perloudo.pastille-dev"))
+    #expect(!LoginAgent.manages(bundle: "io.github.perloudo.pastille-bench"))
+    #expect(!LoginAgent.manages(bundle: nil))
+}
+
 @MainActor @Test func settingsAreNormalisedByThePaletteBeforeTheyAreSaved() throws {
     let backend = FakeBackend()
     backend.settings = ["lang": "de", "keepDays": 3, "excludedApps": [["name": "Bank", "bundle": "com.bank"]]]
