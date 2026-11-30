@@ -11,3 +11,9 @@ backlog/
 # Local roadmap page (Pastille Next idea basket)
 docs/pastille-next.html
 linux/build/
+
+# Agent rules (brainmaxxing, local only)
+CLAUDE.md
+.claude/
+.agents/
+brain/
