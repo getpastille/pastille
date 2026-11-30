@@ -2,6 +2,7 @@
 // The palette's state and every operation on it; the keyboard, ⌘K and the mouse all come here.
 
 import {invoke} from './native';
+import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
@@ -22,6 +23,10 @@ const TABS: Tab[] = ['history', 'boards'];
 const FLASH_MS = 1800;
 const OPEN_SAMPLES = 20;
 const SLOW_OPEN_MS = 400;
+/** How long each slice of preparing the search may take: a key typed meanwhile waits at most this. */
+const PREPARE_SLICE_MS = 8;
+/** A letter found almost everywhere, and a word found nowhere but one typo away from many. */
+const WARM_UP_QUERIES = ['e', 'qwxyzk'];
 const ACCESS_POLL_MS = 1000;
 
 export interface ViewState {
@@ -69,7 +74,12 @@ export class Palette {
     };
     sections: Section[] = [];
     entries: Entry[] = [];
+    /** The ids of the entries, and what the list was computed from: each key and drawing refreshes,
+     *  and recomputing the same list over a long history would cost each time. */
+    private entryIds: string[] | null = null;
+    private listKey: readonly unknown[] = [];
     private flashTimer = 0;
+    private prepareTimer = 0;
     private accessTimer = 0;
     /** The paste a risk card holds back until the person confirms it. */
     private heldPaste: (() => Promise<void>) | null = null;
@@ -96,12 +106,21 @@ export class Palette {
     /** Recomputes what the list shows; called before each drawing. */
     refresh(): void {
         const {store, v} = this;
-        this.sections = v.tab === 'history'
-            ? historySections(store.state.items, {text: v.query}, store.favouriteItems)
-            : plainSection(store.activeItems, v.query);
-        this.entries = flatten(this.sections);
+        // Dates (today, yesterday, a day filter) move on with the minute.
+        const key = [store.state, v.tab, v.query, store.activeBoardId, Math.floor(Date.now() / 60_000)];
+        if (key.some((part, i) => part !== this.listKey[i])) {
+            this.sections = v.tab === 'history'
+                ? historySections(store.state.items, {text: v.query}, store.favouriteItems)
+                : plainSection(store.activeItems, v.query);
+            this.entries = flatten(this.sections);
+            this.entryIds = null;
+            this.listKey = key;
+        }
         v.focus = Math.min(v.focus, Math.max(0, this.entries.length - 1));
-        v.marks = keepShown(v.marks, this.entries.flatMap(itemsOf).map(i => i.id));
+        if (v.marks.ids.size) {
+            this.entryIds ??= this.entries.flatMap(itemsOf).map(i => i.id);
+            v.marks = keepShown(v.marks, this.entryIds);
+        }
     }
 
     get focused(): Entry | undefined {
@@ -177,11 +196,31 @@ export class Palette {
     }
 
     /** Each opening starts from the same place: History, an empty search, the latest copy. */
+    /**
+     * Between the opening and the first key there are a few hundred milliseconds: the search of the
+     * history is prepared then, a few milliseconds at a time, so that no key waits for it.
+     */
+    private prepareSearch(): void {
+        clearTimeout(this.prepareTimer);
+        const {items} = this.store.state;
+        const step = prepareSearch(items);
+        // Once the copies are ready, a search of each kind runs once, unseen: a script engine compiles
+        // a path the first time it runs it, and the first key would otherwise pay for that.
+        const warm = (): void => {
+            for (const text of WARM_UP_QUERIES) historySections(items, {text}, this.store.favouriteItems);
+        };
+        const next = (): void => {
+            this.prepareTimer = window.setTimeout(step(PREPARE_SLICE_MS) ? next : warm, 0);
+        };
+        this.prepareTimer = window.setTimeout(next, 0);
+    }
+
     opened(at: number): void {
         this.reset();
         Object.assign(this.v, {tab: 'history', query: ''});
         this.v.tip += 1;
         this.redraw();
+        this.prepareSearch();
         requestAnimationFrame(() => {
             const ms = Math.max(0, Date.now() - at);
             this.v.openTimes = [...this.v.openTimes, ms].slice(-OPEN_SAMPLES);

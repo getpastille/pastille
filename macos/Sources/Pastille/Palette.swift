@@ -120,6 +120,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         list.onClick = { [weak self] index, shift, command in self?.host.click(index, shift: shift, command: command) }
         list.onLeave = { [weak self] in self?.hidePeek() }
         list.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
+        list.rowsAt = { [weak self] window in (try? self?.host.rows(window)) ?? [] }
         boardBar.onPick = { [weak self] in self?.host.setBoard($0) }
         boardBar.onNew = { [weak self] in self?.host.newBoard() }
         boardBar.onSnippet = { [weak self] in self?.host.addSnippet($0) }
@@ -264,7 +265,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     private func render() {
         let vm: ViewModel
-        do { vm = try host.view() } catch {
+        do { vm = try host.view(rows: list.wantedRows) } catch {
             Log.error("palette not drawn: \(error)")
             return
         }
@@ -273,7 +274,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         drawChips(vm.chips)
         drawTabs(vm.tabs, active: vm.tab)
         boardBar.show(vm.board)
-        list.show(vm.rows)
+        list.show(vm.rows, from: vm.rowsFrom, count: vm.rowCount, sections: vm.sectionRows, focusRow: vm.focusRow)
         empty.isHidden = vm.empty == nil
         empty.stringValue = vm.empty.map { "\($0.title)\n\($0.text)" } ?? ""
         status.stringValue = vm.status

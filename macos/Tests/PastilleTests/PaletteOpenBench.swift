@@ -42,11 +42,21 @@ func paletteOpenBench(count: Int) throws {
     palette.debugRender()
     #expect(try host.view().rows.count >= count)
 
-    report(count, "view(): JS rows + JSON + decode", try milliseconds(30) { _ = try host.view() })
+    report(count, "view(): every row", try milliseconds(30) { _ = try host.view() })
+    report(count, "view(rows:): the rows on screen", try milliseconds(30) { _ = try host.view(rows: 0..<55) })
     report(count, "warm opening (opened + render)", milliseconds(30) {
         host.emit("opened", ["at": (Date().timeIntervalSince1970 * 1000).rounded()])
         palette.debugRender()
     })
+    var typed = 0
+    for query in ["m", "me", "mee", "meeting", "meetng", "git checkout"] {
+        report(count, "type \"\(query)\" (search + render)", milliseconds(15) {
+            typed += 1
+            host.setQuery(typed % 2 == 0 ? query : query + " ")
+            palette.debugRender()
+        })
+    }
+    host.setQuery("")
     report(count, "cold opening (new palette + render)", milliseconds(10) {
         let fresh = Palette(host: host, backend: backend)
         host.emit("opened", ["at": (Date().timeIntervalSince1970 * 1000).rounded()])

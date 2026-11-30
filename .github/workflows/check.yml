@@ -1,8 +1,13 @@
 name: Check
 
-# On every pull request and every push to main: the linter (Biome), dead code (knip), the types of the
-# palette and the unit tests. A few seconds of CPU on Linux; the macOS app and the GNOME Shell tests
-# stay with their own scripts.
+# On every pull request and every push to main, every test must pass:
+#   check  — the linter (Biome), dead code (knip), the palette's types, the unit tests, and Pastille
+#            1.0's budgets on the script (search ≤ 50 ms, rows ≤ 5 ms, no network: app/test)
+#   linux  — the GNOME extension's logic and the palette's bundle in GJS
+#   macos  — the Mac app's tests in Swift, with the budgets of opening (≤ 75 ms) and typing (≤ 50 ms)
+# The GNOME Shell session test (linux/test/shell.sh) needs systemd-logind: it stays with its script.
+# The budgets are in milliseconds of a MacBook Air M1: each test times a fixed calibration work
+# (benchmarks/calibration.js) and gives a slower runner as much more time as that work takes it.
 
 on:
   pull_request:
@@ -36,3 +41,38 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: sudo apt-get update && sudo apt-get install -y gjs libglib2.0-bin
+
+      - run: npm ci
+
+      - name: GNOME extension tests
+        run: linux/test/run.sh
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Mac app tests, budgets included
+        run: npm run macos:test

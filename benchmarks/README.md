@@ -50,6 +50,26 @@ Times are reported as median (p50) and p95, never as a mean: what people live wi
 - Raycast is free but is a launcher that does far more than a clipboard history, and the paid apps
   (Paste, Pastebot, Alfred's Powerpack) are left out: the comparison is between free clipboard managers.
 
+## Budgets checked at every change
+
+Pastille 1.0's budgets are tests: a change that breaks one fails the Check workflow. They hold on the
+reference machine, a MacBook Air M1 (16 GB, macOS 26). Each budget test first times a fixed piece of
+work (`calibration.js`: 60 ms in JavaScriptCore, 16 ms in Node on the M1) and gives a slower machine,
+such as a CI runner, as much more time as that work takes it there; a faster machine gets no less.
+
+| Budget | Where | Measured on the M1 |
+|---|---|---|
+| Search 10,000 copies ≤ 50 ms at p95, typos included | `app/test/performance.test.ts` | 1 to 10 ms |
+| Build the rows on screen of 10,000 copies ≤ 5 ms | `app/test/performance.test.ts` | under 1 ms |
+| Open the palette ≤ 75 ms at p95, warm and cold, 10,000 copies | `macos/Tests/PastilleTests/PaletteBudgetTests.swift` | 6 to 20 ms |
+| Type a key ≤ 50 ms at p95, the first after an opening included | same | 36 to 40 ms at worst |
+| No code reaches the network but the update check people agree to | `app/test/no-network.test.ts` | — |
+| No copy is lost: a relaunch, a refused keychain, a damaged file | `StoreTests.swift`, `linux/test/unit.test.js` | — |
+
+Memory is measured in the app itself, not in a test process (which keeps what the app gives back):
+at rest under 22 MB with 10,000 copies (19 MB on the M1), and a palette let go gives its memory back
+(31 MB after use with 9,900 copies, 42 MB before).
+
 ## Run it
 
 ```bash

@@ -11,7 +11,14 @@ public struct ViewModel: Decodable {
     public let tab: String
     public let tabs: [Tab]
     public let board: Board?
+    /// The rows from `rowsFrom` on: all of them, or the window the drawing asked for.
     public let rows: [ViewRow]
+    public let rowsFrom: Int
+    /// How many rows the whole list has, and the row of the focused copy (-1 when none).
+    public let rowCount: Int
+    public let focusRow: Int
+    /// The rows that are section titles, so that every row can be sized without being built.
+    public let sectionRows: [Int]
     public let empty: Message?
     public let status: String
     public let flash: Bool

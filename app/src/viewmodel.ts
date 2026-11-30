@@ -12,18 +12,14 @@ import {ALT} from './platform';
 import {itemsOf, worthFavouriting} from './entries';
 import {TIPS, plural, type Words} from './i18n';
 import {shownImage} from './images';
-import {rowDetail, rowTitle, sectionTitle} from './rowtext';
+import {rows, type RowWindow, type ViewRow} from './rowlist';
 import type {Item, Tab} from './types';
 import {TUTORIALS, tutorialCard} from './tutorials';
 
+export {numberKey} from './rowlist';
+
 export const SAVED_MARK = '⌕ ';
 const TABS: Tab[] = ['history', 'boards'];
-
-/** One line of the list. `index` is the entry's place, which the keyboard and clicks use. */
-type ViewRow =
-    | {type: 'section', title: string}
-    | {type: 'item', index: number, id: string, title: string, detail: string, kind: string, mono: boolean,
-        focused: boolean, marked: boolean, imagePath?: string, swatch?: string, number?: string};
 
 type ViewOverlay =
     | {kind: 'actions' | 'boards' | 'help', title: string, placeholder: string, query: string, index: number,
@@ -45,7 +41,13 @@ export interface ViewModel {
         boards: Array<{id: string, label: string}>, active: string, newLabel: string,
         keys: string, saved: string | null, snippetPlaceholder: string,
     };
+    /** The rows from `rowsFrom` on: every row, or only a window of them when the drawing asked for one. */
     rows: ViewRow[];
+    rowsFrom: number;
+    /** How many rows the whole list has, and the row of the focused copy (-1 when none). */
+    rowCount: number;
+    focusRow: number;
+    sectionRows: number[];
     empty: null | {title: string, text: string};
     status: string;
     flash: boolean;
@@ -80,34 +82,6 @@ export function statusText(p: Palette): string {
         return w('status.favourite', {n: focused.uses ?? 0, mod: MOD});
     const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD, alt: ALT});
     return w('status.tip', {tip});
-}
-
-export const numberKey = (index: number): string | undefined => index < 9 ? `${MOD}${index + 1}` : undefined;
-
-function rows(p: Palette): ViewRow[] {
-    const out: ViewRow[] = [];
-    let index = 0;
-    for (const section of p.sections) {
-        const title = sectionTitle(section, p.w);
-        if (title) out.push({type: 'section', title});
-        for (const entry of section.entries) {
-            const at = index++;
-            out.push(itemRow(p, entry.item, at, at === p.v.focus));
-        }
-    }
-    return out;
-}
-
-function itemRow(p: Palette, item: Item, index: number, focused: boolean): ViewRow {
-    const seen = recognize(item);
-    return {
-        type: 'item', index, id: item.id, kind: item.kind, mono: item.kind === 'code', focused,
-        marked: p.v.marks.ids.has(item.id),
-        title: rowTitle(item, p.settings, p.w), detail: rowDetail(item, p.settings, p.w),
-        ...(shownImage(item) ? {imagePath: shownImage(item)} : {}),
-        ...(seen.swatch ? {swatch: seen.swatch} : {}),
-        ...(numberKey(index) ? {number: numberKey(index)} : {}),
-    };
 }
 
 function board(p: Palette): ViewModel['board'] {
@@ -177,9 +151,10 @@ function overlay(p: Palette): ViewOverlay | null {
     }
 }
 
-/** The whole palette, after `p.refresh()`. */
-export function viewModel(p: Palette): ViewModel {
+/** The whole palette, after `p.refresh()`; with `window`, only those rows of the list. */
+export function viewModel(p: Palette, window?: RowWindow): ViewModel {
     const w = p.w;
+    const list = rows(p, window);
     return {
         lang: p.settings.lang,
         query: p.v.query,
@@ -188,7 +163,11 @@ export function viewModel(p: Palette): ViewModel {
         tab: p.v.tab,
         tabs: TABS.map(id => ({id, label: w(`tab.${id}`)})),
         board: board(p),
-        rows: rows(p),
+        rows: list.rows,
+        rowsFrom: window?.from ?? 0,
+        rowCount: list.rowCount,
+        focusRow: list.focusRow,
+        sectionRows: list.sectionRows,
         empty: p.entries.length ? null : emptyMessage(p),
         status: statusText(p),
         flash: Boolean(p.v.flash),

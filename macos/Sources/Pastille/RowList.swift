@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: MIT
 // The list of the palette: sections and copies as the view describes them. The pointer
 // focuses a row, a click acts on it (⇧ and ⌘ select), and the focused row stays in sight.
+// Only the rows on screen are built: the palette sends a window of them, and the list asks for
+// the others page by page as they scroll into sight.
 
 import AppKit
 import PastilleKit
 
 final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private let table = ClickTable()
-    private var rows: [ViewRow] = []
+    /// The rows built so far, by row, and how many rows the whole list has.
+    private var rows: [Int: ViewRow] = [:]
+    private var rowCount = 0
+    private var sectionRows: Set<Int> = []
+    /// Rows of the list as the palette's script last computed it, for rows scrolled into sight.
+    var rowsAt: (Range<Int>) -> [ViewRow] = { _ in [] }
+    private static let page = 40
     var onHover: (Int, NSView) -> Void = { _, _ in }
     var onClick: (Int, Bool, Bool) -> Void = { _, _, _ in }
     var onLeave: () -> Void = {}
@@ -29,12 +37,12 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         table.dataSource = self
         table.delegate = self
         table.onClick = { [weak self] row, event in
-            guard let self, let index = self.rows[safe: row]?.index else { return }
+            guard let self, let index = self.row(row)?.index else { return }
             let flags = event.modifierFlags
             self.onClick(index, flags.contains(.shift), flags.contains(.command))
         }
         table.onMove = { [weak self] row in
-            guard let self, let index = self.rows[safe: row]?.index,
+            guard let self, let index = self.row(row)?.index,
                   let cell = self.table.view(atColumn: 0, row: row, makeIfNecessary: false) else { return }
             self.onHover(index, cell)
         }
@@ -48,26 +56,46 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
 
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
-    func show(_ next: [ViewRow]) {
-        let changedShape = next.count != rows.count || zip(next, rows).contains { !sameShape($0, $1) }
-        rows = next
+    /// The rows the palette needs drawn: a window of them, from `from`, in a list of `count` rows.
+    func show(_ window: [ViewRow], from: Int, count: Int, sections: [Int], focusRow: Int) {
+        let changedShape = count != rowCount || Set(sections) != sectionRows
+            || window.enumerated().contains { offset, next in rows[from + offset].map { !sameShape($0, next) } ?? true }
+        rowCount = count
+        sectionRows = Set(sections)
+        rows = Dictionary(uniqueKeysWithValues: window.enumerated().map { (from + $0.offset, $0.element) })
         if changedShape {
             table.reloadData()
-        } else {
-            table.reloadData(forRowIndexes: IndexSet(integersIn: 0..<rows.count), columnIndexes: IndexSet(integer: 0))
+        } else if !window.isEmpty {
+            table.reloadData(forRowIndexes: IndexSet(integersIn: from..<from + window.count), columnIndexes: IndexSet(integer: 0))
         }
-        if followsFocus, let focused = rows.firstIndex(where: isFocused) { table.scrollRowToVisible(focused) }
+        if followsFocus, focusRow >= 0, focusRow < rowCount { table.scrollRowToVisible(focusRow) }
+    }
+
+    /// The rows to ask for at the next drawing: those on screen, and a page around them.
+    var wantedRows: Range<Int> {
+        let visible = table.rows(in: table.visibleRect)
+        let first = max(0, visible.location - RowList.page / 2)
+        return first..<(first + max(visible.length, 15) + RowList.page)
+    }
+
+    /// A row, built now if it was not sent with the drawing.
+    private func row(_ row: Int) -> ViewRow? {
+        guard row >= 0, row < rowCount else { return nil }
+        if let built = rows[row] { return built }
+        let start = row / RowList.page * RowList.page
+        for (offset, fetched) in rowsAt(start..<min(rowCount, start + RowList.page)).enumerated() { rows[start + offset] = fetched }
+        return rows[row]
     }
 
     /// The focused copy's image and its row, when it has one.
     func focusedImage() -> (path: String, cell: NSView)? {
-        guard let row = rows.firstIndex(where: isFocused), case .item(let item) = rows[row], let path = item.imagePath,
+        guard let row = rows.first(where: { isFocused($0.value) })?.key, case .item(let item) = rows[row], let path = item.imagePath,
               let cell = table.view(atColumn: 0, row: row, makeIfNecessary: true) else { return nil }
         return (path, cell)
     }
 
     func imagePath(at index: Int) -> String? {
-        for row in rows { if case .item(let item) = row, item.index == index { return item.imagePath } }
+        for row in rows.values { if case .item(let item) = row, item.index == index { return item.imagePath } }
         return nil
     }
 
@@ -86,23 +114,24 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         }
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { rowCount }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        if case .section = rows[row] { return Style.sectionHeight }
-        return Style.rowHeight
+        sectionRows.contains(row) ? Style.sectionHeight : Style.rowHeight
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        switch rows[row] {
-        case .section(let title):
+        switch self.row(row) {
+        case nil:
+            return nil
+        case .section(let title)?:
             let cell = tableView.makeView(withIdentifier: .init("section"), owner: nil) as? SectionCell ?? SectionCell()
             cell.identifier = .init("section")
             cell.show(title)
             return cell
-        case .item(let item):
+        case .item(let item)?:
             let cell = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? ItemCell ?? ItemCell()
             cell.identifier = .init("item")
             cell.show(item, thumbnail: item.imagePath.flatMap(thumbnail))

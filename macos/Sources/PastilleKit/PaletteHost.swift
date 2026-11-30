@@ -92,6 +92,12 @@ public final class PaletteHost {
         }
     }
 
+    /// A host let go stops its script's timers: otherwise they would keep running its code (the
+    /// retention every few minutes, the search being prepared) for nobody.
+    deinit {
+        timers.values.forEach { $0.invalidate() }
+    }
+
     private func schedule(_ fn: JSValue, ms: Double, repeats: Bool) -> Int {
         let id = nextTimer
         nextTimer += 1
@@ -128,14 +134,37 @@ public final class PaletteHost {
 
     public func start() { call("start") }
 
-    /// Lets JavaScriptCore free what the palette's code no longer holds.
+    /// Lets the copies' search texts go, for a palette that stays closed; they come back at the next search.
+    public func forgetSearches() { call("forgetSearches") }
+
+    /// JavaScriptCore's synchronous collection, when this macOS exports it. The public
+    /// `JSGarbageCollect` only reports an abandoned object graph: the heap then stays as large as the
+    /// palette left it (20 MB instead of 10 with 10,000 copies, measured). Found once; when a macOS
+    /// stops exporting it, `JSGarbageCollect` alone still runs.
+    static let synchronousCollection: (@convention(c) (JSContextRef?) -> Void)? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "JSSynchronousGarbageCollectForDebugging") else { return nil }
+        return unsafeBitCast(symbol, to: (@convention(c) (JSContextRef?) -> Void).self)
+    }()
+
+    /// Lets JavaScriptCore free, now, what the palette's code no longer holds.
     public func collectGarbage() {
+        PaletteHost.synchronousCollection?(context.jsGlobalContextRef)
         JSGarbageCollect(context.jsGlobalContextRef)
     }
 
-    public func view() throws -> ViewModel {
-        guard let json = call("view")?.toString(), lastError == nil else { throw HostError.script(lastError ?? "no view") }
+    /// The palette as the script computes it now; with `rows`, only that window of the list.
+    public func view(rows window: Range<Int>? = nil) throws -> ViewModel {
+        let value = window.map { call("view", $0.lowerBound, $0.count) } ?? call("view")
+        guard let json = value?.toString(), lastError == nil else { throw HostError.script(lastError ?? "no view") }
         return try JSONDecoder().decode(ViewModel.self, from: Data(json.utf8))
+    }
+
+    /// Rows of the list as last computed, for a list being scrolled.
+    public func rows(_ window: Range<Int>) throws -> [ViewRow] {
+        guard let json = call("rows", window.lowerBound, window.count)?.toString(), lastError == nil else {
+            throw HostError.script(lastError ?? "no rows")
+        }
+        return try JSONDecoder().decode([ViewRow].self, from: Data(json.utf8))
     }
 
     /// True when the key was the palette's.

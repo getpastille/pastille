@@ -2,7 +2,7 @@
 // One filter grammar for every search: app:Mail, type:lien, a day (hier, lundi, today), and the
 // words to find. Words in quotes are searched as they are, never read as a filter.
 
-import {normalize, search} from './search.js';
+import {forgetSearchTexts, normalize, search} from './search.js';
 import {recognize} from './recognize.js';
 
 const DAY_MS = 86_400_000;
@@ -108,10 +108,26 @@ export function matchesQuery(item, q) {
         (q.from === null || (item.createdAt >= q.from && item.createdAt < q.to));
 }
 
+// The last search of each list, so that drawing the same query again (each key draws more than
+// once, the favourites and the history are two lists) does not search again. Dates resolve to the minute.
+let found = new WeakMap();
+
 /** The items a typed query finds, in the order given (exact matches before near ones). */
 export function findItems(items, text, now = Date.now()) {
+    const minute = Math.floor(now / 60_000);
+    const known = found.get(items);
+    if (known && known.text === text && known.minute === minute) return known.result;
     const q = parseQuery(text, now);
-    return search(items.filter(i => matchesQuery(i, q)), q.words);
+    const filtered = q.app || q.kind || q.from !== null;
+    const result = search(filtered ? items.filter(i => matchesQuery(i, q)) : items, q.words);
+    found.set(items, {text, minute, result});
+    return result;
+}
+
+/** Lets the remembered searches go (with the copies' search texts). */
+export function forgetSearches() {
+    found = new WeakMap();
+    forgetSearchTexts();
 }
 
 /** The filters of a query, each with the query left once it is removed. */
