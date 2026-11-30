@@ -87,11 +87,6 @@ export function setOcr(state, id, ocrText) {
     return {...state, items: state.items.map(i => i.id === id ? {...i, ocrText} : i)};
 }
 
-/** Names a copy in the list; the title goes when the text is edited. */
-export function setTitle(state, id, title) {
-    return {...state, items: state.items.map(i => i.id === id ? {...i, title} : i)};
-}
-
 export function addBoard(state, id, name) {
     return {...state, boards: [...state.boards, {id, name, items: []}]};
 }

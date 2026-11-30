@@ -42,10 +42,9 @@ function reading(item: Item): {title: string | null, hidden: number} {
     return found;
 }
 
-/** A long copy's name: the one the rules find, else the one the on-device model wrote. */
+/** A long copy's name, when a rule finds one. */
 function longTitle(item: Item): string | null {
-    if (!needsTitle(item)) return null;
-    return reading(item).title ?? (item.title || null);
+    return needsTitle(item) ? reading(item).title : null;
 }
 
 export function rowTitle(item: Item, s: RowSettings, w: Words): string {

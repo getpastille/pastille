@@ -32,10 +32,6 @@ interface Seed {
     trusted?: boolean;
     /** The app in front when pasting. */
     target?: string;
-    /** What the fake on-device model answers; absent, the Mac has no Apple Intelligence. */
-    title?: string;
-    /** How many first title requests the fake model cannot answer now (it answers null). */
-    titleFailures?: number;
 }
 
 const seed: Seed = (window as unknown as {seed?: Seed}).seed ?? {};
@@ -47,9 +43,6 @@ const fake = {
     ocrText: (window as unknown as {seedOcr?: string}).seedOcr ?? '',
     ocrCalls: 0,
     target: seed.target ?? null,
-    titles: seed.title ?? null,
-    titleCalls: 0,
-    titleFailures: seed.titleFailures ?? 0,
     inbox: ((window as unknown as {seedInbox?: Clip[]}).seedInbox ?? []) as Clip[],
     recorded: {pasted: [], copied: [], hidden: 0, tray: [], pasteKey: [], pressed: 0, openedSettings: 0, slowOpens: [], opened: [], ready: 0} as Recorded,
 };
@@ -78,10 +71,6 @@ function command(cmd: string, args: Record<string, unknown> = {}): unknown {
     case 'report_open': fake.recorded.slowOpens.push(Number(args.ms)); return null;
     case 'ocr': fake.ocrCalls += 1; return fake.ocrText;
     case 'ocr_engine': return 'vision';
-    case 'title_engine': return fake.titles !== null;
-    case 'title':
-        fake.titleCalls += 1;
-        return fake.titleCalls <= fake.titleFailures ? null : fake.titles;
     case 'target_app': return fake.target;
     case 'take_clips': return fake.inbox.splice(0);
     case 'ready': fake.recorded.ready += 1; return null;

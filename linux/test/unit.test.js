@@ -338,7 +338,6 @@ test('backend: the target is the app in front; sources open only web pages and k
         const {backend, calls} = fakeBackend(dir);
         eq(await backend.invoke('target_app'), 'org.gnome.console');
         eq(await backend.invoke('accessibility_status'), true);
-        eq(await backend.invoke('title_engine'), false);
         await backend.invoke('open_source', {url: 'https://example.org/a', bundle: null});
         await backend.invoke('open_source', {url: 'file:///etc/passwd', bundle: 'firefox'});
         await throwsAsync(() => backend.invoke('open_source', {url: 'javascript:alert(1)', bundle: '-a Terminal'}), 'nothing to open');

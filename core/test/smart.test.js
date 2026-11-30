@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 
 import {hiddenChars, stripHidden, riskyCommand, needsWarning} from '../src/shield.js';
 import {fromAI, stripPleasantries, looksMarkdown, markdownToPlain, markdownToHtml, tidyAiAnswer} from '../src/aitidy.js';
-import {needsTitle, ruleTitle, cleanModelTitle, wantsModelTitle, titleFromModel} from '../src/autotitle.js';
+import {needsTitle, ruleTitle} from '../src/autotitle.js';
 import {prepareForPaste} from '../src/tidy.js';
-import {setTitle, editItem} from '../src/model.js';
 import {search} from '../src/search.js';
 
 const tags = s => [...s].map(c => String.fromCodePoint(0xE0000 + c.codePointAt(0))).join('');
@@ -194,44 +193,7 @@ test('ruleTitle reads a subject, a heading, a declaration, JSON, an error', () =
     assert.equal(ruleTitle({kind: 'text', text: long('Bonjour Louis, suite à notre échange')}), null);
 });
 
-test('setTitle stores a title; editing the text forgets it', () => {
-    const state = {items: [{id: 'a', kind: 'text', text: 'x', hash: 'h'}], boards: []};
-    const titled = setTitle(state, 'a', 'Devis');
-    assert.equal(titled.items[0].title, 'Devis');
-    assert.equal(state.items[0].title, undefined);
-    assert.equal(editItem(titled, 'a', 'y', 'h2').items[0].title, undefined);
-});
-
-test('search finds a copy by its title', () => {
+test('a title an earlier version had the model write is no longer searched', () => {
     const items = [{id: 'a', kind: 'text', text: 'Bonjour Louis', title: 'Devis refonte'}, {id: 'b', kind: 'text', text: 'autre'}];
-    assert.deepEqual(search(items, 'devis').map(i => i.id), ['a']);
-});
-
-test('cleanModelTitle keeps a short single line, without quotes or a final period', () => {
-    assert.equal(cleanModelTitle('« Devis refonte du site »'), 'Devis refonte du site');
-    assert.equal(cleanModelTitle('"Report de la réunion."\nExplication…'), 'Report de la réunion');
-    assert.equal(cleanModelTitle('Title: Bug paiement Stripe'), 'Bug paiement Stripe');
-    assert.equal(cleanModelTitle('**Message de la propriétaire**'), 'Message de la propriétaire');
-    assert.equal(cleanModelTitle('## Réunion déplacée'), 'Réunion déplacée');
-    assert.equal(cleanModelTitle('   '), '');
-    assert.equal(cleanModelTitle(null), '');
-    assert.equal(cleanModelTitle('un deux trois quatre cinq six sept huit neuf dix onze douze treize'), '');
-    assert.equal(cleanModelTitle('x'.repeat(80)).length, 60);
-});
-
-test('titleFromModel: no answer leaves the copy to ask again; an answer, even empty, marks it asked', () => {
-    assert.equal(titleFromModel(null), undefined);
-    assert.equal(titleFromModel(undefined), undefined);
-    assert.equal(titleFromModel(''), '');
-    assert.equal(titleFromModel('« Devis refonte du site. »'), 'Devis refonte du site');
-});
-
-test('wantsModelTitle: only long copies no rule names, never a secret, never twice', () => {
-    const plain = {kind: 'text', text: long('Bonjour Louis, suite à notre échange')};
-    assert.equal(wantsModelTitle(plain), true);
-    assert.equal(wantsModelTitle({...plain, title: ''}), false);
-    assert.equal(wantsModelTitle({...plain, title: 'Devis'}), false);
-    assert.equal(wantsModelTitle({kind: 'text', text: long('Objet : Devis')}), false);
-    assert.equal(wantsModelTitle({kind: 'text', text: 'court'}), false);
-    assert.equal(wantsModelTitle({kind: 'code', text: `-----BEGIN RSA PRIVATE KEY-----\n${'MIIEowIBAAKCAQEA0Z3VS5JJ\n'.repeat(8)}-----END RSA PRIVATE KEY-----`}), false);
+    assert.deepEqual(search(items, 'devis').map(i => i.id), []);
 });

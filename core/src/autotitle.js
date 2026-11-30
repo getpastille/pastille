@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 // A few words that name a long copy in the list, found by rules: the subject of a mail, a heading,
 // the function a piece of code defines, the shape of some JSON, the error a trace ends with.
-// When no rule finds one, the app may ask the on-device model (Apple Intelligence), if there is one.
-
-import {looksSecret} from './secrets.js';
+// When no rule finds one, the copy shows its first words.
 
 const MIN_LENGTH = 280;
 const MIN_LINES = 5;
@@ -106,35 +104,4 @@ export function ruleTitle(item) {
             return shorten(found);
     }
     return null;
-}
-
-const MAX_MODEL_WORDS = 12;
-
-/**
- * What the model wrote, made fit for a row: its first line, without Markdown, a "Title:" label,
- * quotes or a final period, shortened. Empty when it is nothing like a title (blank, or a sentence too long).
- */
-export function cleanModelTitle(raw) {
-    const line = String(raw ?? '').split('\n').map(l => l.trim()).find(Boolean) ?? '';
-    const bare = unmark(line).replace(/^(?:titre|title)\s*:\s*/i, '').replace(/^[«"'“‘\s]+|[»"'”’\s]+$/g, '').replace(/[.。]+$/, '').trim();
-    if (!bare || bare.split(/\s+/).length > MAX_MODEL_WORDS)
-        return '';
-    return shorten(bare);
-}
-
-/**
- * The title to keep from the model's answer. null means it could not answer now (not ready,
- * too many requests, too slow): the copy keeps no title and is asked again later. Any string is
- * an answer, cleaned; an empty one marks the copy asked, so it is not asked again.
- */
-export function titleFromModel(raw) {
-    return raw == null ? undefined : cleanModelTitle(raw);
-}
-
-/**
- * Whether to ask the on-device model for a title: a long copy that no rule names, that is not a
- * secret, and that was never asked about (an empty title means it was, and found nothing).
- */
-export function wantsModelTitle(item) {
-    return item.title === undefined && needsTitle(item) && ruleTitle(item) === null && !looksSecret(item.text);
 }

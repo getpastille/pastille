@@ -31,7 +31,6 @@ const answers = {
     load_settings: () => settings,
     open_shortcut: () => settings.openShortcut,
     ocr_engine: () => 'none',
-    title_engine: () => false,
     load_state: () => saved,
     save_state: args => { saved = args.json; return null; },
     take_clips: () => inbox.splice(0),
