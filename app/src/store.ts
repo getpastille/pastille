@@ -11,7 +11,6 @@ import {prune} from '@pastille/core/retention';
 import {imageFileOf} from './images';
 import type {Clip, Item, PasteContent, State} from './types';
 
-const HISTORY_SIZE = 500;
 /** How many deletions ⌘Z can walk back through in one session. */
 const UNDO_DEPTH = 50;
 const SAVE_DELAY_MS = 400;
@@ -127,7 +126,7 @@ export class Store {
         const {copiedAt, ...rest} = clip;
         const item: Item = {...rest, kind, id: crypto.randomUUID(), createdAt: copiedAt ?? Date.now()};
         const known = this.state.items.some(i => i.hash === item.hash);
-        this.update(M.addItem(this.state, item, HISTORY_SIZE));
+        this.update(M.addItem(this.state, item));
         if (ocrSource(item) && !known)
             this.runOcr(this.state.items[0]);
     }
