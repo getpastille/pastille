@@ -7,13 +7,11 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
+import {ItemCell, SectionCell} from './rowcells.js';
 import {ROW_HEIGHT, SECTION_HEIGHT, RowGeometry} from './rowgeometry.js';
 
 /** Rows asked for at once when they scroll into sight. */
 const PAGE = 40;
-
-const GLYPHS = {link: 'insert-link-symbolic', code: 'utilities-terminal-symbolic', image: 'image-x-generic-symbolic',
-    file: 'text-x-generic-symbolic', text: 'format-justify-left-symbolic'};
 
 export const RowList = GObject.registerClass(
 class PastilleRowList extends St.ScrollView {
@@ -40,6 +38,14 @@ class PastilleRowList extends St.ScrollView {
         this._canvas.add_child(this._above);
         this._canvas.add_child(this._below);
         this._range = [0, 0];
+        /** The cells in the canvas, in its order; those past the rows in sight are hidden, kept for later. */
+        this._cells = [];
+        this._cellHooks = {
+            enter: (cell, event) => this._enter(cell, event),
+            motion: (cell, event) => this._motion(cell, event),
+            release: (cell, event) => this._release(cell, event),
+            thumbnail: (path, size) => this._hooks.thumbnail(path, size),
+        };
         this.set_child(this._canvas);
         this._lastPointer = null;
         this.vadjustment.connect('notify::value', () => this._fill(false));
@@ -69,9 +75,8 @@ class PastilleRowList extends St.ScrollView {
     }
 
     _dropRowWidgets() {
-        for (const child of this._canvas.get_children()) {
-            if (child !== this._above && child !== this._below) child.destroy();
-        }
+        for (const cell of this._cells) cell.actor.destroy();
+        this._cells = [];
     }
 
     /** The rows to ask for at the next drawing: those in sight, and a page around them. */
@@ -117,84 +122,62 @@ class PastilleRowList extends St.ScrollView {
         const [from, to] = g.visibleRange(adj.value, adj.value + page);
         if (!again && from === this._range[0] && to === this._range[1]) return;
         this._range = [from, to];
-        this._dropRowWidgets();
         const top = from < g.count ? g.top(from) : g.height;
         const bottom = to > 0 ? g.top(to) : 0;
         this._above.set_height(top);
         this._below.set_height(Math.max(0, g.height - Math.max(bottom, top)));
+        // Each row takes a cell of its kind already made, in the canvas's order; a new one is made
+        // only when none is left. The cells left over are hidden.
+        const spare = {item: [], section: []};
+        for (const cell of this._cells) spare[cell instanceof SectionCell ? 'section' : 'item'].push(cell);
+        const drawn = [];
         for (let i = from; i < to; i++) {
             const row = this._row(i);
             if (!row) continue;
-            this._canvas.insert_child_below(row.type === 'section' ? this._section(row) : this._item(row), this._below);
+            const kind = row.type === 'section' ? 'section' : 'item';
+            const cell = spare[kind].shift() ?? this._newCell(kind);
+            cell.update(row);
+            if (!cell.actor.visible) cell.actor.show();
+            // Index 0 is the spacer above the rows.
+            if (this._canvas.get_child_at_index(drawn.length + 1) !== cell.actor) this._canvas.set_child_at_index(cell.actor, drawn.length + 1);
+            drawn.push(cell);
         }
+        const left = [...spare.item, ...spare.section];
+        for (const cell of left) if (cell.actor.visible) cell.actor.hide();
+        this._cells = [...drawn, ...left];
     }
 
-    _section(row) {
-        return new St.Label({style_class: 'pastille-section', text: row.title, height: SECTION_HEIGHT,
-            x_expand: true, y_align: Clutter.ActorAlign.END});
+    _newCell(kind) {
+        const cell = kind === 'section' ? new SectionCell() : new ItemCell(this._cellHooks);
+        this._canvas.insert_child_below(cell.actor, this._below);
+        return cell;
     }
 
-    _glyph(row) {
-        if (row.imagePath) {
-            const gicon = this._hooks.thumbnail(row.imagePath, 28);
-            if (gicon) return new St.Icon({style_class: 'pastille-thumb', gicon, icon_size: 28});
-        }
-        if (row.swatch) {
-            const swatch = new St.Widget({style_class: 'pastille-swatch', width: 18, height: 18,
-                y_align: Clutter.ActorAlign.CENTER});
-            swatch.set_style(`background-color: ${row.swatch};`);
-            return swatch;
-        }
-        return new St.Icon({style_class: 'pastille-glyph', icon_name: GLYPHS[row.kind] ?? GLYPHS.text, icon_size: 16,
-            y_align: Clutter.ActorAlign.CENTER});
+    /**
+     * A row drawn under a pointer that did not move is not pointed at: the list must not follow
+     * rows that slide under a still pointer.
+     */
+    _pointerMoved() {
+        const [x, y] = global.get_pointer();
+        const moved = !this._lastPointer || this._lastPointer[0] !== x || this._lastPointer[1] !== y;
+        this._lastPointer = [x, y];
+        return moved;
     }
 
-    _item(row) {
-        const classes = ['pastille-row'];
-        if (row.focused) classes.push('focused');
-        if (row.marked) classes.push('marked');
-        const box = new St.BoxLayout({style_class: 'pastille-row-box', x_expand: true});
-        const glyphBox = new St.Bin({style_class: 'pastille-glyph-box', child: this._glyph(row),
-            y_align: Clutter.ActorAlign.CENTER});
-        const texts = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        const title = new St.Label({style_class: row.mono ? 'pastille-title mono' : 'pastille-title', text: row.title});
-        title.clutter_text.ellipsize = 3; // Pango.EllipsizeMode.END
-        texts.add_child(title);
-        if (row.detail) {
-            const detail = new St.Label({style_class: 'pastille-detail', text: row.detail});
-            detail.clutter_text.ellipsize = 3;
-            texts.add_child(detail);
-        }
-        box.add_child(glyphBox);
-        box.add_child(texts);
-        if (row.number) {
-            box.add_child(new St.Label({style_class: 'pastille-number', text: row.number,
-                y_align: Clutter.ActorAlign.CENTER}));
-        }
-        const button = new St.Button({style_class: classes.join(' '), child: box, height: ROW_HEIGHT,
-            x_expand: true, reactive: true, can_focus: false, track_hover: true});
-        button.connect('enter-event', () => {
-            // A row drawn under a pointer that did not move is not pointed at: the list must not
-            // follow rows that slide under a still pointer.
-            const [x, y] = global.get_pointer();
-            const moved = !this._lastPointer || this._lastPointer[0] !== x || this._lastPointer[1] !== y;
-            this._lastPointer = [x, y];
-            if (moved) this._hooks.onHover(row.index);
-            return Clutter.EVENT_PROPAGATE;
-        });
-        button.connect('motion-event', () => {
-            const [x, y] = global.get_pointer();
-            if (this._lastPointer && this._lastPointer[0] === x && this._lastPointer[1] === y) return Clutter.EVENT_PROPAGATE;
-            this._lastPointer = [x, y];
-            if (!row.focused) this._hooks.onHover(row.index);
-            return Clutter.EVENT_PROPAGATE;
-        });
-        button.connect('button-release-event', (_actor, event) => {
-            const state = event.get_state();
-            this._hooks.onClick(row.index, Boolean(state & Clutter.ModifierType.SHIFT_MASK),
-                Boolean(state & Clutter.ModifierType.CONTROL_MASK));
-            return Clutter.EVENT_STOP;
-        });
-        return button;
+    _enter(cell) {
+        if (this._pointerMoved()) this._hooks.onHover(cell.row.index);
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _motion(cell) {
+        if (this._pointerMoved() && !cell.row.focused) this._hooks.onHover(cell.row.index);
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _release(cell, event) {
+        const state = event.get_state();
+        this._hooks.onClick(cell.row.index, Boolean(state & Clutter.ModifierType.SHIFT_MASK),
+            Boolean(state & Clutter.ModifierType.CONTROL_MASK));
+        return Clutter.EVENT_STOP;
     }
 });
