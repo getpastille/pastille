@@ -41,10 +41,14 @@ func realisticHistory(in dir: URL, count: Int = 300) throws {
 
 /// Opening and closing the palette again and again must not grow the memory: once the first
 /// openings have set up what stays for good (AppKit's text input, about 11 MB, as any app with a
-/// text field; the script engine's compiled code), each opening gives back what it took. A palette
-/// kept by mistake at each opening adds 20 MB here; the noise of a CI runner, about 1.5 MB, comes
-/// from those first openings, so they are left out. Measured in this process, the palette shown far off the
-/// visible screen; each step in its own autorelease pool, as each turn of the event loop.
+/// text field; the script engine's compiled code), each opening gives back what it took. Measured in
+/// this process, the palette shown far off the visible screen; each step in its own autorelease pool,
+/// as each turn of the event loop.
+/// The verdict is the median of what each opening adds. A palette kept by mistake adds about 3 MB at
+/// every opening; the system settling something once (0.5 to 1.6 MB on an M1) moves a single opening,
+/// where a total over several openings would count it as a leak.
+/// The footprint is the whole process's: `npm run macos:test` runs the tests one at a time
+/// (`--no-parallel`), or what another test takes meanwhile counts here.
 @MainActor @Test func openingThePaletteAgainAndAgainDoesNotGrowTheMemory() throws {
     _ = NSApplication.shared
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pastille-mem-\(UUID().uuidString)")
@@ -71,11 +75,13 @@ func realisticHistory(in dir: URL, count: Int = 300) throws {
         }
         spin(0.3)
     }
-    // The first openings set up what stays for good (caches, the script engine's compiled code):
-    // measured once that is done, more openings must not take more.
     for _ in 0..<3 { cycle() }
-    let settled = footprintMB()
-    for _ in 0..<6 { cycle() }
-    let afterMore = footprintMB()
-    #expect(afterMore - settled < 1.5, "three openings: \(settled) MB, six more: \(afterMore) MB")
+    var footprints = [footprintMB()]
+    for _ in 0..<7 {
+        cycle()
+        footprints.append(footprintMB())
+    }
+    let added = zip(footprints.dropFirst(), footprints).map { $0 - $1 }.sorted()
+    let median = added[added.count / 2]
+    #expect(median < 1, "each opening adds \(median) MB (median); footprints after each: \(footprints)")
 }

@@ -8,6 +8,8 @@ name: Check
 # The GNOME Shell session test (linux/test/shell.sh) needs systemd-logind: it stays with its script.
 # The budgets are in milliseconds of a MacBook Air M1: each test times a fixed calibration work
 # (benchmarks/calibration.js) and gives a slower runner as much more time as that work takes it.
+# The Mac tests run one at a time (npm run macos:test): a test that measures memory or time would
+# otherwise count what the tests running beside it take.
 
 on:
   pull_request:
