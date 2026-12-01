@@ -8,6 +8,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import System from 'system';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -115,14 +116,18 @@ export default class PastilleExtension extends Extension {
             settingsHooks: this._settingsHooks(),
             log,
         });
-        // A closed palette lets its images go at once, and its search texts once it has stayed closed
-        // a moment (a quick reopening keeps them): it costs only the history while it sleeps.
+        // A closed palette lets its images go at once, and its search texts, rows and widgets once it
+        // has stayed closed a moment (a quick reopening keeps them): it costs only the history while it sleeps.
         this._palette.connect('closed', () => {
             this._thumbnails.clear();
             this._cancelRelief();
             this._reliefId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT_IDLE, RELIEF_SECONDS, () => {
                 this._reliefId = 0;
-                if (!this._palette?.isOpen) this._host?.forgetSearches();
+                if (!this._palette || this._palette.isOpen) return GLib.SOURCE_REMOVE;
+                this._host?.forgetSearches();
+                this._palette.release();
+                // What the palette let go is freed now, not at the shell's next collection.
+                System.gc();
                 return GLib.SOURCE_REMOVE;
             });
         });

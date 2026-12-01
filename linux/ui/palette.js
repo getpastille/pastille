@@ -13,6 +13,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {RowList} from './list.js';
+import {put} from './rowcells.js';
 import {OverlayPane} from './overlays.js';
 import {pressOf} from './keys.js';
 import {lines} from './lines.js';
@@ -38,6 +39,8 @@ export const Palette = GObject.registerClass({
         this._log = log;
         this._grab = null;
         this._renderId = 0;
+        /** What was drawn last of the parts made again only when they change (_changed). */
+        this._drawn = {};
         this._followFocus = false;
         this.isOpen = false;
 
@@ -159,6 +162,13 @@ export const Palette = GObject.registerClass({
         this.emit('closed');
     }
 
+    /** Lets the rows and the overlay's widgets go while the palette stays closed; opening draws them again. */
+    release() {
+        if (this.isOpen) return;
+        this._list.release();
+        this._overlay.show(null);
+    }
+
     _place(anchor) {
         const monitor = Main.layoutManager.primaryMonitor;
         const panelBottom = Main.panel.get_transformed_position()[1] + Main.panel.height;
@@ -181,9 +191,17 @@ export const Palette = GObject.registerClass({
 
     render() {
         if (!this.isOpen) return;
+        const vm = this._viewModel();
+        if (vm) this._draw(vm);
+    }
+
+    /** What the palette's code says to draw: the rows in sight and a page around them. */
+    _viewModel() {
         const [from, count] = this._list.wantedRows();
-        const vm = this.call(() => JSON.parse(this._host.view(from, count)));
-        if (!vm) return;
+        return this.call(() => JSON.parse(this._host.view(from, count)));
+    }
+
+    _draw(vm) {
         this._drawing = true;
         try {
             this._search.hint_text = vm.placeholder;
@@ -191,17 +209,19 @@ export const Palette = GObject.registerClass({
         } finally {
             this._drawing = false;
         }
-        this._drawChips(vm.chips);
-        this._drawTabs(vm.tabs, vm.tab);
-        this._drawBoard(vm.board);
+        // Filters, tabs and boards are made again only when they change, not at every key.
+        if (this._changed('chips', vm.chips)) this._drawChips(vm.chips);
+        if (this._changed('tabs', [vm.tabs, vm.tab])) this._drawTabs(vm.tabs, vm.tab);
+        if (this._changed('board', vm.board)) this._drawBoard(vm.board);
         this._list.show(vm.rows, vm.rowsFrom, vm.rowCount, vm.sectionRows, vm.focusRow, this._followFocus);
         this._followFocus = false;
-        this._empty.visible = Boolean(vm.empty) && !vm.overlay;
-        this._empty.text = vm.empty ? `${vm.empty.title}\n${vm.empty.text}` : '';
-        this._status.text = vm.status;
-        this._status.style_class = vm.flash ? 'pastille-status flash' : 'pastille-status';
-        this._actions.label = `${vm.actionsKeys}  ${vm.actionsLabel}`;
-        this._list.visible = !vm.overlay;
+        // A text or a style set again is laid out again: each is set only when it changes.
+        put(this._empty, 'visible', Boolean(vm.empty) && !vm.overlay);
+        put(this._empty, 'text', vm.empty ? `${vm.empty.title}\n${vm.empty.text}` : '');
+        put(this._status, 'text', vm.status);
+        put(this._status, 'style_class', vm.flash ? 'pastille-status flash' : 'pastille-status');
+        put(this._actions, 'label', `${vm.actionsKeys}  ${vm.actionsLabel}`);
+        put(this._list, 'visible', !vm.overlay);
         this._overlay.show(vm.overlay);
         this._placeKeyboard(vm);
     }
@@ -217,6 +237,14 @@ export const Palette = GObject.registerClass({
         } else if (vm.overlay && !this._overlay.field && !this.contains(focus)) {
             this.grab_key_focus();
         }
+    }
+
+    /** Whether `value` differs from the one drawn last under `name`; remembers it. */
+    _changed(name, value) {
+        const key = JSON.stringify(value ?? null);
+        if (this._drawn[name] === key) return false;
+        this._drawn[name] = key;
+        return true;
     }
 
     _drawChips(chips) {

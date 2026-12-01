@@ -238,3 +238,21 @@ func baseline(_ view: NSView) -> CGFloat {
         #expect(window.frame.width == SettingsWindow.width + 0, "\(lang): the window keeps its width")
     }
 }
+
+@MainActor @Test func aListDrawnAgainUsesTheSameCellsNotNewOnes() throws {
+    // Making a cell (its fields, layers, constraints) was most of what drawing a list cost: the
+    // rows a search lets go are used again by the next one.
+    let (palette, host) = try hiddenPalette(count: 300)
+    host.setQuery("e")
+    palette.debugRender()
+    palette.debugDisplay()
+    let first = Set(palette.debugCells.map(ObjectIdentifier.init))
+    #expect(!first.isEmpty)
+    for query in ["", "e", "", "e"] {
+        host.setQuery(query)
+        palette.debugRender()
+        palette.debugDisplay()
+    }
+    let again = Set(palette.debugCells.map(ObjectIdentifier.init))
+    #expect(again.isSubset(of: first), "\(again.subtracting(first).count) new cells of \(again.count)")
+}

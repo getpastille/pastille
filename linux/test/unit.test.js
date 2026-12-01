@@ -3,6 +3,7 @@
 // (shared with the Mac app and the former Linux app), storage and the palette's commands.
 //   gjs -m linux/test/unit.test.js <built extension folder>
 
+import GdkPixbuf from 'gi://GdkPixbuf';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import System from 'system';
@@ -16,8 +17,10 @@ const S = await load('lib/settings.js');
 const C = await load('lib/clips.js');
 const {Sealer, MAGIC, hexToBytes, bytesToHex} = await load('lib/seal.js');
 const {Store} = await load('lib/store.js');
+const {expand} = await load('lib/compress.js');
 const {Backend, pasteContent} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
+const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
 const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 
@@ -223,6 +226,23 @@ test('store: the history is sealed, private and atomic; a file the key cannot op
     }
 });
 
+test('store: the history is compressed before it is sealed; one saved before compression still loads', async () => {
+    const dir = tmp('compressed');
+    try {
+        const key = new Uint8Array(32).fill(7);
+        const items = Array.from({length: 1000}, (_, i) => ({text: `copy number ${i} from the terminal`, app: 'Terminal'}));
+        const json = JSON.stringify({items});
+        await new Store(dir, new Sealer(key)).saveState(json);
+        const [, raw] = GLib.file_get_contents(`${dir}/state.json`);
+        ok(raw.length * 3 < json.length, `${raw.length} bytes on disk for ${json.length} of JSON`);
+        eq(await new Store(dir, new Sealer(key)).loadState(), json, 'compressed');
+        GLib.file_set_contents(`${dir}/state.json`, new Sealer(key).seal(new TextEncoder().encode('{"items":[{"text":"before"}]}')));
+        eq(await new Store(dir, new Sealer(key)).loadState(), '{"items":[{"text":"before"}]}', 'saved before');
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('store: without a key the history and its images stay in memory, never on disk', async () => {
     const dir = tmp('nokey');
     try {
@@ -269,7 +289,7 @@ test('store: a history set aside is never replaced by the next one', async () =>
         const opened = ['state.json.unreadable', 'state.json.unreadable-2'].map(name => {
             const [, bytes] = GLib.file_get_contents(`${dir}/${name}`);
             for (const fill of [3, 4]) {
-                try { return new TextDecoder().decode(new Sealer(new Uint8Array(32).fill(fill)).open(bytes)); } catch {}
+                try { return new TextDecoder().decode(expand(new Sealer(new Uint8Array(32).fill(fill)).open(bytes))); } catch {}
             }
             return null;
         });
@@ -462,6 +482,59 @@ test('links: pastille://open shows the palette, pastille://search?q=… a search
     eq(parseLink('pastille://search?q=caf%C3%A9+cr%C3%A8me&x=1'), {search: 'café crème'});
     eq(parseLink('pastille://search?q=100%'), {search: '100%'});
     eq(parseLink('https://example.org'), null);
+});
+
+/**
+ * A 200×120 PNG with 8-bit alpha, every pixel at `alpha`, as most apps write a copied image; its
+ * colours are a fixed noise, which compresses as little as a photo does.
+ */
+function noisePng(alpha) {
+    const [width, height] = [200, 120];
+    const bytes = new Uint8Array(width * height * 4);
+    let seed = 7;
+    const next = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed >> 16 & 255;
+    };
+    for (let i = 0; i < width * height; i++) bytes.set([next(), next(), next(), alpha], i * 4);
+    const pixbuf = GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(bytes), GdkPixbuf.Colorspace.RGB, true, 8, width, height, width * 4);
+    return pixbuf.save_to_bufferv('png', [], [])[1];
+}
+
+/** Every pixel as [r, g, b, a], whatever channels the PNG has. */
+function pngPixels(png) {
+    const loader = GdkPixbuf.PixbufLoader.new_with_type('png');
+    loader.write_bytes(new GLib.Bytes(png));
+    loader.close();
+    const p = loader.get_pixbuf();
+    const data = p.read_pixel_bytes().toArray();
+    const channels = p.get_n_channels();
+    const out = [];
+    for (let y = 0; y < p.get_height(); y++) {
+        for (let x = 0; x < p.get_width(); x++) {
+            const at = y * p.get_rowstride() + x * channels;
+            out.push(data[at], data[at + 1], data[at + 2], channels === 4 ? data[at + 3] : 255);
+        }
+    }
+    return out;
+}
+
+test('images: an opaque image is kept without its alpha channel and loses no pixel', async () => {
+    const rgba = noisePng(255);
+    const kept = await compactPng(rgba);
+    ok(kept.length * 10 < rgba.length * 9, `${kept.length} bytes kept for ${rgba.length}`);
+    eq(kept[25], 2, 'colour type RGB');
+    eq(pngPixels(kept), pngPixels(rgba), 'pixels');
+});
+
+test('images: an image with any transparency, or already without alpha, is kept byte for byte', async () => {
+    const translucent = noisePng(128);
+    eq(await compactPng(translucent) === translucent, true, 'translucent');
+    const rgba = noisePng(255);
+    rgba.set([0, 0, 0, 0], rgba.length - 4);  // not a PNG any more
+    eq(await compactPng(rgba) === rgba, true, 'unreadable');
+    const rgb = await compactPng(noisePng(255));
+    eq(await compactPng(rgb) === rgb, true, 'already RGB');
 });
 
 test('ocr: one line per line, without blank lines or the form feed', () => {

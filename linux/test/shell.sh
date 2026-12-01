@@ -128,6 +128,46 @@ press Shift_L
 if until_true "Boolean($STATE?._host && $STATE?._palette)" 100; then ok 'the extension started'
 else fail 'the extension did not start' "$(ev "JSON.stringify($EXT?.error ?? null)")"; grep -i pastille "$LOG" | tail -20; exit 1; fi
 
+# With BENCH=1, a measurement instead of the checks: a person typing "185" key by key on a history
+# of 1,000 copies (the Mac bench's), each key split into the engine (setQuery), the view (host.view),
+# the drawing (the palette's widgets) and the display (layout and paint of the palette). Prints the
+# median and the slowest of 16 runs, in ms.
+if [[ "${BENCH:-}" == 1 ]]; then
+    ev "(() => { const b = $STATE._backend; const now = Date.now(); for (let i = 999; i >= 0; i--) { const text = 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'; b.waiting.push({kind: 'text', text, hash: GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, text, -1), copiedAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}}); } b.emit('clips'); return true; })()" >/dev/null
+    until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 1000" 200 || { fail 'the history did not fill'; exit 1; }
+    ev "$STATE._palette.open(null); true" >/dev/null
+    until_true "$STATE._palette.isOpen" 30 || { fail 'the palette did not open'; exit 1; }
+    sleep 1
+    for query in 1 18 185 '185 '; do
+        result="$(ev "(() => {
+            const p = $STATE._palette, h = $STATE._host;
+            const display = () => {
+                p.allocate(p.get_allocation_box());
+                const [x, y] = p.get_transformed_position();
+                global.stage.paint_to_content(new imports.gi.Mtk.Rectangle({x: Math.round(x), y: Math.round(y), width: Math.round(p.width), height: Math.round(p.height)}), 1, imports.gi.Clutter.PaintFlag.NO_CURSORS);
+            };
+            const steps = {engine: [], view: [], draw: [], display: []};
+            for (let run = 0; run < 16; run++) {
+                h.setQuery(''); p.render(); display();
+                let t = GLib.get_monotonic_time();
+                const lap = () => { const now = GLib.get_monotonic_time(); const ms = (now - t) / 1000; t = now; return ms; };
+                h.setQuery('$query'); steps.engine.push(lap());
+                const vm = p._viewModel(); steps.view.push(lap());
+                p._draw(vm); steps.draw.push(lap());
+                display(); steps.display.push(lap());
+            }
+            h.setQuery(''); p.render();
+            return Object.entries(steps).map(([name, ms]) => { ms.sort((a, b) => a - b); return name + ' ' + ms[8].toFixed(2) + ' / ' + ms[15].toFixed(2); }).join(', ');
+        })()" | tr -d "'\"")"
+        echo "# bench 1000 copies, typed \"$query\": $result"
+    done
+    # Errors count as in the checks. Clutter may warn that an actor "needs an allocation": the bench
+    # paints out of the frame clock's cycle, which a real key never does.
+    errors="$(grep -v '^DING:' "$LOG" | grep -c 'JS ERROR\|pastille: .*[Ee]rror' || true)"
+    [[ "$errors" == 0 ]] || { fail "$errors errors in the shell log"; grep -v '^DING:' "$LOG" | grep -A3 'JS ERROR\|pastille: .*[Ee]rror' | head; }
+    exit "$failures"
+fi
+
 if until_true "$STATE._backend.store.sealer.hasKey === true" 50; then ok 'the history key was created in the keyring'
 else fail 'no history key'; fi
 
@@ -175,6 +215,13 @@ else fail 'no row drawn' "$(ev "$STATE._palette._list._rows.length + ''")"; fi
 if until_true "(() => { const list = $STATE._palette._list; const row = $ROWS[0]; const title = row.get_child().get_children()[1].get_children()[0]; return row.width >= list.width - 24 && title.width > 40 && title.text.length > 0; })()" 30
 then ok 'a row spans the list and its title shows'
 else fail 'rows are drawn too narrow' "$(ev "(() => { const list = $STATE._palette._list; const row = $ROWS[0]; return [list.width, row.width, row.get_child().get_children()[1].width].join(' '); })()" || true)"; fi
+
+# Drawn again, the palette keeps its widgets: no row, tab or filter is made anew.
+WIDGETS="[...$ROWS, ...$STATE._palette._tabs.get_children(), ...$STATE._palette._chips.get_children()]"
+ev "globalThis.__pastilleWidgets = $WIDGETS; $STATE._palette.render(); true" >/dev/null
+made="$(ev "String($WIDGETS.filter(w => !globalThis.__pastilleWidgets.includes(w)).length) + ' of ' + $WIDGETS.length" | tr -d "'\"")"
+if [[ "$made" == "0 of "* && "$made" != "0 of 0" ]]; then ok 'drawn again, the palette keeps its rows and tabs'
+else fail 'drawn again, the palette made new widgets' "$made"; fi
 
 # Enter, typed on the keyboard, pastes the focused copy into the app in front.
 press Return || fail 'keys not pressed' 
@@ -262,6 +309,16 @@ else fail 'no boards tab' "$(ev "$VIEW.tab" || true)"; fi
 press Tab; press Escape
 until_true "!$STATE._palette.isOpen" 20 && ok 'Escape closes the palette' || fail 'the palette stayed open'
 
+# A palette closed a moment gives its rows and their widgets back; they come back when it reopens.
+HELD="(() => { const list = $STATE._palette._list; return list._rows.size + list._canvas.get_n_children() - 2 + $STATE._palette._overlay.get_n_children(); })()"
+if until_true "$HELD === 0" 80; then ok 'a closed palette holds no row'
+else fail 'a closed palette still holds its rows' "$(ev "$HELD + ''" || true)"; fi
+press Control_L p
+if until_true "$STATE._palette.isOpen && $ROWS.length > 0" 30; then ok 'its rows come back when it reopens'
+else fail 'no row after reopening'; fi
+press Escape
+until_true "!$STATE._palette.isOpen" 20 || fail 'the palette stayed open'
+
 # An image copied: kept sealed, shown as a thumbnail and in the preview.
 PNG="$(pwd)/macos/Tests/PastilleKitTests/Fixtures/ocr-text.png"
 ev "(() => { const [, png] = GLib.file_get_contents('$PNG'); global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('image/png', new GLib.Bytes(png))); return true; })()" >/dev/null
@@ -270,6 +327,22 @@ else fail 'the image was not recorded'; fi
 IMAGE="$VIEW.rows.find(r => r.kind === 'image').imagePath"
 if [[ "$(ev "(() => { const [, b] = GLib.file_get_contents($IMAGE); return new TextDecoder().decode(b.subarray(0, 9)) === 'PASTILLE1'; })()")" == true ]]
 then ok 'the image is sealed on disk'; else fail 'the image is in clear'; fi
+# A screenshot (opaque, with an alpha channel, as GNOME writes it) is kept without its alpha channel.
+SCREEN="$ROOT/screen.png"
+ev "(() => { const s = imports.gi.Gio.File.new_for_path('$SCREEN').replace(null, false, 0, null); new imports.gi.Shell.Screenshot().screenshot(false, s, (o, r) => { o.screenshot_finish(r); s.close(null); }); return true; })()" >/dev/null
+for _ in $(seq 50); do [[ -s "$SCREEN" ]] && break; sleep 0.1; done
+ev "(() => { const [, png] = GLib.file_get_contents('$SCREEN'); global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('image/png', new GLib.Bytes(png))); return true; })()" >/dev/null
+SHOT_KEPT="(async () => { const path = $VIEW.rows.find(r => r.kind === 'image').imagePath; const png = await $STATE._backend.store.readPng(path); globalThis.__pastilleShot = [png.length, png[25]]; })()"
+until_true "$VIEW.rows.filter(r => r.type === 'item' && r.kind === 'image').length === 2" 80 || fail 'the screenshot was not recorded'
+ev "$SHOT_KEPT; true" >/dev/null
+until_true "Boolean(globalThis.__pastilleShot)" 30 || true
+screen_type="$(od -An -tu1 -j25 -N1 "$SCREEN" | tr -d ' ')"
+kept="$(ev "JSON.stringify(globalThis.__pastilleShot ?? null)" | tr -d '"')"
+echo "# screenshot: $(stat -c %s "$SCREEN") bytes, colour type $screen_type; kept: $kept"
+if [[ "$screen_type" == 6 && "$kept" =~ ^\[([0-9]+),2\]$ && "${BASH_REMATCH[1]}" -lt "$(stat -c %s "$SCREEN")" ]]
+then ok 'a screenshot is kept without its alpha channel, smaller'
+else fail 'the screenshot kept its alpha channel' "$kept"; fi
+
 press Control_L p
 until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open'
 if until_true "$STATE._thumbnails.size > 0" 30; then ok 'its thumbnail is drawn'; else fail 'no thumbnail'; fi
