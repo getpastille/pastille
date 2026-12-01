@@ -24,6 +24,11 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     private let empty = NSTextField(wrappingLabelWithString: "")
     private let status = NSTextField(labelWithString: "")
     private let actionsButton = NSButton(title: "", target: nil, action: nil)
+    /// What the tabs, chips and Actions button show now: rebuilt only when it changes, not at every
+    /// key (a button made again, or given its title again, measures itself again).
+    private var drawnTabs: ([ViewModel.Tab], String)?
+    private var drawnChips: [ViewModel.Chip]?
+    private var drawnActions: String?
     private let overlay = OverlayView()
     private let peek = Peek()
     private var keyMonitor: Any?
@@ -56,11 +61,13 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// For the key tests: the row of the overlay's list drawn as chosen.
     var debugChosenAction: Int? { overlay.drawnChoice }
     func debugRender() { render() }
+    var debugCells: [NSView] { list.debugCells }
     /// Lays out and draws the whole window, as AppKit does before a frame reaches the screen.
     func debugDisplay() {
-        panel.contentView?.layoutSubtreeIfNeeded()
+        debugLayout()
         panel.display()
     }
+    func debugLayout() { panel.contentView?.layoutSubtreeIfNeeded() }
     var debugOverlayContent: NSView? { overlay.subviews.first }
     func debugHover(_ index: Int) { pointed(at: index) }
     var debugPeeked: String? { peeked }
@@ -284,8 +291,12 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         empty.stringValue = vm.empty.map { "\($0.title)\n\($0.text)" } ?? ""
         status.stringValue = vm.status
         status.textColor = vm.flash ? .secondaryLabelColor : .tertiaryLabelColor
-        actionsButton.attributedTitle = NSAttributedString(string: "\(vm.actionsKeys)  \(vm.actionsLabel)",
-            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+        let actions = "\(vm.actionsKeys)  \(vm.actionsLabel)"
+        if actions != drawnActions {
+            drawnActions = actions
+            actionsButton.attributedTitle = NSAttributedString(string: actions,
+                attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+        }
         drawOverlay(vm.overlay)
         if peekFollowsKeys {
             peekFollowsKeys = false
@@ -312,6 +323,8 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     private func hidePeek() { showPeek(nil, beside: nil) }
 
     private func drawChips(_ items: [ViewModel.Chip]) {
+        guard items != drawnChips else { return }
+        drawnChips = items
         chips.arrangedSubviews.forEach { $0.removeFromSuperview() }
         chips.isHidden = items.isEmpty
         for chip in items {
@@ -325,6 +338,8 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// The tab shown reads at a glance: semibold, in full colour, underlined with the accent; the
     /// other is regular and grey (a weight alone, under the blur, could look the other way round).
     private func drawTabs(_ items: [ViewModel.Tab], active: String) {
+        if let drawn = drawnTabs, drawn.0 == items, drawn.1 == active { return }
+        drawnTabs = (items, active)
         tabs.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for tab in items {
             let shown = tab.id == active

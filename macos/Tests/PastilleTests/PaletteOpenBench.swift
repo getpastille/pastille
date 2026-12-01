@@ -61,7 +61,7 @@ func paletteOpenBench(count: Int) throws {
         host.setQuery("")
         palette.debugRender()
         palette.debugDisplay()
-        var engine: [Double] = [], view: [Double] = [], draw: [Double] = []
+        var engine: [Double] = [], view: [Double] = [], layout: [Double] = [], draw: [Double] = []
         for _ in 0..<15 {
             host.setQuery("")
             palette.debugRender()
@@ -73,15 +73,27 @@ func paletteOpenBench(count: Int) throws {
                 return Double(now - t) / 1e6
             }
             host.setQuery(query)
+            _ = try? host.view(rows: 0..<55)
             engine.append(lap())
             palette.debugRender()
             view.append(lap())
+            palette.debugLayout()
+            layout.append(lap())
             palette.debugDisplay()
             draw.append(lap())
         }
-        for (name, samples) in [("engine", engine), ("view", view), ("draw", draw)] {
+        for (name, samples) in [("engine+view()", engine), ("render (JS again + AppKit)", view), ("layout", layout), ("display", draw)] {
             let sorted = samples.sorted()
             report(count, "\"\(query)\" \(name)", (sorted[sorted.count / 2], sorted[sorted.count - 1]))
+        }
+    }
+    // PASTILLE_PROFILE=<seconds>: types "1" and clears it in a loop, for a sampler to watch.
+    if let seconds = ProcessInfo.processInfo.environment["PASTILLE_PROFILE"].flatMap(Double.init), count == 1_000 {
+        FileHandle.standardError.write(Data("profile pid \(ProcessInfo.processInfo.processIdentifier)\n".utf8))
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            host.setQuery("1"); palette.debugRender(); palette.debugDisplay()
+            host.setQuery(""); palette.debugRender(); palette.debugDisplay()
         }
     }
     host.setQuery("")

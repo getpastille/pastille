@@ -114,6 +114,22 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         }
     }
 
+    /// The cells on screen now, for tests.
+    var debugCells: [NSView] {
+        (0..<table.numberOfRows).compactMap { table.view(atColumn: 0, row: $0, makeIfNecessary: false) }
+    }
+
+    /// Cells of rows the table let go, used again: the table did not reuse its own, and making a
+    /// cell (its fields, layers and constraints) was most of what drawing a list cost.
+    private var spareCells: [ItemCell] = []
+
+    func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
+        if let cell = rowView.view(atColumn: 0) as? ItemCell {
+            cell.removeFromSuperview()
+            spareCells.append(cell)
+        }
+    }
+
     func numberOfRows(in tableView: NSTableView) -> Int { rowCount }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
@@ -132,8 +148,7 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
             cell.show(title)
             return cell
         case .item(let item)?:
-            let cell = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? ItemCell ?? ItemCell()
-            cell.identifier = .init("item")
+            let cell = spareCells.popLast() ?? ItemCell()
             cell.show(item, thumbnail: item.imagePath.flatMap(thumbnail))
             return cell
         }
