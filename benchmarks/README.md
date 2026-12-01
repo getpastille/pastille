@@ -106,8 +106,8 @@ asks every process of the name, and startup becomes "the app's event loop answer
 
 Pastille's memory at rest in this run (35 MB) is left out: Pastille shows its palette at launch and the
 run measured it open. In a development build with the palette closed it takes 15 MB with 1,000 copies
-and 19 MB with 9,900; `measure.sh` now closes every window first. A complete rerun of all four apps on
-one machine is running in CI (`.github/workflows/benchmark.yml`); its results replace these.
+and 19 MB with 9,900; `measure.sh` now closes every window first. Pastille alone is now measured with
+`pastille.sh`, on the same Mac as the others, beside the installed app (see the README's comparison).
 
 The search times end when the list under the search field stops changing on screen, captured about
 every 9 ms: they include drawing, and Pastille's 61–93 ms against its 2–10 ms of searching in the
