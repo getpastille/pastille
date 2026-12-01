@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Pastille, your clipboard with a memory</title>
+  <desc id="desc">A clipboard manager for macOS and GNOME. Press Shift Command V, type two letters, press Return, and the copy is pasted where you were.</desc>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2a36"/><stop offset="1" stop-color="#17161c"/></linearGradient>
+    <radialGradient id="pastille" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#7d75ff"/><stop offset="1" stop-color="#4a40d8"/></radialGradient>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect x="1" y="1" width="1198" height="358" rx="24" fill="#1d1c23" stroke="#33313d" stroke-width="2"/>
+  <g id="title-block">
+  <g transform="translate(64 44) scale(0.1165) translate(-100 -100)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+    <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#ecebf2" stroke-opacity=".08" stroke-width="3"/>
+    <circle cx="512" cy="590" r="250" fill="#000" opacity=".4" filter="url(#blur)"/>
+    <circle cx="512" cy="565" r="250" fill="url(#pastille)"/>
+    <rect x="402" y="215" width="220" height="190" rx="44" fill="#f7f7f9"/>
+    <rect x="447" y="255" width="130" height="44" rx="22" fill="#2c2a36"/>
+    <rect x="372" y="560" width="280" height="40" rx="20" fill="#f7f7f9"/>
+    <rect x="372" y="640" width="180" height="40" rx="20" fill="#f7f7f9" opacity=".5"/>
+  </g>
+    <text x="182" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="76" font-weight="700" letter-spacing="-2.5" fill="#ecebf2">Pastille</text>
+    <text x="64" y="206" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="600" letter-spacing="-1" fill="#ecebf2">Your clipboard, with a memory.</text>
+    <text x="64" y="248" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#a09eaf">Free, open source, and your copies stay on your computer.</text>
+  </g>
+  <g id="gesture">
+    <rect x="724" y="63" width="46" height="46" rx="10" fill="#3d3b48"/><rect x="724" y="60" width="46" height="44" rx="10" fill="#25242d" stroke="#3d3b48" stroke-width="1.5"/><text x="747.0" y="90" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#ecebf2">⇧</text><rect x="777" y="63" width="46" height="46" rx="10" fill="#3d3b48"/><rect x="777" y="60" width="46" height="44" rx="10" fill="#25242d" stroke="#3d3b48" stroke-width="1.5"/><text x="800.0" y="90" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#ecebf2">⌘</text><rect x="830" y="63" width="46" height="46" rx="10" fill="#3d3b48"/><rect x="830" y="60" width="46" height="44" rx="10" fill="#25242d" stroke="#3d3b48" stroke-width="1.5"/><text x="853.0" y="90" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#ecebf2">V</text><text x="896" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#a09eaf">open Pastille</text><rect x="724" y="133" width="46" height="46" rx="10" fill="#3d3b48"/><rect x="724" y="130" width="46" height="44" rx="10" fill="#25242d" stroke="#3d3b48" stroke-width="1.5"/><text x="747.0" y="160" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#ecebf2">a</text><rect x="777" y="133" width="46" height="46" rx="10" fill="#3d3b48"/><rect x="777" y="130" width="46" height="44" rx="10" fill="#25242d" stroke="#3d3b48" stroke-width="1.5"/><text x="800.0" y="160" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#ecebf2">d</text><text x="896" y="160" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#a09eaf">type two letters</text><rect x="724" y="203" width="46" height="46" rx="10" fill="#3d3b48"/><rect x="724" y="200" width="46" height="44" rx="10" fill="#25242d" stroke="#3d3b48" stroke-width="1.5"/><text x="747.0" y="230" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#ecebf2">↵</text><text x="896" y="230" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#a09eaf">pasted where you were</text>
+  </g>
+  <line x1="64" y1="276" x2="1136" y2="276" stroke="#33313d" stroke-width="2"/>
+  <g id="values"><circle cx="71" cy="311" r="7" fill="#38bdf8"/><text x="86" y="318" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#38bdf8">Fluidity</text><circle cx="189" cy="311" r="7" fill="#8b85ff"/><text x="204" y="318" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#8b85ff">Simplicity</text><circle cx="321" cy="311" r="7" fill="#fbbf24"/><text x="336" y="318" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#fbbf24">Memory</text><circle cx="437" cy="311" r="7" fill="#34d399"/><text x="452" y="318" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#34d399">Trust</text></g>
+  <text x="1136" y="318" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" fill="#a09eaf">macOS 12+ · GNOME 46+ · MIT</text>
+</svg>

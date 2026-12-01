@@ -1,18 +1,16 @@
 <p align="center">
-  <img src="app/assets/app-icon.png" width="112" alt="Pastille icon: a clip holding an indigo pastille">
-</p>
-
-<h1 align="center">Pastille</h1>
-
-<p align="center">
-  <strong>Your clipboard, with a memory.</strong><br>
-  A keyboard-first clipboard manager for macOS and Linux. Free, open source, and your copies stay on your computer.
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.svg">
+    <img src="docs/media/hero-light.svg" width="100%" alt="Pastille, your clipboard with a memory: press ⇧⌘V, type two letters, press ↵, and the copy is pasted where you were. For macOS 12 or later and GNOME 46 or later, MIT licensed.">
+  </picture>
 </p>
 
 <p align="center">
+  <a href="https://github.com/getpastille/pastille/releases/latest"><strong>Download for Mac</strong></a> ·
+  <a href="#linux-ubuntu-gnome">Install on GNOME</a> ·
+  <a href="https://getpastille.pages.dev">Website</a>
+  <br><br>
   <a href="https://github.com/getpastille/pastille/releases/latest"><img src="https://img.shields.io/github/v/release/getpastille/pastille?label=download&color=4f46e5" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/macOS-12%2B-lightgrey" alt="macOS 12 or later">
-  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
 
 <p align="center">
@@ -24,17 +22,7 @@
 
 You copy a link, then a line of code, and the link is gone. Pastille keeps everything you copy:
 press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd>, type two letters, hit <kbd>↵</kbd>, and it is pasted
-where you were.
-
-<p align="center">
-  <a href="#find-anything-you-copied">Find</a> ·
-  <a href="#paste-it-clean">Paste clean</a> ·
-  <a href="#keep-at-hand-what-comes-back">Boards</a> ·
-  <a href="#private-by-design">Privacy</a> ·
-  <a href="#install">Install</a> ·
-  <a href="#every-shortcut">Shortcuts</a> ·
-  <a href="#questions">FAQ</a>
-</p>
+where you were. Free, open source, and your copies stay on your computer.
 
 ## Why Pastille
 
@@ -91,6 +79,9 @@ What you paste is what you meant to copy.
 | Rich text | Rich text, or plain text with <kbd>⌥</kbd><kbd>↵</kbd> |
 | Files from the Finder | The files |
 
+<details>
+<summary>Paste several copies at once, or one by one</summary>
+
 Need several things at once? Select them with <kbd>⇧</kbd><kbd>↓</kbd> or <kbd>⌘</kbd>-click, and
 <kbd>↵</kbd> pastes them as one block, one per line. Into a Markdown editor or a terminal, Markdown
 stays as it is.
@@ -101,6 +92,8 @@ pastes the next. A range comes out in the order you copied it, copies picked wit
 <kbd>⌘</kbd>-click in the order you picked them. The menu bar icon shows how far you are (`2/3`).
 There is nothing to stop: it ends after the last copy, as soon as you copy something else, or after
 two minutes without pasting.
+
+</details>
 
 ## Keep at hand what comes back
 
@@ -135,16 +128,16 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 - The history and its images are encrypted on disk with a key kept in your keychain. If the keychain
   refuses the key, nothing is written: your copies stay in memory until you quit, Pastille says so,
   and the encrypted history waits untouched for the next launch.
+
+<details>
+<summary>More: what the encryption protects against, invisible characters, retention, pause</summary>
+
 - What the encryption protects against, and what it does not: a stolen disk or a backup made without
   your keychain reveals nothing. A program running under your own account is another matter. On
   macOS the hardened runtime keeps it from loading code into Pastille to read the key; on Linux the
   GNOME keyring hands the key to any program of your session that asks for it. While Pastille runs,
   the history is in memory in clear, as in every clipboard manager; a deletion stays there only as
   long as <kbd>⌘</kbd><kbd>Z</kbd> can bring it back, a quarter of an hour at most.
-
-<details>
-<summary>More: invisible characters, retention, pause</summary>
-
 - Characters nobody sees (Unicode tags, zero-width spaces, direction controls) are counted in the
   row, what they spell is shown in the preview (<kbd>⌘</kbd><kbd>Y</kbd>), and they are left out of
   the paste. Emoji and scripts keep the joins they need.
@@ -187,11 +180,16 @@ Measured on a MacBook Air M1, each app holding the same 1,000 copies (p50; detai
 | Disk for 1,000 copies | **3.1 MB** | 6.0 MB | 8.1 MB | 3.3 MB |
 | App size | **5.7 MB** | 11 MB | 37 MB | 92 MB |
 
+<details>
+<summary>How these numbers were measured</summary>
+
 Pastille's column comes from the released app (`benchmarks/pastille.sh`); its disk from the same
 history saved by the current code (compressed history, opaque images without their alpha channel).
 The three searches were measured one after the other, typed with the keys of the keyboard in use, and
 each checked on a captured frame showing the copy found. CPU differences under 0.02 % are below what
 the measure can tell.
+
+</details>
 
 Pastille starts fastest, opens a little faster than Maccy, takes the least memory and disk, and is the
 only one whose history cannot be read from the disk. CopyQ shows a search's results faster; Maccy is
@@ -279,6 +277,9 @@ with an example.
   </picture>
 </p>
 
+<details>
+<summary>The full table, and opening Pastille from a script</summary>
+
 | Key | Action |
 |---|---|
 | <kbd>↵</kbd> · <kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd> | Paste the focused or numbered copy; several selected paste as one block |
@@ -304,6 +305,8 @@ open "pastille://search?q=invoice"
 ```
 
 The interface speaks English or French (Settings → Language).
+
+</details>
 
 ## What Pastille does not do
 
@@ -401,5 +404,6 @@ scripts/readme-media.sh  # redraws docs/media from the real palette, in memory, 
 MIT, see [LICENSE](LICENSE).
 
 <p align="center">
-  <a href="https://github.com/getpastille/pastille/releases/latest"><strong>Download Pastille for macOS</strong></a>
+  <a href="https://github.com/getpastille/pastille/releases/latest"><strong>Download Pastille for macOS</strong></a> ·
+  <a href="https://getpastille.pages.dev">getpastille.pages.dev</a>
 </p>
