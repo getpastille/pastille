@@ -3,17 +3,15 @@
 // (view.ts) and the native macOS palette draws with AppKit. No DOM here.
 
 import {describeFilters} from '@pastille/core/query';
-import {recognize} from '@pastille/core/recognize';
-import {hiddenChars} from '@pastille/core/shield';
 
 import {actionRows, boardRows, helpRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {ALT} from './platform';
 import {itemsOf, worthFavouriting} from './entries';
 import {TIPS, plural, type Words} from './i18n';
-import {shownImage} from './images';
+import {previewOf, type Preview} from './preview';
 import {rows, type RowWindow, type ViewRow} from './rowlist';
-import type {Item, Tab} from './types';
+import type {Tab} from './types';
 import {TUTORIALS, tutorialCard} from './tutorials';
 
 export {numberKey} from './rowlist';
@@ -24,7 +22,7 @@ const TABS: Tab[] = ['history', 'boards'];
 type ViewOverlay =
     | {kind: 'actions' | 'boards' | 'help', title: string, placeholder: string, query: string, index: number,
         choices: Array<{label: string, keys: string}>}
-    | {kind: 'preview', title: string, keys: string, text?: string, imagePath?: string, files?: string[], swatch?: string}
+    | {kind: 'preview', title: string, keys: string, preview: Preview}
     | {kind: 'edit', title: string, hint: string, text: string}
     | {kind: 'access', title: string, text: string, open: string, copy: string, waiting: string}
     | {kind: 'warn', title: string, text: string, cancel: string, proceed: string, note: string}
@@ -99,12 +97,6 @@ function board(p: Palette): ViewModel['board'] {
     };
 }
 
-/** The text of a copy, with what its hidden characters spell written on top. */
-export function previewText(item: Item, w: Words): string {
-    const {message} = hiddenChars(item.text);
-    return message ? `${w('preview.hidden', {message})}\n\n${item.text}` : item.text;
-}
-
 /** The words of the card that holds back a risky command. */
 export function riskWords(risks: string[], w: Words): {title: string, text: string, cancel: string, proceed: string, note: string} {
     const said = risks.map(r => w(`risk.${r}` as Parameters<Words>[0]));
@@ -128,16 +120,12 @@ function overlay(p: Palette): ViewOverlay | null {
             index: v.overlayIndex, choices: helpRows(p).map(({label, keys}) => ({label, keys}))};
     case 'tutorial': {
         const t = TUTORIALS.find(x => x.id === v.tutorial);
-        return t ? {kind: 'preview', ...tutorialCard(t, w)} : null;
+        if (!t) return null;
+        const card = tutorialCard(t, w);
+        return {kind: 'preview', title: card.title, keys: card.keys, preview: {type: 'text', text: card.text}};
     }
-    case 'preview': {
-        const item = v.subject;
-        const seen = item ? recognize(item) : {};
-        return {kind: 'preview', title: w('preview.title'), keys: `${MOD}Y`,
-            ...(item && shownImage(item) ? {imagePath: shownImage(item)}
-                : item?.kind === 'file' ? {files: item.files ?? []} : item ? {text: previewText(item, w)} : {}),
-            ...(seen.swatch ? {swatch: seen.swatch} : {})};
-    }
+    case 'preview':
+        return v.subject ? {kind: 'preview', title: w('preview.title'), keys: `${MOD}Y`, preview: previewOf(v.subject, w)} : null;
     case 'edit':
         return {kind: 'edit', title: w('edit.title'), hint: w('edit.hint', {mod: MOD}), text: v.overlayQuery};
     case 'access':

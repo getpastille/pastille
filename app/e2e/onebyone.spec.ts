@@ -16,19 +16,20 @@ test('⇧↵ pastes a range in the order it was copied; each ⌘V pastes the nex
 
     await expect.poll(async () => (await recorded(page)).pasted.map(c => c.text)).toEqual(['Martin']);
     await expect.poll(async () => (await recorded(page)).pasteKey).toEqual([true]);
-    await expect.poll(async () => (await recorded(page)).tray.at(-1)).toEqual({queue: {done: 1, total: 3}});
+    await expect.poll(async () => (await recorded(page)).tray.at(-1)).toEqual({queue: '1/3'});
 
     // The next copy waits on the clipboard; ⌘V only presses the key.
     await expect.poll(async () => (await recorded(page)).copied.at(-1)?.text).toBe('Léa');
     await pasteKey(page);
     await expect.poll(async () => (await recorded(page)).pressed).toBe(1);
-    await expect.poll(async () => (await recorded(page)).tray.at(-1)).toEqual({queue: {done: 2, total: 3}});
+    await expect.poll(async () => (await recorded(page)).tray.at(-1)).toEqual({queue: '2/3'});
 
     await expect.poll(async () => (await recorded(page)).copied.at(-1)?.text).toBe('lea@exemple.fr');
     await pasteKey(page);
     await expect.poll(async () => (await recorded(page)).pressed).toBe(2);
     await expect.poll(async () => (await recorded(page)).pasteKey).toEqual([true, false]);
-    await expect.poll(async () => (await recorded(page)).tray.at(-1)).toEqual({queue: null});
+    await expect.poll(async () => (await recorded(page)).tray.at(-1)).toEqual({queue: '3/3 ✓'});
+    await expect.poll(async () => (await recorded(page)).tray.at(-1), {timeout: 5000}).toEqual({queue: null});
 });
 
 test('a copy made meanwhile ends the queue', async ({page}) => {
@@ -39,6 +40,7 @@ test('a copy made meanwhile ends the queue', async ({page}) => {
     await expect.poll(async () => (await recorded(page)).pasteKey).toEqual([true]);
     await copy(page, {text: 'a note'});
     await expect.poll(async () => (await recorded(page)).pasteKey).toEqual([true, false]);
+    await expect.poll(async () => (await recorded(page)).tray.at(-1)).toEqual({queue: '1/3 · stopped, new copy'});
     await pasteKey(page);
     expect((await recorded(page)).pasted.map(c => c.text)).toEqual(['a']);
 });

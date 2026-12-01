@@ -89,7 +89,9 @@
 .pastille-choice:hover, .pastille-choice.chosen { background-color: rgba(255, 255, 255, 0.065); }
 .pastille-choice-label { font-size: 13px; }
 .pastille-preview-body { spacing: 8px; }
-.pastille-preview-text { font-family: monospace; font-size: 12.5px; }
+.pastille-preview-text { font-size: 13px; }
+.pastille-preview-text.mono { font-family: monospace; font-size: 12.5px; }
+.pastille-preview-site { font-weight: bold; font-size: 13px; }
 .pastille-preview-swatch { border-radius: 8px; }
 .pastille-overlay-text { font-size: 13px; }
 .pastille-overlay-note { font-size: 11.5px; color: #a09eaf; }

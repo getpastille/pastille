@@ -176,9 +176,46 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     let host = try startedHost(backend)
     settle()
     #expect(host.key(Press(key: "y", meta: true)))
-    guard case .preview(_, _, let text, _, _, _) = try host.view().overlay else { Issue.record("no preview"); return }
+    guard case .preview(_, _, .text(let text)) = try host.view().overlay else { Issue.record("no preview"); return }
     #expect(text == "line one\nline two")
     #expect(host.key(Press(key: "Escape")))
+    #expect(try host.view().overlay == nil)
+}
+
+/// ⌘Y shows each type of copy its own way: code coloured, a colour, a link with its site, files by name.
+@MainActor @Test func commandYShowsEachTypeOfCopyItsOwnWay() throws {
+    let backend = FakeBackend()
+    let now = Date().timeIntervalSince1970 * 1000
+    backend.waiting = [copy("return 42;", ago: 4), copy("#ff8800", ago: 3), copy("https://www.example.org/a", ago: 2),
+                       ["kind": "file", "text": "report.pdf", "hash": "f", "files": ["/Users/me/report.pdf"], "copiedAt": now]]
+    let host = try startedHost(backend)
+    settle()
+    func preview(_ index: Int) throws -> CopyPreview? {
+        host.hover(index)
+        #expect(host.key(Press(key: "y", meta: true)))
+        defer { _ = host.key(Press(key: "Escape")) }
+        guard case .preview(_, _, let shown) = try host.view().overlay else { return nil }
+        return shown
+    }
+    #expect(try preview(0) == .file([.init(path: "/Users/me/report.pdf", name: "report.pdf", folder: "/Users/me")]))
+    #expect(try preview(1) == .link(url: "https://www.example.org/a", site: "example.org"))
+    #expect(try preview(2) == .colour("#ff8800"))
+    #expect(try preview(3) == .code("return 42;", marks: [.init(from: 0, to: 6, token: .keyword), .init(from: 7, to: 9, token: .number)]))
+}
+
+/// Space opens the preview and closes it, as in the Finder; in a search it is a space.
+@MainActor @Test func spaceGlancesAtTheCopyUnlessASearchIsTyped() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a glance")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: " ")))
+    guard case .preview(_, _, .text(let text)) = try host.view().overlay else { Issue.record("no preview"); return }
+    #expect(text == "a glance")
+    #expect(host.key(Press(key: " ")))
+    #expect(try host.view().overlay == nil)
+    host.setQuery("a")
+    #expect(!host.key(Press(key: " ")), "the space goes into the search")
     #expect(try host.view().overlay == nil)
 }
 
@@ -287,6 +324,62 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(backend.pasted() == ["Facture 42"])
 }
 
+/// ⇧↵ shows how far the copies pasted one by one are beside the icon, then says how they ended.
+@MainActor @Test func theMenuBarCountsTheQueueThenSaysItEnded() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a", ago: 3), copy("b", ago: 2), copy("c", ago: 1)]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "a", meta: true)))
+    #expect(host.key(Press(key: "Enter", shift: true)))
+    settle()
+    backend.waiting = [copy("a new copy")]
+    host.emit("clips")
+    settle()
+    let labels = backend.asked.filter { $0.0 == "tray_state" && $0.1.keys.contains("queue") }.map { QueueProgress(json: $0.1["queue"])?.label }
+    #expect(labels == ["1/3", "1/3 · stopped, new copy"])
+}
+
+/// ⌥↵ pastes a formatted copy as plain text: no HTML, no RTF reach the app; ↵ keeps the formatting.
+@MainActor @Test func optionEnterPastesAsPlainText() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("Bold words").merging(["html": "<b>Bold words</b>", "rtf": "{\\rtf1 Bold words}"]) { a, _ in a }]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "Enter", alt: true)))
+    settle()
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    let clips = backend.asked.filter { $0.0 == "paste" }.compactMap { $0.1["clip"] as? [String: Any] }
+    #expect(clips.count == 2)
+    #expect(clips.first?["text"] as? String == "Bold words" && clips.first?["html"] == nil && clips.first?["rtf"] == nil)
+    #expect(clips.last?["html"] as? String == "<b>Bold words</b>")
+}
+
+/// ⌘K follows the copy: an image offers its text right after Paste, a text offers its original and the editor.
+@MainActor @Test func commandKListsOnlyTheActionsThatFitTheCopy() throws {
+    let backend = FakeBackend()
+    backend.ocrText = "Total 42"
+    let host = try startedHost(backend)
+    settle()
+    let now = Date().timeIntervalSince1970 * 1000
+    backend.waiting = [copy("plain words", ago: 5),
+                       ["kind": "file", "text": "shot.png", "hash": "f1", "files": ["/Users/me/shot.png"], "copiedAt": now]]
+    host.emit("clips")
+    settle(0.2)
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(_, _, _, _, _, let image) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(image.prefix(2).map(\.label) == ["Paste", "Paste the text read in the image"], "↵ pastes: Paste stays first, the image's own action next")
+    #expect(!image.contains { $0.label == "Edit" || $0.label.hasPrefix("Paste original") })
+    #expect(host.key(Press(key: "Escape")))
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(_, _, _, _, _, let text) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(text.first?.label == "Paste")
+    #expect(text.contains { $0.label == "Edit" } && text.contains { $0.label.hasPrefix("Paste original") })
+    #expect(!text.contains { $0.label == "Paste the text read in the image" })
+}
+
 /// The Accessibility card covers the list: the pointer over a row changes nothing.
 @MainActor @Test func thePointerOverTheListLeavesTheAccessCardAlone() throws {
     let backend = FakeBackend()
@@ -313,7 +406,7 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     settle(0.2)
     #expect(items(try host.view()).map(\.imagePath) == ["/Users/me/CleanShot.png", nil])
     #expect(host.key(Press(key: "y", meta: true)))
-    guard case .preview(_, _, _, let imagePath, _, _) = try host.view().overlay else { Issue.record("no preview"); return }
+    guard case .preview(_, _, .image(let imagePath)) = try host.view().overlay else { Issue.record("no preview"); return }
     #expect(imagePath == "/Users/me/CleanShot.png")
 }
 

@@ -29,10 +29,11 @@ export const Palette = GObject.registerClass({
      * @param {object} deps
      * @param {object} deps.host  the palette's code (PastilleHost)
      * @param {(path: string, size: number) => Gio.Icon|null} deps.thumbnail
+     * @param {(path: string) => {width: number, height: number}|null} deps.imageSize  known once its thumbnail is
      * @param {object} deps.settingsHooks
      * @param {(level: string, message: string) => void} deps.log
      */
-    _init({host, thumbnail, settingsHooks, log}) {
+    _init({host, thumbnail, imageSize, settingsHooks, log}) {
         super._init({style_class: 'pastille-palette', vertical: true, reactive: true, width: WIDTH, height: HEIGHT,
             visible: false});
         this._host = host;
@@ -89,6 +90,7 @@ export const Palette = GObject.registerClass({
             openAccessSettings: () => this.call(() => this._host.openAccessSettings()),
             copyInstead: () => this.call(() => this._host.copyInstead()),
             thumbnail,
+            imageSize,
             settingsHooks,
             watchKeys: actor => this.watchKeys(actor),
         });

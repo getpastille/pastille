@@ -16,7 +16,7 @@ private let copies = 10_000
 /// work (benchmarks/calibration.js) takes 60 ms in JavaScriptCore: a slower machine, a CI runner, gets
 /// as much more time as that same work takes it, and a faster one no less.
 private let referenceCalibrationMs = 60.0
-private let scale: Double = {
+let scale: Double = {
     let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("benchmarks/calibration.js")
     guard let script = try? String(contentsOf: url, encoding: .utf8),

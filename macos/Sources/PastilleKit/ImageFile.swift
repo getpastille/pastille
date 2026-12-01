@@ -3,6 +3,7 @@
 // and for its look. Only image files, of a reasonable size, at an absolute path.
 
 import Foundation
+import ImageIO
 
 public enum ImageFile {
     /// The extensions read as images.
@@ -18,5 +19,26 @@ public enum ImageFile {
               let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
               values.isRegularFile == true, (values.fileSize ?? 0) <= maxBytes else { return nil }
         return try? Data(contentsOf: url)
+    }
+
+    /// The pixels the palette can show of an image on its long side: a preview, two points per pixel.
+    static let shownPixels = 1024
+
+    /// The image in `data`, decoded no larger than the palette shows it, with its own size in points:
+    /// a 20-megapixel photo costs the pixels on screen, not its 80 MB of decoded pixels.
+    public static func downsampled(_ data: Data) -> (image: CGImage, size: CGSize)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = props[kCGImagePropertyPixelWidth] as? Int, let height = props[kCGImagePropertyPixelHeight] as? Int,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceShouldCacheImmediately: true,
+                  kCGImageSourceThumbnailMaxPixelSize: shownPixels,
+              ] as CFDictionary) else { return nil }
+        // A PNG without a resolution is at 72 dpi, one pixel per point; a turned photo keeps its turn.
+        let points = 72 / (props[kCGImagePropertyDPIWidth] as? Double ?? 72)
+        let factor = Double(max(width, height)) * points / Double(max(image.width, image.height))
+        return (image, CGSize(width: Double(image.width) * factor, height: Double(image.height) * factor))
     }
 }

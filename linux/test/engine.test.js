@@ -30,7 +30,8 @@ let saved = '';
 const answers = {
     load_settings: () => settings,
     open_shortcut: () => settings.openShortcut,
-    ocr_engine: () => 'none',
+    ocr_engine: () => 'tesseract',
+    ocr_file: () => 'Total 42',
     load_state: () => saved,
     save_state: args => { saved = args.json; return null; },
     take_clips: () => inbox.splice(0),
@@ -105,10 +106,62 @@ const run = async () => {
     host.choose(overlay.choices.findIndex(c => c.label.toLowerCase().includes('favorites')));
     overlay = JSON.parse(host.view()).overlay;
     check('a tutorial is drawn as the preview sheet, with Ctrl as its modifier',
-        overlay?.kind === 'preview' && overlay.keys === 'Ctrl+T' && overlay.text.includes('Ctrl+T'), JSON.stringify(overlay));
+        overlay?.kind === 'preview' && overlay.keys === 'Ctrl+T' && overlay.preview.text.includes('Ctrl+T'), JSON.stringify(overlay));
     host.key({...press, key: 'ArrowLeft'}, where);
     check('← goes back to the list of tutorials', JSON.parse(host.view()).overlay?.kind === 'help');
     host.closeOverlay();
+
+    inbox.push({kind: 'file', text: 'report.pdf', hash: 'h4', files: ['/home/me/report.pdf'], copiedAt: Date.now()});
+    host.emit('clips', '');
+    await wait(50);
+    host.openActions();
+    const forFile = JSON.parse(host.view()).overlay.choices.map(c => c.label);
+    check('Ctrl+K on a file offers neither the original text nor the editor',
+        forFile[0] === 'Paste' && !forFile.includes('Edit') && !forFile.some(l => l.startsWith('Paste original')), JSON.stringify(forFile));
+    host.closeOverlay();
+    host.key({...press, key: 'y', meta: true}, where);
+    const preview = JSON.parse(host.view()).overlay?.preview;
+    check('Ctrl+Y shows a file by its name and folder', preview?.type === 'file' &&
+        preview.files[0].name === 'report.pdf' && preview.files[0].folder === '/home/me', JSON.stringify(preview));
+    host.closeOverlay();
+    host.key({...press, key: 'ArrowDown'}, where);
+    host.openActions();
+    const forText = JSON.parse(host.view()).overlay.choices.map(c => c.label);
+    check('Ctrl+K on a text offers its original and the editor',
+        forText.includes('Edit') && forText.some(l => l.startsWith('Paste original')), JSON.stringify(forText));
+    host.closeOverlay();
+
+    inbox.push({kind: 'text', text: 'Bold words', html: '<b>Bold words</b>', hash: 'h5', copiedAt: Date.now()});
+    host.emit('clips', '');
+    await wait(50);
+    host.hover(0);
+    host.key({...press, key: 'Enter', alt: true}, where);
+    await wait(50);
+    const plain = called.filter(c => c.command === 'paste').at(-1)?.args?.clip;
+    check('Alt+Enter pastes a formatted copy as plain text', plain?.text === 'Bold words' && plain.html === undefined, JSON.stringify(plain));
+    host.openActions();
+    host.setOverlayQuery('plain text');
+    const found = JSON.parse(host.view()).overlay.choices;
+    check('Ctrl+K finds it as plain text, with Alt+↵', found.length === 1 && found[0].keys === 'Alt+↵', JSON.stringify(found));
+    host.closeOverlay();
+
+    inbox.push({kind: 'file', text: 'shot.png', hash: 'h6', files: ['/home/me/shot.png'], copiedAt: Date.now()});
+    host.emit('clips', '');
+    await wait(100);
+    host.hover(0);
+    host.openActions();
+    const forImage = JSON.parse(host.view()).overlay.choices.map(c => c.label);
+    check('Ctrl+K on an image keeps Paste first, its read text right after',
+        forImage[0] === 'Paste' && forImage[1] === 'Paste the text read in the image', JSON.stringify(forImage));
+    host.closeOverlay();
+
+    host.key({...press, key: ' '}, where);
+    check('Space opens the preview', JSON.parse(host.view()).overlay?.kind === 'preview');
+    host.key({...press, key: ' '}, where);
+    check('Space closes it', JSON.parse(host.view()).overlay === null);
+    host.setQuery('bold');
+    check('a Space typed in a search is a space', host.key({...press, key: ' '}, where) === false && JSON.parse(host.view()).overlay === null);
+    host.setQuery('');
 
     await wait(1100);
     check('the history was saved', saved.includes('third copy'));

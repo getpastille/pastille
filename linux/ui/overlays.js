@@ -7,6 +7,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
+import {codeMarkup, fileLines, shownSize} from './preview.js';
 import {SettingsPane} from './settings.js';
 
 const label = (text, style_class, {wrap = false, ...props} = {}) => {
@@ -30,7 +31,7 @@ class PastilleOverlayPane extends St.BoxLayout {
     /**
      * @param {object} hooks  the palette's host calls, and the shell's services:
      *   setOverlayQuery, choose, closeOverlay, pasteAnyway, openAccessSettings, copyInstead,
-     *   thumbnail(path, size), settingsHooks
+     *   thumbnail(path, size), imageSize(path), settingsHooks
      */
     _init(hooks) {
         super._init({style_class: 'pastille-overlay', vertical: true, x_expand: true, y_expand: true, reactive: true});
@@ -146,22 +147,7 @@ class PastilleOverlayPane extends St.BoxLayout {
             this._title.text = overlay.title;
             this._keys.text = overlay.keys;
             this._body.destroy_all_children();
-            if (overlay.swatch) {
-                const swatch = new St.Widget({style_class: 'pastille-preview-swatch', height: 48});
-                swatch.set_style(`background-color: ${overlay.swatch};`);
-                this._body.add_child(swatch);
-            }
-            if (overlay.imagePath) {
-                const gicon = this._hooks.thumbnail(overlay.imagePath, 300);
-                this._body.add_child(gicon ? new St.Icon({gicon, icon_size: 300, style_class: 'pastille-preview-image'})
-                    : label('…', 'pastille-overlay-note'));
-            } else if (overlay.files) {
-                for (const f of overlay.files) this._body.add_child(label(f, 'pastille-preview-text mono', {wrap: true}));
-            } else if (overlay.text !== undefined) {
-                const text = label(overlay.text, 'pastille-preview-text', {wrap: true});
-                text.clutter_text.selectable = true;
-                this._body.add_child(text);
-            }
+            for (const actor of this._previewActors(overlay.preview)) this._body.add_child(actor);
             break;
         case 'edit':
             this._title.text = overlay.title;
@@ -188,6 +174,39 @@ class PastilleOverlayPane extends St.BoxLayout {
             this._title.text = this._hooks.settingsHooks.word('settings.title');
             this._settings.refresh();
             break;
+        }
+    }
+
+    /** The actors that show a copy by its type, as Overlays.swift shows it. */
+    _previewActors(preview) {
+        const text = (shown, style_class) => {
+            const l = label(shown, style_class, {wrap: true});
+            l.clutter_text.selectable = true;
+            return l;
+        };
+        switch (preview.type) {
+        case 'text': return [text(preview.text, 'pastille-preview-text')];
+        case 'code': {
+            const code = text('', 'pastille-preview-text mono');
+            code.clutter_text.set_markup(codeMarkup(preview.text, preview.marks));
+            return [code];
+        }
+        case 'colour': {
+            const swatch = new St.Widget({style_class: 'pastille-preview-swatch', height: 120, x_expand: true});
+            swatch.set_style(`background-color: ${preview.colour};`);
+            return [swatch, text(preview.colour, 'pastille-preview-text mono')];
+        }
+        case 'link': return [label(preview.site, 'pastille-preview-site'), text(preview.url, 'pastille-preview-text mono')];
+        case 'image': {
+            const gicon = this._hooks.thumbnail(preview.path);
+            return [gicon ? new St.Icon({gicon, icon_size: shownSize(this._hooks.imageSize(preview.path)), style_class: 'pastille-preview-image'})
+                : label('…', 'pastille-overlay-note')];
+        }
+        case 'file': return preview.files.flatMap(file => {
+            const [name, where] = fileLines(file);
+            return [label(name, 'pastille-preview-site'), text(where, 'pastille-overlay-note')];
+        });
+        default: throw new Error(`pastille: unknown preview ${preview.type}`);
         }
     }
 

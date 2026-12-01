@@ -20,11 +20,12 @@ const MAX_IMAGE_FILE = 40 * 1024 * 1024;
 const isWebPage = url => typeof url === 'string' && /^https?:\/\//.test(url) && !/[\s\x00-\x1f]/.test(url);
 const isBundle = b => typeof b === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(b);
 
-/** How far the copies pasted one by one are, from the palette's JSON; null when none wait. */
+/** The longest label shown beside the icon: a count, or a few words saying how the queue ended. */
+const MAX_QUEUE_LABEL = 60;
+
+/** What the palette says beside the icon while copies are pasted one by one, or null. */
 export function queueProgress(raw) {
-    const {done, total} = raw && typeof raw === 'object' ? raw : {};
-    const counts = Number.isInteger(done) && Number.isInteger(total) && done > 0 && done < total;
-    return counts ? {done, total} : null;
+    return typeof raw === 'string' && raw && raw.length <= MAX_QUEUE_LABEL ? raw : null;
 }
 
 /** What goes back on the clipboard for a paste or a copy, from the palette's JSON. */

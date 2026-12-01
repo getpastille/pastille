@@ -27,6 +27,7 @@ import {accelerator} from './lib/settings.js';
 import {Store, dataDir} from './lib/store.js';
 import {Indicator, menuWords, unsealedWords} from './ui/indicator.js';
 import {Palette} from './ui/palette.js';
+import {pngSize} from './ui/preview.js';
 
 /** How long a closed palette keeps its search texts, for a quick reopening. */
 const RELIEF_SECONDS = 3;
@@ -111,6 +112,7 @@ export default class PastilleExtension extends Extension {
         this._palette = new Palette({
             host: this._host,
             thumbnail: (path, size) => this._thumbnail(path, size),
+            imageSize: path => this._thumbnails.get(path)?.size ?? null,
             settingsHooks: this._settingsHooks(),
             log,
         });
@@ -252,17 +254,18 @@ export default class PastilleExtension extends Extension {
         };
     }
 
-    /** An image of the history, or one copied as a file, as an icon; null while it is read. */
+    /** An image of the history, or one copied as a file, as an icon; null while it is read. Its size is kept
+     * beside it, from its header, for the preview. */
     _thumbnail(path, _size) {
         const cached = this._thumbnails.get(path);
-        if (cached) return cached;
+        if (cached) return cached.icon;
         if (this._loading.has(path)) return null;
         this._loading.add(path);
         this._readImage(path)
             .then(png => {
                 if (!png || !this._thumbnails) return;
                 if (this._thumbnails.size >= MAX_THUMBNAILS) this._thumbnails.delete(this._thumbnails.keys().next().value);
-                this._thumbnails.set(path, Gio.BytesIcon.new(new GLib.Bytes(png)));
+                this._thumbnails.set(path, {icon: Gio.BytesIcon.new(new GLib.Bytes(png)), size: pngSize(png)});
                 this._palette?.setNeedsRender();
             })
             .catch(e => log('warn', `image not shown: ${e.message}`))
