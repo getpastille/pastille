@@ -3,6 +3,7 @@
 
 import {isLang} from './i18n.ts';
 import {IS_MAC} from './platform.ts';
+import {LOCK_AFTER_MINUTES} from './lock.ts';
 import {isShortcut} from './shortcut.ts';
 import type {Settings, SourceApp} from './types';
 
@@ -10,7 +11,7 @@ export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
     lang: 'en', openShortcut: IS_MAC ? 'Cmd+Shift+V' : 'Ctrl+P', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
-    hideSecrets: true, excludedApps: [], defaultAppsAdded: false, openAtLogin: true, pausedUntil: 0,
+    hideSecrets: true, excludedApps: [], defaultAppsAdded: false, openAtLogin: true, pausedUntil: 0, lockAfterMinutes: 0,
 };
 
 export const PAUSES = ['5min', '1h', 'tomorrow'] as const;
@@ -49,6 +50,8 @@ export function normalizeSettings(raw: unknown): Settings {
         defaultAppsAdded: bool('defaultAppsAdded'),
         openAtLogin: bool('openAtLogin'),
         pausedUntil: typeof r.pausedUntil === 'number' && r.pausedUntil > 0 ? Math.floor(r.pausedUntil) : 0,
+        lockAfterMinutes: (LOCK_AFTER_MINUTES as readonly number[]).includes(r.lockAfterMinutes as number)
+            ? r.lockAfterMinutes as number : DEFAULT_SETTINGS.lockAfterMinutes,
     };
 }
 

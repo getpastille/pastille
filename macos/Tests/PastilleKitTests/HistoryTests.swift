@@ -107,3 +107,49 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
     settle()
     #expect(items(try host.view()).map(\.title) == ["npm_••••••••", "NPM_••••••••", "490154203237518"])
 }
+
+/// Left unused longer than the settings allow, the palette shows nothing and pastes nothing until
+/// Touch ID or the password says the person may see it.
+@MainActor @Test func aLockedPaletteShowsNothingUntilTouchIDOpensIt() throws {
+    let backend = FakeBackend()
+    backend.settings = ["lang": "en", "lockAfterMinutes": 5]
+    backend.waiting = [copy("salary review")]
+    let host = try startedHost(backend)
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle()
+    var view = try host.view()
+    #expect(items(view).isEmpty && view.rowCount == 0)
+    #expect(view.empty?.title == "Pastille is locked")
+    #expect(view.overlay == nil)
+    #expect(backend.asked.filter { $0.0 == "authenticate" }.count == 1)
+    #expect(host.key(Press(key: "1", meta: true)))
+    #expect(host.key(Press(key: "k", meta: true)))
+    host.setQuery("salary")
+    host.click(0, shift: false, command: false)
+    settle()
+    view = try host.view()
+    #expect(backend.pasted().isEmpty)
+    #expect(items(view).isEmpty && view.overlay == nil)
+    backend.authenticates = true
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["salary review"])
+    #expect(backend.pasted().isEmpty, "the Enter that unlocks pastes nothing")
+}
+
+/// Used again within the time chosen, the palette opens without asking.
+@MainActor @Test func aPaletteUsedRecentlyOpensWithoutAsking() throws {
+    let backend = FakeBackend()
+    backend.settings = ["lang": "en", "lockAfterMinutes": 5]
+    backend.authenticates = true
+    backend.waiting = [copy("note")]
+    let host = try startedHost(backend)
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle()
+    #expect(backend.asked.filter { $0.0 == "authenticate" }.count == 1)
+    #expect(items(try host.view()).map(\.title) == ["note"])
+}

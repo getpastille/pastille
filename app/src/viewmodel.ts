@@ -60,6 +60,7 @@ export interface ViewModel {
 export function emptyMessage(p: Palette): {title: string, text: string} {
     const w = p.w;
     const saved = p.v.tab === 'boards' ? p.store.activeBoard.query : undefined;
+    if (p.v.locked) return {title: w('lock.title'), text: w('lock.text')};
     if (p.v.query.trim()) return {title: w('empty.search'), text: w('empty.searchText', {q: p.v.query})};
     if (p.v.tab === 'history') return {title: w('empty.history'), text: w('empty.historyText')};
     if (typeof saved === 'string') return {title: w('empty.saved'), text: w('empty.savedText', {q: saved})};

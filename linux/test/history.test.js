@@ -136,6 +136,46 @@ async function secretsMasked() {
     check('a token, alone or as a setting, is masked; an IMEI is not', top === 'npm_••••••••,NPM_••••••••,490154203237518', top);
 }
 
+/**
+ * The palette's lock, as the engine runs it in GJS. GNOME itself does not offer the lock yet (its
+ * backend has no way to authenticate, TASK-47): this fake one says yes or no as the Mac's does.
+ */
+async function lockedPalette() {
+    let authenticates = false;
+    const asked = [];
+    const locked = makeSandbox({
+        invoke: async (command, args) => {
+            asked.push(command);
+            if (command === 'authenticate') return authenticates;
+            if (command === 'load_settings') return {...settings, lockAfterMinutes: 5};
+            if (command === 'take_clips') return [{kind: 'text', text: 'salary review', hash: 'h-salary', copiedAt: Date.now()}];
+            const answer = answers[command];
+            if (!answer) throw new Error(`fake backend: unknown command ${command}`);
+            return answer(args);
+        },
+        redraw: () => {},
+        log: (level, message) => logs.push(`${level}: ${message}`),
+    });
+    const lockedHost = createEngine(locked.sandbox);
+    const view = () => JSON.parse(lockedHost.view());
+    lockedHost.start();
+    for (let i = 0; i < 100 && !asked.includes('ready'); i++) await wait(10);
+    lockedHost.emit('opened', JSON.stringify({at: Date.now()}));
+    await wait(50);
+    check('locked, the palette shows no copy', view().rowCount === 0 && view().empty?.title === 'Pastille is locked',
+        JSON.stringify(view().empty));
+    lockedHost.key(press('1', {meta: true}), where);
+    lockedHost.setQuery('salary');
+    check('locked, a key or a search shows nothing', view().rowCount === 0 && view().query === '', JSON.stringify(view().query));
+    authenticates = true;
+    lockedHost.key(press('Enter'), where);
+    await wait(50);
+    check('once the system says yes, the copies are back',
+        view().rows.filter(r => r.type === 'item').map(r => r.title).join() === 'salary review');
+    check('locked, nothing was pasted', !asked.includes('paste'));
+    locked.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -143,6 +183,7 @@ const run = async () => {
     await undoAndRedo();
     await universalSearch();
     await secretsMasked();
+    await lockedPalette();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

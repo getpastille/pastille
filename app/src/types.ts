@@ -36,4 +36,6 @@ export interface Settings {
     openAtLogin: boolean;
     /** Recording is paused until this time (epoch ms); 0 records. */
     pausedUntil: number;
+    /** Minutes without using the palette after which opening it asks who is there; 0 never asks. */
+    lockAfterMinutes: number;
 }

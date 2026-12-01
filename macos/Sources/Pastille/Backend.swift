@@ -114,11 +114,18 @@ final class Backend: HostBackend {
         case "report_open":
             Log.info("slow opening: \(args["ms"] ?? "?") ms")
             reply(.success(nil))
+        case "authenticate": authenticate(args["reason"] as? String, reply: reply)
         case "ready": reply(.success(nil))
         default:
             Log.error("unknown command \(command)")
             reply(.failure(BackendError("unknown command \(command)")))
         }
+    }
+
+    /// Touch ID or the password, for the palette's lock; macOS shows `reason` in its prompt.
+    private func authenticate(_ reason: String?, reply: @escaping (Result<Any?, Error>) -> Void) {
+        guard let reason, !reason.isEmpty else { reply(.failure(BackendError("authenticate: no reason"))); return }
+        Owner.authenticate(reason: reason) { answer in reply(answer.map { opened -> Any? in opened }) }
     }
 
     private func saveState(_ args: [String: Any]) -> Result<Any?, Error> {

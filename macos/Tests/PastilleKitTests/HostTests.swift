@@ -13,6 +13,8 @@ final class FakeBackend: HostBackend {
     var ocrText = ""
     /// The app in front when pasting.
     var target: String?
+    /// What Touch ID or the password answers.
+    var authenticates = false
 
     func invoke(_ command: String, args: [String: Any], reply: @escaping (Result<Any?, Error>) -> Void) {
         asked.append((command, args))
@@ -27,6 +29,7 @@ final class FakeBackend: HostBackend {
         case "accessibility_status": reply(.success(trusted))
         case "ocr", "ocr_file": reply(.success(ocrText))
         case "target_app": reply(.success(target))
+        case "authenticate": reply(.success(authenticates))
         default: reply(.success(nil))
         }
     }

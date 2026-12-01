@@ -83,6 +83,10 @@ test('settings: out-of-range values take their default, duplicates go', () => {
     eq(S.parse('', ['en']).lang, 'en');
 });
 
+test('settings: GNOME keeps no lock, so the palette never asks for what it cannot check (TASK-47)', () => {
+    eq(S.validated({lockAfterMinutes: 5}, ['en']).lockAfterMinutes, undefined);
+});
+
 test('settings: password apps are left out from the start, once; those let go stay out', () => {
     const first = S.parse('', ['en']);
     ok(first.defaultAppsAdded, 'added');

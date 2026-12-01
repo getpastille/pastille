@@ -125,6 +125,8 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
   password, two-factor secrets, IBANs, card numbers and French social security numbers, each checked
   by its check digits, are masked in the list and forgotten after an hour. A six-digit one-time code
   goes as soon as you paste it.
+- On a Mac, the palette can lock once left unused for a while (Settings → Lock with Touch ID): it
+  shows nothing until Touch ID or your password opens it, and switching the lock off asks first.
 - A command copied in a browser that would download and run a script, run hidden text or lift a
   download's quarantine asks before it lands in a terminal: the "paste this to prove you are human"
   scam stops there.
