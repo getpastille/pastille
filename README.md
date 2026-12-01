@@ -383,6 +383,8 @@ npm run e2e            # the palette in Chromium, the native side faked (Playwri
 npm run macos:test     # the native app's tests
 npm run linux:test     # the extension's logic and the palette's bundle, in GJS
 npm run linux:test:shell  # and the whole extension in a throwaway headless GNOME Shell
+npm run linux:check    # the same two, from a Mac (or any machine with Docker), in Ubuntu 24.04
+npm run linux:check:shell
 scripts/readme-media.sh  # redraws docs/media from the real palette, in memory, never on screen
 ```
 
