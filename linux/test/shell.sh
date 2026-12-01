@@ -374,6 +374,58 @@ if until_true "$STATE._palette._overlay.kind === 'preview' && $STATE._palette._o
 then ok 'Ctrl+Y colours code'; shot code-preview; else fail 'the code is not coloured' "$(ev "JSON.stringify($VIEW.overlay)" || true)"; fi
 press Escape
 
+# A 20 MP image (5472 × 3648, a camera's), as macos/Tests/PastilleTests/PreviewTests.swift measures it:
+# from Ctrl+Y to the first frame painted with the image, its thumbnails forgotten before each run, so
+# each run reads, unseals, decodes and draws it again. Timed inside the shell (one Eval would only see
+# its own start): GNOME Shell here draws with Mesa's software renderer, not a graphics card.
+press Escape
+ev "$STATE._palette.close(); true" >/dev/null
+ev "(() => { const P = imports.gi.GdkPixbuf; const W = 5472, H = 3648; const src = P.Pixbuf.new(P.Colorspace.RGB, false, 8, W, H); for (let i = 0; i < 64; i++) src.new_subpixbuf((i % 8) * W / 8, Math.floor(i / 8) * H / 8, W / 8, H / 8).fill(((i % 8) * 32) * 0x1000000 + Math.floor(i / 8) * 32 * 0x10000 + 0x80ff); const [, png] = src.save_to_bufferv('png', [], []); global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('image/png', new GLib.Bytes(png))); return true; })()" >/dev/null
+until_true "$VIEW.rows.filter(r => r.type === 'item' && r.kind === 'image').length === 3" 100 || fail 'the 20 MP image was not recorded'
+press Control_L p
+until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open'
+sleep 1
+TIME_20MP="(async () => {
+    const St = imports.gi.St, S = $STATE, P = S._palette;
+    const wait = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return GLib.SOURCE_REMOVE; }));
+    const key = k => S._host.key({key: k, meta: k === 'y', ctrl: false, alt: false, shift: false},
+        {typingElsewhere: false, queryTextSelected: false, queryAllSelected: false});
+    const runs = [];
+    for (let i = 0; i < 7; i++) {
+        S._thumbnails.clear();
+        const t0 = GLib.get_monotonic_time();
+        key('y');
+        for (let n = 0; n < 5000; n++) {
+            const icon = P._overlay._body?.get_first_child();
+            if (icon instanceof St.Icon && icon.get_first_child()?.content) break;
+            await wait(1);
+        }
+        await new Promise(r => { const id = global.stage.connect('after-paint', () => { global.stage.disconnect(id); r(); }); global.stage.queue_redraw(); });
+        runs.push(Math.round((GLib.get_monotonic_time() - t0) / 100) / 10);
+        key('Escape');
+        await wait(300);
+    }
+    globalThis.__pastille20mp = runs;
+})()"
+ev "$TIME_20MP; true" >/dev/null
+until_true "Array.isArray(globalThis.__pastille20mp)" 300 || fail 'the 20 MP preview was not timed'
+runs="$(ev "JSON.stringify(globalThis.__pastille20mp)" | tr -d '"')"
+echo "# a 20 MP image previewed, Ctrl+Y to painted, in ms: $runs"
+PARTS_20MP="(async () => {
+    const S = $STATE, path = $VIEW.rows.find(r => r.kind === 'image').imagePath, parts = [];
+    for (let i = 0; i < 5; i++) {
+        const t0 = GLib.get_monotonic_time();
+        const png = await S._backend.store.readPng(path);
+        const t1 = GLib.get_monotonic_time();
+        imports.gi.GdkPixbuf.Pixbuf.new_from_stream_at_scale(imports.gi.Gio.MemoryInputStream.new_from_bytes(new GLib.Bytes(png)), 300, 300, true, null);
+        parts.push([Math.round((t1 - t0) / 1000), Math.round((GLib.get_monotonic_time() - t1) / 1000)]);
+    }
+    globalThis.__pastille20mpParts = parts;
+})()"
+ev "$PARTS_20MP; true" >/dev/null
+until_true "Array.isArray(globalThis.__pastille20mpParts)" 100 || true
+echo "# its parts, [read and unseal, decode at 300 px] in ms: $(ev "JSON.stringify(globalThis.__pastille20mpParts)" | tr -d '"')"
+
 # The shortcut, changed in the settings by typing a new one, opens the palette at once.
 press Control_L comma
 until_true "$STATE._palette._overlay.kind === 'settings'" 20 || fail 'no settings'
