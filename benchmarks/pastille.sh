@@ -51,6 +51,9 @@ cpu_seconds() {
     awk -F'[:.]' '{s += $(NF-2) * 60 + $(NF-1) + $NF / 100} END {printf "%.2f", s}'
 }
 
+# The Mac does not go to sleep while this runs (the screen may); it can again once it ends.
+caffeinate -i -w $$ &
+
 # --- Tools and app
 [[ -x out/timing && out/timing -nt timing.swift ]] || swiftc -O -o out/timing timing.swift
 [[ -x out/copier && out/copier -nt copier.swift ]] || swiftc -O -o out/copier copier.swift
