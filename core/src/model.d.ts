@@ -3,8 +3,9 @@ import type {Board, Item, Kind, PasteContent, Source, SourceApp, State} from './
 
 export type {Board, Item, Kind, PasteContent, Source, SourceApp, State};
 export const DEFAULT_BOARD_ID: string;
+export const HISTORY_SIZE: number;
 export function emptyState(): State;
-export function addItem(state: State, item: Item, maxSize: number): State;
+export function addItem(state: State, item: Item, maxSize?: number): State;
 export function recordPaste(state: State, id: string, now: number, options?: {forgetOneTime?: boolean}): State;
 export function forgetApp(state: State, bundle: string): State;
 export function forgetDay(state: State, ts: number): State;

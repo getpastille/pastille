@@ -9,6 +9,8 @@ import {looksOneTime} from './secrets.js';
 
 const KINDS = ['text', 'link', 'code', 'image', 'file'];
 export const DEFAULT_BOARD_ID = 'favoris';
+/** The copies the history keeps (favourites aside): the oldest is forgotten beyond. */
+export const HISTORY_SIZE = 1000;
 
 /** @returns {{items: object[], boards: object[]}} */
 export function emptyState() {
@@ -19,7 +21,7 @@ export function emptyState() {
  * Ajoute en tête ; un hash déjà connu remonte en tête (id conservé).
  * Les éléments `starred` ne sont jamais tronqués.
  */
-export function addItem(state, item, maxSize) {
+export function addItem(state, item, maxSize = HISTORY_SIZE) {
     const existing = state.items.find(i => i.hash === item.hash);
     const head = existing ? {...existing, createdAt: item.createdAt, copies: (existing.copies ?? 1) + 1} : item;
     const rest = state.items.filter(i => i.hash !== item.hash);
