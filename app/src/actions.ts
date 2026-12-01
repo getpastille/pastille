@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Every action of ⌘K, declared once: the copies it fits, how many it takes, its words and its shortcut.
-// ⌘K lists only the actions that apply to the copies selected now, those made for their type first.
+// ⌘K lists only the actions that apply to the copies selected now, those made for their type right after Paste.
 // One list to recognise, nothing to remember.
 
 import {normalize} from '@pastille/core/search';
@@ -50,7 +50,7 @@ interface CopyAction {
     on: 'copies';
     id: string;
     count: Count;
-    /** The type of copy it is made for: listed first, and only when every copy is of that type. */
+    /** The type of copy it is made for: listed right after Paste, and only when every copy is of that type. */
     own?: Kind;
     /** Whether it applies to a copy; it must apply to each one. */
     fits?: (copy: Item) => boolean;
@@ -155,12 +155,17 @@ function applies(d: Declared, s: Situation): boolean {
         (!d.own || typesOf(c).includes(d.own)) && (!d.fits || d.fits(c)));
 }
 
-/** The actions that apply in `s`: those made for the type of the copies first, then the others in their order. */
+/**
+ * The actions that apply in `s`, in their order, with those made for the type of the copies moved up
+ * right after Paste: ↵ pastes already, so Paste stays first, and what only this copy can do comes next.
+ */
 export function actionsFor(s: Situation, w: Words): Action[] {
     const fitting = DECLARED.filter(d => applies(d, s));
     const own = fitting.filter(d => d.on === 'copies' && d.own);
+    const rest = fitting.filter(d => !own.includes(d));
+    const after = rest.findIndex(d => d.id === 'paste') + 1;
     const copies = [...s.copies];
-    return [...own, ...fitting.filter(d => !own.includes(d))].map((d): Action => d.on === 'copies'
+    return [...rest.slice(0, after), ...own, ...rest.slice(after)].map((d): Action => d.on === 'copies'
         ? {id: d.id, label: d.label(w, copies), keys: d.keys, rare: d.rare, run: p => d.run(p, copies)}
         : {id: d.id, label: d.label(w, s), keys: d.keys, rare: d.rare, run: d.run});
 }

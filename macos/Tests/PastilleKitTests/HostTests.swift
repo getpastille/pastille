@@ -356,7 +356,7 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(clips.last?["html"] as? String == "<b>Bold words</b>")
 }
 
-/// ⌘K follows the copy: an image offers its text first, a text offers its original and the editor.
+/// ⌘K follows the copy: an image offers its text right after Paste, a text offers its original and the editor.
 @MainActor @Test func commandKListsOnlyTheActionsThatFitTheCopy() throws {
     let backend = FakeBackend()
     backend.ocrText = "Total 42"
@@ -369,7 +369,7 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     settle(0.2)
     #expect(host.key(Press(key: "k", meta: true)))
     guard case .list(_, _, _, _, _, let image) = try host.view().overlay else { Issue.record("no actions"); return }
-    #expect(image.first?.label == "Paste the text read in the image")
+    #expect(image.prefix(2).map(\.label) == ["Paste", "Paste the text read in the image"], "↵ pastes: Paste stays first, the image's own action next")
     #expect(!image.contains { $0.label == "Edit" || $0.label.hasPrefix("Paste original") })
     #expect(host.key(Press(key: "Escape")))
     #expect(host.key(Press(key: "ArrowDown")))

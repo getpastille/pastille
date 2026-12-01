@@ -30,7 +30,8 @@ let saved = '';
 const answers = {
     load_settings: () => settings,
     open_shortcut: () => settings.openShortcut,
-    ocr_engine: () => 'none',
+    ocr_engine: () => 'tesseract',
+    ocr_file: () => 'Total 42',
     load_state: () => saved,
     save_state: args => { saved = args.json; return null; },
     take_clips: () => inbox.splice(0),
@@ -142,6 +143,16 @@ const run = async () => {
     host.setOverlayQuery('plain text');
     const found = JSON.parse(host.view()).overlay.choices;
     check('Ctrl+K finds it as plain text, with Alt+↵', found.length === 1 && found[0].keys === 'Alt+↵', JSON.stringify(found));
+    host.closeOverlay();
+
+    inbox.push({kind: 'file', text: 'shot.png', hash: 'h6', files: ['/home/me/shot.png'], copiedAt: Date.now()});
+    host.emit('clips', '');
+    await wait(100);
+    host.hover(0);
+    host.openActions();
+    const forImage = JSON.parse(host.view()).overlay.choices.map(c => c.label);
+    check('Ctrl+K on an image keeps Paste first, its read text right after',
+        forImage[0] === 'Paste' && forImage[1] === 'Paste the text read in the image', JSON.stringify(forImage));
     host.closeOverlay();
 
     host.key({...press, key: ' '}, where);

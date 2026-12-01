@@ -27,9 +27,9 @@ test('actions: a text, a link and some code can be pasted original and edited', 
         assert.deepEqual(shown([copy('a', {kind})]), ['paste', 'original', ...ANY_ONE, 'edit', 'delete', ...PALETTE], kind);
 });
 
-test('actions: an image offers its read text first, and neither the original text nor an editor', () => {
+test('actions: an image offers its read text right after Paste, and neither the original text nor an editor', () => {
     const image = copy('a', {kind: 'image', imagePath: '/tmp/a.png', text: ''});
-    assert.deepEqual(shown([{...image, ocrText: 'Invoice 118'}]), ['pasteRead', 'paste', ...ANY_ONE, 'delete', ...PALETTE]);
+    assert.deepEqual(shown([{...image, ocrText: 'Invoice 118'}]), ['paste', 'pasteRead', ...ANY_ONE, 'delete', ...PALETTE]);
     assert.deepEqual(shown([image]), ['paste', ...ANY_ONE, 'delete', ...PALETTE], 'nothing read, nothing to paste as text');
 });
 
@@ -37,7 +37,7 @@ test('actions: a file is pasted as a file, never edited; an image file is an ima
     const file = copy('a', {kind: 'file', files: ['/Users/me/report.pdf']});
     assert.deepEqual(shown([file]), ['paste', ...ANY_ONE, 'delete', ...PALETTE]);
     const shot = copy('b', {kind: 'file', files: ['/Users/me/shot.png'], ocrText: 'Total'});
-    assert.deepEqual(shown([shot]), ['pasteRead', 'paste', ...ANY_ONE, 'delete', ...PALETTE]);
+    assert.deepEqual(shown([shot]), ['paste', 'pasteRead', ...ANY_ONE, 'delete', ...PALETTE]);
 });
 
 test('actions: several texts are joined or pasted one by one; what takes one copy is gone', () => {
