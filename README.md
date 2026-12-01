@@ -135,6 +135,12 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 - The history and its images are encrypted on disk with a key kept in your keychain. If the keychain
   refuses the key, nothing is written: your copies stay in memory until you quit, Pastille says so,
   and the encrypted history waits untouched for the next launch.
+- What the encryption protects against, and what it does not: a stolen disk or a backup made without
+  your keychain reveals nothing. A program running under your own account is another matter. On
+  macOS the hardened runtime keeps it from loading code into Pastille to read the key; on Linux the
+  GNOME keyring hands the key to any program of your session that asks for it. While Pastille runs,
+  the history is in memory in clear, as in every clipboard manager; a deletion stays there only as
+  long as <kbd>⌘</kbd><kbd>Z</kbd> can bring it back, a quarter of an hour at most.
 
 <details>
 <summary>More: invisible characters, retention, pause</summary>

@@ -65,13 +65,19 @@ $($DEV || printf '  <key>SUFeedURL</key><string>%s</string>\n  <key>SUPublicEDKe
 </plist>
 PLIST
 # Inside out: Sparkle's helpers, its framework, then the app under its bundle identifier.
+# Pastille itself runs with the hardened runtime, so no other program of the user can load code into
+# it and read the history key. Pastille Dev stays ad hoc without it: an ad hoc signature has no team,
+# and the runtime's library validation would refuse Sparkle.
 SIGN=(codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}")
+$DEV || SIGN+=(--options runtime)
 FW="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
-for part in "$FW/XPCServices/Installer.xpc" "$FW/XPCServices/Downloader.xpc" "$FW/Autoupdate" "$FW/Updater.app" \
-  "$APP/Contents/Frameworks/Sparkle.framework"; do
+for part in "$FW/XPCServices/Installer.xpc" "$FW/Autoupdate" "$FW/Updater.app"; do
   "${SIGN[@]}" "$part"
 done
-"${SIGN[@]}" --identifier "$ID" "$APP"
+"${SIGN[@]}" --preserve-metadata=entitlements "$FW/XPCServices/Downloader.xpc"
+"${SIGN[@]}" "$APP/Contents/Frameworks/Sparkle.framework"
+if $DEV; then "${SIGN[@]}" --identifier "$ID" "$APP"
+else "${SIGN[@]}" --entitlements Pastille.entitlements --identifier "$ID" "$APP"; fi
 $DEV || "$ROOT/scripts/check-macos-signature.sh" "$APP"
 echo "$APP ($VERSION, $(lipo -archs "$APP/Contents/MacOS/Pastille"))"
 

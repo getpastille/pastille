@@ -75,11 +75,25 @@ test('settings: shortcuts as GNOME writes them (the former app\'s cases)', () =>
 
 test('settings: out-of-range values take their default, duplicates go', () => {
     const s = S.validated({lang: 'de', openShortcut: 'P', keepDays: 3, cleanLinks: 'yes', hideSecrets: false, pausedUntil: -4,
-        excludedApps: [{name: 'Code', bundle: 'code'}, {name: 'Code again', bundle: 'code'}, {name: 1}]}, ['fr_FR']);
+        excludedApps: [{name: 'Code', bundle: 'code'}, {name: 'Code again', bundle: 'code'}, {name: 1}],
+        defaultAppsAdded: true}, ['fr_FR']);
     eq([s.lang, s.openShortcut, s.keepDays, s.cleanLinks, s.hideSecrets, s.pausedUntil], ['fr', 'Ctrl+P', 0, true, false, 0]);
     eq(s.excludedApps, [{name: 'Code', bundle: 'code'}]);
     eq(S.parse('{not json', ['en']).openShortcut, 'Ctrl+P');
     eq(S.parse('', ['en']).lang, 'en');
+});
+
+test('settings: password apps are left out from the start, once; those let go stay out', () => {
+    const first = S.parse('', ['en']);
+    ok(first.defaultAppsAdded, 'added');
+    for (const bundle of ['keepassxc', 'org.keepassxc.keepassxc', 'bitwarden', '1password', 'org.gnome.world.secrets'])
+        ok(first.excludedApps.some(a => a.bundle === bundle), bundle);
+    ok(first.excludedApps.every(a => a.bundle === a.bundle.toLowerCase()), 'bundles as frontApp names them');
+    const older = S.validated({excludedApps: [{name: 'Code', bundle: 'code'}]}, ['en']);
+    eq(older.excludedApps[0], {name: 'Code', bundle: 'code'}, 'the person\'s own first');
+    eq(older.excludedApps.length, first.excludedApps.length + 1, 'then the password apps');
+    const letGo = S.validated({excludedApps: [{name: 'Code', bundle: 'code'}], defaultAppsAdded: true}, ['en']);
+    eq(letGo.excludedApps, [{name: 'Code', bundle: 'code'}], 'those let go stay out');
 });
 
 test('settings: the menu\'s pause lasts an hour, and the same entry resumes', () => {

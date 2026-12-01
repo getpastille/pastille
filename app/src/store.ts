@@ -9,10 +9,9 @@ import {joinForPaste, prepareForPaste} from '@pastille/core/tidy';
 import {prune} from '@pastille/core/retention';
 
 import {imageFileOf} from './images';
+import * as U from './undo';
 import type {Clip, Item, PasteContent, State} from './types';
 
-/** How many deletions ⌘Z can walk back through in one session. */
-const UNDO_DEPTH = 50;
 const SAVE_DELAY_MS = 400;
 const OCR_LANGS = 'fra+eng';
 /** What Vision reads in a copy: its image, or the one image file copied; null for anything else. */
@@ -51,8 +50,8 @@ export class Store {
     forgetOneTime = true;
     /** Boards in the order they were last pinned to, most recent first. */
     recentBoards: string[] = [];
-    /** The states before each deletion of the session, the latest last, for ⌘Z. */
-    private undoStack: readonly State[] = [];
+    /** The states before each recent deletion, the latest last, for ⌘Z. */
+    private undoStack: U.UndoStack<State> = [];
     private listeners: Listener[] = [];
     private saveTimer = 0;
 
@@ -80,7 +79,7 @@ export class Store {
     }
 
     private remove(state: State): void {
-        this.undoStack = [...this.undoStack, this.state].slice(-UNDO_DEPTH);
+        this.undoStack = U.push(this.undoStack, this.state, Date.now());
         this.update(state);
     }
 
@@ -90,10 +89,10 @@ export class Store {
 
     /** Brings back what the latest deletion removed; called again, the one before. */
     undo(): boolean {
-        const previous = this.undoStack[this.undoStack.length - 1];
+        const [previous, rest] = U.pop(this.undoStack);
         if (!previous)
             return false;
-        this.undoStack = this.undoStack.slice(0, -1);
+        this.undoStack = rest;
         this.update(previous);
         return true;
     }
@@ -113,9 +112,10 @@ export class Store {
         return this.state.boards.find(b => b.id === this.activeBoardId) ?? this.state.boards[0];
     }
 
-    /** Forgets what the retention rules say has expired. */
+    /** Forgets what the retention rules say has expired, and the deletions too old to undo. */
     applyRetention(rules: Retention, now = Date.now()): void {
         this.forgetOneTime = rules.hideSecrets;
+        this.undoStack = U.expire(this.undoStack, now, state => prune(state, {now, ...rules}));
         const next = prune(this.state, {now, ...rules});
         if (next !== this.state)
             this.update(next);
