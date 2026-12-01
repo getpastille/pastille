@@ -105,12 +105,26 @@ final class ItemCell: NSTableCellView {
 
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
+    private static let monoFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+    private static let textFont = NSFont.systemFont(ofSize: 13)
+    /// One symbol image per kind of copy, made once rather than for every row at every key.
+    private static var symbols: [String: NSImage] = [:]
+    private static func symbol(for kind: String) -> NSImage? {
+        if let made = symbols[kind] { return made }
+        let made = NSImage(systemSymbolName: Style.symbol(for: kind), accessibilityDescription: kind)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
+        symbols[kind] = made
+        return made
+    }
+
+    /// Sets what changed only: a text or a font set again, even unchanged, lays the row out again.
     func show(_ row: ViewRow.Item, thumbnail: NSImage?) {
         let focused = row.focused
-        title.stringValue = row.title
-        title.font = row.mono ? .monospacedSystemFont(ofSize: 12, weight: .regular) : .systemFont(ofSize: 13)
-        detail.stringValue = row.detail
-        number.stringValue = row.number ?? ""
+        if title.stringValue != row.title { title.stringValue = row.title }
+        let font = row.mono ? ItemCell.monoFont : ItemCell.textFont
+        if title.font != font { title.font = font }
+        if detail.stringValue != row.detail { detail.stringValue = row.detail }
+        if number.stringValue != row.number ?? "" { number.stringValue = row.number ?? "" }
         number.textColor = focused ? .secondaryLabelColor : .tertiaryLabelColor
         if let swatch = row.swatch, let color = NSColor(hex: swatch) {
             self.swatch.isHidden = false
@@ -123,8 +137,7 @@ final class ItemCell: NSTableCellView {
                 glyph.image = thumbnail
                 glyph.layer?.backgroundColor = nil
             } else {
-                glyph.image = NSImage(systemSymbolName: Style.symbol(for: row.kind), accessibilityDescription: row.kind)?
-                    .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
+                glyph.image = ItemCell.symbol(for: row.kind)
                 glyph.imageScaling = .scaleNone
                 glyph.layer?.backgroundColor = Style.soft.cgColor
             }
