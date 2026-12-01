@@ -131,7 +131,8 @@ else fail 'the extension did not start' "$(ev "JSON.stringify($EXT?.error ?? nul
 # With BENCH=1, a measurement instead of the checks: a person typing "185" key by key on a history
 # of 1,000 copies (the Mac bench's), each key split into the engine (setQuery), the view (host.view),
 # the drawing (the palette's widgets) and the display (layout and paint of the palette). Prints the
-# median and the slowest of 16 runs, in ms.
+# median and the slowest of 16 runs, in ms. Then the opening with 10,000 copies, as the Mac's budget
+# test times it (PaletteBudgetTests.swift): from open() to the palette painted, p50 and p95 of 20.
 if [[ "${BENCH:-}" == 1 ]]; then
     ev "(() => { const b = $STATE._backend; const now = Date.now(); for (let i = 999; i >= 0; i--) { const text = 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'; b.waiting.push({kind: 'text', text, hash: GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, text, -1), copiedAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}}); } b.emit('clips'); return true; })()" >/dev/null
     until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 1000" 200 || { fail 'the history did not fill'; exit 1; }
@@ -160,6 +161,33 @@ if [[ "${BENCH:-}" == 1 ]]; then
             return Object.entries(steps).map(([name, ms]) => { ms.sort((a, b) => a - b); return name + ' ' + ms[8].toFixed(2) + ' / ' + ms[15].toFixed(2); }).join(', ');
         })()" | tr -d "'\"")"
         echo "# bench 1000 copies, typed \"$query\": $result"
+    done
+    # Copies arrive one by one into a history of 1,000 at most (core/src/model.js): 10,000, as the
+    # Mac's budget test loads them, come from a saved history. The store's class reads this one
+    # instead of the disk, and saves nothing, while the extension starts again.
+    ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000; i++) items.push({id: 'b' + i, kind: 'text', hash: 'h' + i, createdAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}, text: 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'}); const json = JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]}); const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {}; $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null
+    until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600 ||
+        { fail 'the history of 10,000 copies did not load' "$(grep 'pastille:' "$LOG" | tail -5)"; exit 1; }
+    # Warm: closed and opened again at once, as a person does all day. Cold: after the palette let its
+    # rows and widgets go (extension.js, a moment after closing).
+    for kind in warm cold; do
+        result="$(ev "(() => {
+            const p = $STATE._palette;
+            const ms = [];
+            for (let run = 0; run < 20; run++) {
+                if ('$kind' === 'cold') p.release();
+                const t = GLib.get_monotonic_time();
+                p.open(null);
+                p.allocate(p.get_allocation_box());
+                const [x, y] = p.get_transformed_position();
+                global.stage.paint_to_content(new imports.gi.Mtk.Rectangle({x: Math.round(x), y: Math.round(y), width: Math.round(p.width), height: Math.round(p.height)}), 1, imports.gi.Clutter.PaintFlag.NO_CURSORS);
+                ms.push((GLib.get_monotonic_time() - t) / 1000);
+                p.close();
+            }
+            ms.sort((a, b) => a - b);
+            return ms[10].toFixed(1) + ' / ' + ms[Math.round(19 * 0.95)].toFixed(1);
+        })()" | tr -d "'\"")"
+        echo "# bench 10000 copies, $kind opening (p50 / p95 ms): $result"
     done
     # Errors count as in the checks. Clutter may warn that an actor "needs an allocation": the bench
     # paints out of the frame clock's cycle, which a real key never does.

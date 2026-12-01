@@ -4,13 +4,14 @@
 # and builds never replace this machine's.
 #   scripts/linux-check.sh            the extension's logic and the palette's bundle, in GJS
 #   scripts/linux-check.sh --shell    and the whole extension in a headless GNOME Shell
+#   BENCH=1 scripts/linux-check.sh --shell    the shell's measurements instead (linux/test/shell.sh)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 IMAGE=pastille-linux-check
 command -v docker >/dev/null || { echo "error: needs Docker (on a Mac: OrbStack or Docker Desktop)" >&2; exit 1; }
 docker build -q -t "$IMAGE" -f linux/test/Dockerfile linux/test >/dev/null
 # The system bus GNOME Shell reaches (accounts, power) is started as root; the tests run as a user.
-docker run --rm -v "$PWD:/src:ro" -e ARG="${1:-}" "$IMAGE" bash -c '
+docker run --rm -v "$PWD:/src:ro" -e ARG="${1:-}" -e BENCH="${BENCH:-}" "$IMAGE" bash -c '
     set -euo pipefail
     mkdir -p /run/dbus && dbus-daemon --system --fork
     runuser -u tester -- bash -c "

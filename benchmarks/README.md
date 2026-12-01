@@ -71,6 +71,14 @@ Memory is measured in the app itself, not in a test process (which keeps what th
 at rest under 22 MB with 10,000 copies (19 MB on the M1), and a palette let go gives its memory back
 (31 MB after use with 9,900 copies, 42 MB before).
 
+GNOME has the same opening measure, run by hand: `BENCH=1 npm run linux:check:shell` opens the
+palette 20 times on 10,000 copies in a headless GNOME Shell (Ubuntu 24.04 in Docker) and times it
+from `open()` to the palette painted. On the M1 (1 December 2026): warm 13 / 20 ms, cold 23 / 31 ms
+(p50 / p95). The Mac's in-process bench (`PASTILLE_BENCH=1 swift test --filter PaletteOpenBench`)
+gave 2.6 / 2.6 ms warm and 15 / 32 ms cold the same day. Neither is the time to a window on screen,
+which only `pastille.sh` measures, with 1,000 copies. A history takes 1,000 copies at most as they
+are made (`core/src/model.js`, favourites aside): 10,000 come from a saved history.
+
 ## Run it
 
 ```bash
