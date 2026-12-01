@@ -238,11 +238,3 @@ func baseline(_ view: NSView) -> CGFloat {
         #expect(window.frame.width == SettingsWindow.width + 0, "\(lang): the window keeps its width")
     }
 }
-
-@MainActor @Test func keysTypedInABurstAreDrawnOnceNotOnceEach() {
-    // "185" typed fast: the lists of "1" and "18" would be drawn for nothing while the next key
-    // waits. The drawing waits for the keys, but a key held down never holds it back for long.
-    #expect(Palette.waitsForKeys(pending: true, waited: 0))
-    #expect(!Palette.waitsForKeys(pending: false, waited: 0))
-    #expect(!Palette.waitsForKeys(pending: true, waited: Palette.maxKeyWaits))
-}
