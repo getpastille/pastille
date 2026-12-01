@@ -181,3 +181,13 @@ test('adoptKept: kept copies become favourites, once, and the history row is no 
     assert.ok(next.items.every(i => !i.starred), 'the history no longer keeps rows of its own');
     assert.equal(M.adoptKept(next, () => 'x'), next, 'nothing left to adopt: the same state');
 });
+
+test('the history keeps the last 1,000 copies by default', () => {
+    // As many as the other clipboard managers are given in the benchmark: the comparison is fair,
+    // and a search finds copies from further back.
+    assert.equal(M.HISTORY_SIZE, 1000);
+    let s = M.emptyState();
+    for (let i = 0; i < 1001; i++) s = M.addItem(s, item(`c${i}`));
+    assert.equal(s.items.length, 1000);
+    assert.equal(s.items.at(-1).hash, 'c1', 'the oldest copy is the one forgotten');
+});
