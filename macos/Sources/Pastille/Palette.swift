@@ -257,10 +257,22 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     func setNeedsRender() {
         guard isOpen, !redrawPending else { return }
         redrawPending = true
-        DispatchQueue.main.async { [weak self] in
-            self?.redrawPending = false
-            self?.render()
+        DispatchQueue.main.async { [weak self] in self?.renderOnceKeysAreIn(waited: 0) }
+    }
+
+    /// Keys typed in a burst ("185") are drawn once, not once each: while the next key already
+    /// waits, the list of the one before would be drawn for nothing (a full list takes about 15 ms).
+    static let maxKeyWaits = 4
+    static func waitsForKeys(pending: Bool, waited: Int) -> Bool { pending && waited < maxKeyWaits }
+
+    private func renderOnceKeysAreIn(waited: Int) {
+        let pending = NSApp.nextEvent(matching: .keyDown, until: nil, inMode: .default, dequeue: false) != nil
+        if Palette.waitsForKeys(pending: pending, waited: waited) {
+            DispatchQueue.main.async { [weak self] in self?.renderOnceKeysAreIn(waited: waited + 1) }
+            return
         }
+        redrawPending = false
+        render()
     }
 
     private func render() {
