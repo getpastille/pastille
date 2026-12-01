@@ -66,6 +66,14 @@ such as a CI runner, as much more time as that work takes it there; a faster mac
 | No code reaches the network but the update check people agree to | `app/test/no-network.test.ts` | — |
 | No dependency sends telemetry, analytics or crash reports, npm or Swift | `app/test/no-telemetry.test.ts` | — |
 | No copy is lost: a relaunch, a refused keychain, a damaged file | `StoreTests.swift`, `linux/test/unit.test.js` | — |
+| The history of the benchmark's 1,000 copies ≤ 80 KB on disk | `RestBudgetTests.swift`, `linux/test/unit.test.js` | 61 KB on macOS (LZFSE), 47 KB on GNOME (zlib) |
+| A clipboard check at rest ≤ 0.05 % of the CPU (macOS checks every 0.4 s) | `RestBudgetTests.swift` | 0.8 µs a check |
+| At rest, nothing wakes the palette more than once a minute | `linux/test/engine.test.js` | one timer, every 5 minutes |
+
+The numbers of the resource budgets live in [`budgets.json`](budgets.json), read by these tests and by
+`pastille.sh`, which fails when the released app goes over one: memory at rest (22 MB) and after use
+(40 MB), CPU at rest (0.05 %), disk for 1,000 copies with their images (3.5 MB). Those four need the app
+itself running for minutes, so they are checked by hand with `pastille.sh`, not at every change.
 
 Memory is measured in the app itself, not in a test process (which keeps what the app gives back):
 at rest under 22 MB with 10,000 copies (19 MB on the M1), and a palette let go gives its memory back

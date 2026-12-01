@@ -1,0 +1,7 @@
+{
+  "restMemoryMB": 22,
+  "usedMemoryMB": 40,
+  "restCpuPercent": 0.05,
+  "diskMBFor1000Copies": 3.5,
+  "historyKBFor1000Copies": 80
+}

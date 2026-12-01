@@ -4,7 +4,8 @@ name: Check
 #   check  — the linter (Biome), dead code (knip), the palette's types, the unit tests, and Pastille
 #            1.0's budgets on the script (search ≤ 50 ms, rows ≤ 5 ms, no network: app/test)
 #   linux  — the GNOME extension's logic and the palette's bundle in GJS
-#   macos  — the Mac app's tests in Swift, with the budgets of opening (≤ 75 ms) and typing (≤ 50 ms)
+#   macos  — the Mac app's tests in Swift, with the budgets of opening (≤ 75 ms) and typing (≤ 50 ms),
+#            and those at rest (benchmarks/budgets.json: the history on disk, the clipboard check)
 # The GNOME Shell session test (linux/test/shell.sh) needs systemd-logind: it stays with its script.
 # The budgets are in milliseconds of a MacBook Air M1: each test times a fixed calibration work
 # (benchmarks/calibration.js) and gives a slower runner as much more time as that work takes it.

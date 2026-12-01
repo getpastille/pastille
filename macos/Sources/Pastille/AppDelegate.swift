@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.host.collectGarbage()
             Memory.relieve()
         }
-        poller = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.backend.poll() }
+        poller = Timer.scheduledTimer(withTimeInterval: Backend.pollInterval, repeats: true) { [weak self] _ in self?.backend.poll() }
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openURL(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
         try? LoginAgent.apply(enabled: backend.settings.openAtLogin)

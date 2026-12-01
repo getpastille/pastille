@@ -44,7 +44,10 @@ final class Backend: HostBackend {
 
     // MARK: Recording
 
-    /// Called a few times a second: records what was copied since, or says why not.
+    /// How often the app checks the clipboard: macOS tells no one when something is copied.
+    static let pollInterval: TimeInterval = 0.4
+
+    /// Called every `pollInterval`: records what was copied since, or says why not.
     func poll() {
         let change = clipboard.changeCount
         guard change != lastChange else { return }
