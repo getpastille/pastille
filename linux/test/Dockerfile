@@ -8,7 +8,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
         gjs libglib2.0-bin gir1.2-gtk-4.0 gir1.2-secret-1 gir1.2-gdkpixbuf-2.0 gnome-shell gnome-keyring \
         dbus dbus-user-session desktop-file-utils \
-        mesa-utils libgl1-mesa-dri rsync ca-certificates \
+        mesa-utils libgl1-mesa-dri rsync ca-certificates strace \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules

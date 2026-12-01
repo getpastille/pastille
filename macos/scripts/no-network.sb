@@ -1,0 +1,7 @@
+;; SPDX-License-Identifier: MIT
+;; Pastille's tests run under this profile (sandbox-exec, from npm run macos:test): any connection to
+;; another machine kills the process at once, so a test that reached the network fails the run.
+;; Local sockets (the system's own services) stay allowed.
+(version 1)
+(allow default)
+(deny network-outbound (remote ip) (with send-signal SIGKILL))

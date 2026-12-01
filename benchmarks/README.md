@@ -64,6 +64,7 @@ such as a CI runner, as much more time as that work takes it there; a faster mac
 | Open the palette ≤ 75 ms at p95, warm and cold, 10,000 copies | `macos/Tests/PastilleTests/PaletteBudgetTests.swift` | 6 to 20 ms |
 | Type a key ≤ 50 ms at p95, the first after an opening included | same | 36 to 40 ms at worst |
 | No code reaches the network but the update check people agree to | `app/test/no-network.test.ts` | — |
+| Nothing the tests run reaches another machine, on macOS and on GNOME | `macos/scripts/no-network.sb`, `linux/test/run.sh` | — |
 | No dependency sends telemetry, analytics or crash reports, npm or Swift | `app/test/no-telemetry.test.ts` | — |
 | No copy is lost: a relaunch, a refused keychain, a damaged file | `StoreTests.swift`, `linux/test/unit.test.js` | — |
 | The history of the benchmark's 1,000 copies ≤ 80 KB on disk | `RestBudgetTests.swift`, `linux/test/unit.test.js` | 61 KB on macOS (LZFSE), 47 KB on GNOME (zlib) |

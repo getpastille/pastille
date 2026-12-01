@@ -11,6 +11,8 @@ name: Check
 # (benchmarks/calibration.js) and gives a slower runner as much more time as that work takes it.
 # The Mac tests run one at a time (npm run macos:test): a test that measures memory or time would
 # otherwise count what the tests running beside it take.
+# Both sides' tests run cut off from other machines: the Mac's under macos/scripts/no-network.sb (a
+# connection kills the run, which stops in the middle of a test), GNOME's under strace (linux/test/run.sh).
 
 on:
   pull_request:
@@ -58,7 +60,7 @@ jobs:
           node-version: 24
           cache: npm
 
-      - run: sudo apt-get update && sudo apt-get install -y gjs libglib2.0-bin
+      - run: sudo apt-get update && sudo apt-get install -y gjs libglib2.0-bin strace
 
       - run: npm ci
 
