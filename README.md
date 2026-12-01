@@ -120,9 +120,11 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 - Copies that password managers mark as concealed or transient (the
   [nspasteboard.org](http://nspasteboard.org) types used by 1Password, KeePassXC and others) never
   reach the history. Password apps are left out from the start, and you can exclude any other app.
-- Keys and tokens (`sk-`, `ghp_`, `xox…-`, `AKIA`, `AIza`, `glpat-`, JWTs, private keys), IBANs, card
-  numbers and French social security numbers, each checked by its check digits, are masked in the
-  list and forgotten after an hour. A six-digit one-time code goes as soon as you paste it.
+- Keys and tokens (OpenAI, Anthropic, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, PyPI,
+  Hugging Face and more, JWTs, private keys), alone or set in a `.env` line, links that carry a
+  password, two-factor secrets, IBANs, card numbers and French social security numbers, each checked
+  by its check digits, are masked in the list and forgotten after an hour. A six-digit one-time code
+  goes as soon as you paste it.
 - A command copied in a browser that would download and run a script, run hidden text or lift a
   download's quarantine asks before it lands in a terminal: the "paste this to prove you are human"
   scam stops there.

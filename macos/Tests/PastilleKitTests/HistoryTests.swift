@@ -96,3 +96,14 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
     host.setQuery("sncf")
     #expect(items(try host.view()).map(\.title) == ["Lyon Part-Dieu"])
 }
+
+/// A token of a newly known service, alone or as a setting, is masked in the list; an IMEI, which
+/// passes the same check as a card number, is not.
+@MainActor @Test func newKindsOfSecretsAreMaskedAndLookAlikesAreNot() throws {
+    let backend = FakeBackend()
+    let npmToken = "npm_" + String(repeating: "aB3dE6gH9j", count: 4).prefix(36)
+    backend.waiting = [copy("490154203237518", ago: 20), copy("NPM_TOKEN=\(npmToken)", ago: 10), copy(npmToken)]
+    let host = try startedHost(backend)
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["npm_••••••••", "NPM_••••••••", "490154203237518"])
+}

@@ -127,12 +127,22 @@ async function universalSearch() {
     host.setQuery('');
 }
 
+async function secretsMasked() {
+    const npmToken = `npm_${'aB3dE6gH9j'.repeat(4).slice(0, 36)}`;
+    await copy({kind: 'text', text: '490154203237518', hash: 'h-imei', copiedAt: Date.now()},
+        {kind: 'text', text: `NPM_TOKEN=${npmToken}`, hash: 'h-env', copiedAt: Date.now()},
+        {kind: 'text', text: npmToken, hash: 'h-npm-token', copiedAt: Date.now()});
+    const top = rows().slice(0, 3).map(r => r.title).join();
+    check('a token, alone or as a setting, is masked; an IMEI is not', top === 'npm_••••••••,NPM_••••••••,490154203237518', top);
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
     await copiedAgain();
     await undoAndRedo();
     await universalSearch();
+    await secretsMasked();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

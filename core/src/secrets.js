@@ -5,15 +5,34 @@
 const SECRET_PATTERNS = [
     /^sk-[A-Za-z0-9_-]{16,}$/,
     /^(sk|pk|rk)_(live|test)_[A-Za-z0-9]{16,}$/,
+    /^whsec_[A-Za-z0-9+/=]{24,}$/,
     /^gh[pousr]_[A-Za-z0-9]{30,}$/,
     /^github_pat_[A-Za-z0-9_]{30,}$/,
     /^xox[abposr]-[A-Za-z0-9-]{10,}$/,
-    /^AKIA[0-9A-Z]{16}$/,
+    /^xapp-\d-[A-Za-z0-9-]{20,}$/,
+    /^https:\/\/hooks\.slack\.com\/(services|workflows|triggers)\/[A-Za-z0-9/_-]{20,}$/,
+    /^(AKIA|ASIA)[0-9A-Z]{16}$/,
     /^AIza[0-9A-Za-z_-]{35}$/,
-    /^glpat-[A-Za-z0-9_-]{20,}$/,
+    /^GOCSPX-[A-Za-z0-9_-]{24,}$/,
+    /^ya29\.[A-Za-z0-9_-]{30,}$/,
+    /^gl(pat|ptt|rt|dt)-[A-Za-z0-9_-]{20,}$/,
+    /^npm_[A-Za-z0-9]{36}$/,
+    /^pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}$/,
+    /^SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/,
+    /^shp(at|ss|ca|pa)_[a-fA-F0-9]{32}$/,
+    /^do[por]_v1_[a-f0-9]{64}$/,
+    /^hf_[A-Za-z]{34}$/,
+    /^lin_api_[A-Za-z0-9]{40}$/,
+    /^\d{8,10}:[A-Za-z0-9_-]{35}$/,
+    /^AGE-SECRET-KEY-1[0-9A-Z]{58}$/,
     /^eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/,
+    // A link that carries a password (a database, a Git remote) or a two-factor secret.
+    /^[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s/@]+/,
+    /^otpauth:\/\/[th]otp\/\S*[?&]secret=/i,
 ];
-const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----/;
+/** A setting of a .env file, a shell or a YAML file: its name, then its value, maybe quoted. */
+const SETTING = /^(?:export\s+)?[A-Za-z_][A-Za-z0-9_.-]*\s*[=:]\s*(["']?)(\S+)\1$/;
 
 /** ISO 13616: the IBAN, its first four characters moved to the end, is 1 modulo 97. */
 function isIban(compact) {
@@ -26,9 +45,15 @@ function isIban(compact) {
     return rest === 1;
 }
 
-/** A payment card number: 13 to 19 digits that pass the Luhn check. */
+/**
+ * The numbers of the card networks: Visa, Mastercard, American Express, Discover, Diners, JCB,
+ * UnionPay. Other numbers that pass the Luhn check (an IMEI, a SIRET) are not cards.
+ */
+const CARD_NETWORKS = /^(4\d{12}(\d{3}){0,2}|(5[1-5]\d\d|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720)\d{12}|3[47]\d{13}|(6011|65\d\d|64[4-9]\d)\d{12,15}|3(0[0-5]|[689]\d)\d{11,16}|35(2[89]|[3-8]\d)\d{12,15}|62\d{14,17})$/;
+
+/** A payment card number: a card network's number that passes the Luhn check. */
 function isCard(digits) {
-    if (!/^\d{13,19}$/.test(digits))
+    if (!CARD_NETWORKS.test(digits))
         return false;
     let sum = 0;
     [...digits].reverse().forEach((ch, i) => {
@@ -49,19 +74,26 @@ function isNir(digits) {
     return 97 - rest === Number(m[2]);
 }
 
+/** A key or a token alone, as its service publishes it. */
+const isKey = token => token !== undefined && SECRET_PATTERNS.some(p => p.test(token));
+
 function looksPersonal(token) {
     const compact = token.replace(/[\s.-]/g, '');
     return isIban(compact.toUpperCase()) || isCard(compact) || isNir(compact);
 }
 
-/** Keys, tokens, private keys, IBAN, card and social security numbers. */
+/**
+ * Keys, tokens, private keys, passwords in links, IBAN, card and social security numbers. A key
+ * counts alone or as the value of a setting (.env, shell, YAML) on any line of the copy.
+ */
 export function looksSecret(text) {
     if (typeof text !== 'string')
         return false;
     if (PRIVATE_KEY.test(text))
         return true;
     const token = text.trim();
-    return SECRET_PATTERNS.some(p => p.test(token)) || looksPersonal(token);
+    return isKey(token) || looksPersonal(token) ||
+        (/[=:]/.test(token) && token.split('\n').some(line => isKey(SETTING.exec(line.trim())?.[2])));
 }
 
 /**
