@@ -25,12 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let bundle = Bundle.main.bundleIdentifier ?? ownBundle
         let dir = Store.defaultDir(bundle: bundle)
-        let dev = bundle.hasSuffix("-dev")
+        let build = Build(bundle: bundle)
         DispatchQueue.global(qos: .userInitiated).async {
-            let key = dev ? try? Store.devKey(dir: dir) : Keychain.historyKey()
+            let key = build.keyInFile ? try? Store.devKey(dir: dir) : Keychain.historyKey()
             DispatchQueue.main.async {
                 do {
-                    try self.start(dir: dir, key: key)
+                    try self.start(dir: dir, key: key, build: build)
                 } catch {
                     Log.error("could not start: \(error)")
                     NSApp.terminate(nil)
@@ -39,9 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func start(dir: URL, key: Data?) throws {
+    private func start(dir: URL, key: Data?, build: Build) throws {
         let store = try Store(dir: dir, key: key)
-        backend = try Backend(store: store)
+        let board = build.pasteboardName.map { NSPasteboard(name: NSPasteboard.Name($0)) } ?? .general
+        backend = try Backend(store: store, clipboard: Clipboard(board))
         guard let script = Bundle.main.url(forResource: "engine", withExtension: "js") else {
             throw HostError.script("engine.js missing from the app")
         }

@@ -5,16 +5,22 @@
 # go without it (ad hoc), since Pastille Dev keeps its key in a file.
 # --dev: "Pastille Dev" (io.github.perloudo.pastille-dev, pastille-dev://), with its own history and
 # its key in a file: it runs next to an installed Pastille and never asks for the keychain.
+# --bench: "Pastille Bench" (io.github.perloudo.pastille-bench), the released app (with its updates)
+# but with its own history, its key in a file and its own pasteboard: benchmarks/pastille.sh
+# measures it beside the installed Pastille without touching it or the person's clipboard.
 set -euo pipefail
 DEV=false
 [[ " $* " == *" --dev "* ]] && DEV=true
+BENCH=false
+[[ " $* " == *" --bench "* ]] && BENCH=true
 cd "$(dirname "$0")/.."
 ROOT=..
 BUILD=build
 if $DEV; then ID=io.github.perloudo.pastille-dev NAME="Pastille Dev" SCHEME=pastille-dev
+elif $BENCH; then ID=io.github.perloudo.pastille-bench NAME="Pastille Bench" SCHEME=pastille-bench
 else ID=io.github.perloudo.pastille NAME=Pastille SCHEME=pastille; fi
 APP="$BUILD/$NAME.app"
-if ! $DEV && [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+if ! $DEV && ! $BENCH && [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   echo "error: set APPLE_SIGNING_IDENTITY to a stable code-signing identity, or build Pastille Dev with --dev." >&2
   echo "       An ad hoc Pastille changes identity at every build: macOS asks for the keychain again." >&2
   exit 1
@@ -89,7 +95,7 @@ if ! $DEV && grep -q '^TeamIdentifier=not set' <<<"$SPARKLE_SIGNATURE"; then
 fi
 if $DEV; then "${SIGN[@]}" --identifier "$ID" "$APP"
 else "${SIGN[@]}" --entitlements "$ENTITLEMENTS" --identifier "$ID" "$APP"; fi
-$DEV || "$ROOT/scripts/check-macos-signature.sh" "$APP"
+$DEV || $BENCH || "$ROOT/scripts/check-macos-signature.sh" "$APP"
 echo "$APP ($VERSION, $(lipo -archs "$APP/Contents/MacOS/Pastille"))"
 
 if [[ " $* " == *" --dmg "* ]]; then

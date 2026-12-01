@@ -7,7 +7,7 @@ import PastilleKit
 
 final class Backend: HostBackend {
     let store: Store
-    let clipboard = Clipboard()
+    let clipboard: Clipboard
     weak var host: PaletteHost?
     /// The palette draws again; set by the app.
     var onRedraw: () -> Void = {}
@@ -25,8 +25,9 @@ final class Backend: HostBackend {
     private let ocrQueue = DispatchQueue(label: "pastille.ocr", qos: .utility)
     private let thumbnails = NSCache<NSString, NSImage>()
 
-    init(store: Store) throws {
+    init(store: Store, clipboard: Clipboard = Clipboard()) throws {
         self.store = store
+        self.clipboard = clipboard
         settings = Settings.restore(store.loadSettings(), lang: Backend.systemLang())
         lastChange = clipboard.changeCount
     }

@@ -11,22 +11,23 @@ COPIER=out/copier TIMING=out/timing
 [[ -x $COPIER ]] || swiftc -O -o "$COPIER" copier.swift
 [[ -x $TIMING ]] || swiftc -O -o "$TIMING" timing.swift
 eval "$(sed -n '/^APPS=(/,/^)/p' measure.sh)"
+eval "$(grep '^app_path()' measure.sh)"
 
 TOKEN="canary$(openssl rand -hex 4)"
 SECRET="concealed$(openssl rand -hex 4)"
 printf '{"kind":"text","text":"benchmark %s line"}\n{"kind":"concealed","text":"hunter2 %s"}\n' "$TOKEN" "$SECRET" > out/privacy.jsonl
-for app in "${APPS[@]}"; do IFS='|' read -r name _ _ _ <<< "$app"; open -g -a "/Applications/$name.app"; done
+for app in "${APPS[@]}"; do IFS='|' read -r name _ _ _ _ <<< "$app"; open -g -a "$(app_path "$name")"; done
 sleep 10
 "$COPIER" out/privacy.jsonl 2 > /dev/null
 sleep 10   # let each app write its history
 
 for app in "${APPS[@]}"; do
-  IFS='|' read -r name bundle hotkey data <<< "$app"
+  IFS='|' read -r name bundle hotkey data _ <<< "$app"
   if grep -rqa -D skip "$TOKEN" "$data" 2>/dev/null; then clear=yes; else clear=no; fi
   printf '%s\tcanary_in_clear_on_disk\t%s\n' "$name" "$clear" >> "$OUT"
 done
 for app in "${APPS[@]}"; do
-  IFS='|' read -r name bundle hotkey data <<< "$app"
+  IFS='|' read -r name bundle hotkey data _ <<< "$app"
   if grep -rqa -D skip "$SECRET" "$data" 2>/dev/null; then kept=yes; else kept=no; fi
   printf '%s\tconcealed_in_clear_on_disk\t%s\n' "$name" "$kept" >> "$OUT"
 done
