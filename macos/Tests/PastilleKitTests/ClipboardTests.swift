@@ -50,3 +50,36 @@ func privateBoard() -> Clipboard { Clipboard(NSPasteboard(name: .init("pastille-
     try pb.write(PasteContent(text: "a.txt", files: ["/tmp/a.txt"]))
     #expect(pb.snapshot(front: nil).files == ["/tmp/a.txt"])
 }
+
+/// An 800×600 gradient with a label, drawn with an alpha channel, opaque or half transparent.
+private func gradient(opacity: CGFloat) -> NSBitmapImageRep {
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 800, pixelsHigh: 600, bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSGradient(starting: NSColor.systemPurple.withAlphaComponent(opacity), ending: NSColor.systemGreen.withAlphaComponent(opacity))!
+        .draw(in: NSRect(x: 0, y: 0, width: 800, height: 600), angle: 30)
+    ("Pastille" as NSString).draw(at: NSPoint(x: 40, y: 280), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 40)])
+    NSGraphicsContext.restoreGraphicsState()
+    return rep
+}
+
+private func pixels(_ png: Data) -> [UInt8] {
+    let image = NSBitmapImageRep(data: png)!.cgImage!
+    let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return Array(UnsafeBufferPointer(start: ctx.data!.assumingMemoryBound(to: UInt8.self), count: image.width * image.height * 4))
+}
+
+@Test func anOpaqueImageIsKeptWithoutItsAlphaChannelAndLosesNoPixel() {
+    let rgba = gradient(opacity: 1).representation(using: .png, properties: [:])!
+    let kept = compactPNG(rgba)
+    #expect(kept.count * 10 < rgba.count * 9, "\(kept.count) bytes kept for \(rgba.count)")
+    #expect(pixels(kept) == pixels(rgba))
+}
+
+@Test func aTranslucentImageKeepsItsAlphaChannel() {
+    let rgba = gradient(opacity: 0.5).representation(using: .png, properties: [:])!
+    #expect(compactPNG(rgba) == rgba)
+}

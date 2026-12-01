@@ -4,6 +4,7 @@
 // reaches the history or the disk.
 
 import AppKit
+import ImageIO
 import CryptoKit
 
 /// Pasteboard types that password managers and generators put next to a secret
@@ -137,7 +138,8 @@ public final class Clipboard {
 
     private func imageClip(_ saveImage: (String, Data) -> String?) -> Clip? {
         guard let image = NSImage(pasteboard: board), let tiff = image.tiffRepresentation,
-              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
+              let full = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
+        let png = compactPNG(full)
         let hash = sha256Hex(png)
         guard let path = saveImage(hash, png) else { return nil }
         return Clip(kind: "image", text: "", hash: hash, imagePath: path)
@@ -181,4 +183,31 @@ public struct PasteContent: Codable, Equatable {
         self.init(text: json["text"] as? String, html: json["html"] as? String, rtf: json["rtf"] as? String,
                   imagePath: json["imagePath"] as? String, files: json["files"] as? [String])
     }
+}
+
+/// The same image in fewer bytes: an image whose every pixel is opaque (a screenshot, most often)
+/// is written without its alpha channel, a quarter of its samples that say nothing. Not one pixel
+/// changes; an image with any transparency is kept as it is.
+public func compactPNG(_ png: Data) -> Data {
+    guard let image = NSBitmapImageRep(data: png)?.cgImage, image.alphaInfo != .none, isOpaque(image) else { return png }
+    guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return png }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    let out = NSMutableData()
+    guard let opaque = context.makeImage(),
+          let destination = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil) else { return png }
+    CGImageDestinationAddImage(destination, opaque, nil)
+    guard CGImageDestinationFinalize(destination), out.length < png.count else { return png }
+    return out as Data
+}
+
+/// Whether every pixel's alpha is full.
+private func isOpaque(_ image: CGImage) -> Bool {
+    let width = image.width, height = image.height
+    guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue),
+          let alpha = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    return !UnsafeBufferPointer(start: alpha, count: width * height).contains { $0 != 255 }
 }
