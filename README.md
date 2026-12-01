@@ -152,6 +152,8 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
   <kbd>⌘</kbd><kbd>K</kbd> for 5 minutes or until tomorrow. Recording picks up again by itself.
 - The only network request is the update check, once a day, if you said yes when Pastille asked.
   It reads the latest release's `appcast.xml` on GitHub and sends nothing about you or your copies.
+- No telemetry, no analytics, no crash reports. Every check of a change fails if a dependency known
+  to send them enters the Mac app or the GNOME extension (`app/test/no-telemetry.test.ts`).
 
 </details>
 
