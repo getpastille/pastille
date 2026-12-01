@@ -9,6 +9,7 @@
 // Each prints one duration in milliseconds. A hotkey is written like "shift+cmd+v".
 
 import AppKit
+import Carbon
 import ImageIO
 
 let timeout: TimeInterval = 10
@@ -70,14 +71,36 @@ func press(_ hotkey: String) -> Bool {
     return true
 }
 
-/// Types text as characters, not as keys: a key code is a place on the keyboard, and on a French
-/// (AZERTY) keyboard the keys of "185" type "&!(".
+/// The key (and whether with Shift) that types `character` on the keyboard in use: a key code is a
+/// place on the keyboard, and on a French (AZERTY) Mac the keys of "185" without Shift type "&!(".
+func keyFor(_ character: Character) -> (code: CGKeyCode, shift: Bool)? {
+    guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+          let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+    let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue() as Data
+    return data.withUnsafeBytes { raw -> (CGKeyCode, Bool)? in
+        let layout = raw.bindMemory(to: UCKeyboardLayout.self).baseAddress!
+        for shift in [false, true] {
+            // The keypad (65-92) is left out: apps read its digits as keys, not as text.
+            for code in 0..<128 where !(65...92).contains(code) {
+                var dead: UInt32 = 0, length = 0
+                var chars = [UniChar](repeating: 0, count: 4)
+                let modifiers: UInt32 = shift ? UInt32(shiftKey >> 8) & 0xFF : 0
+                guard UCKeyTranslate(layout, UInt16(code), UInt16(kUCKeyActionDown), modifiers, UInt32(LMGetKbdType()),
+                                     OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, 4, &length, &chars) == noErr else { continue }
+                if String(utf16CodeUnits: chars, count: length) == String(character) { return (CGKeyCode(code), shift) }
+            }
+        }
+        return nil
+    }
+}
+
+/// Types text key by key, with the keys of the keyboard in use.
 func type(_ text: String) -> Bool {
     for character in text {
-        let units = Array(String(character).utf16)
+        guard let key = keyFor(character) else { return false }
         for down in [true, false] {
-            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { return false }
-            event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key.code, keyDown: down) else { return false }
+            if key.shift { event.flags = .maskShift }
             event.post(tap: .cghidEventTap)
         }
     }
