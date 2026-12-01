@@ -19,11 +19,11 @@ import Testing
 }
 
 @Test func theQueueProgressComesFromThePalettesJSON() {
-    #expect(QueueProgress(json: ["done": 1, "total": 4]) == QueueProgress(done: 1, total: 4))
-    #expect(QueueProgress(json: ["done": 4, "total": 4]) == nil, "all pasted: nothing to show")
-    #expect(QueueProgress(json: ["done": 0, "total": 4]) == nil)
-    #expect(QueueProgress(json: ["done": "1", "total": 4]) == nil)
+    #expect(QueueProgress(json: "2/4")?.label == "2/4")
+    #expect(QueueProgress(json: "4/4 ✓")?.label == "4/4 ✓", "the end is said too")
+    #expect(QueueProgress(json: "") == nil)
+    #expect(QueueProgress(json: String(repeating: "x", count: 200)) == nil, "never a whole sentence in the menu bar")
+    #expect(QueueProgress(json: ["done": 1, "total": 4]) == nil)
     #expect(QueueProgress(json: NSNull()) == nil)
     #expect(QueueProgress(json: nil) == nil)
-    #expect(QueueProgress(done: 2, total: 4).label == "2/4")
 }

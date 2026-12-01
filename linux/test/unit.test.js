@@ -18,7 +18,7 @@ const C = await load('lib/clips.js');
 const {Sealer, MAGIC, hexToBytes, bytesToHex} = await load('lib/seal.js');
 const {Store} = await load('lib/store.js');
 const {expand} = await load('lib/compress.js');
-const {Backend, pasteContent} = await load('lib/backend.js');
+const {Backend, pasteContent, queueProgress} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
 const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
@@ -493,12 +493,12 @@ test('backend: copies pasted one by one take the paste key, and the top bar show
             showQueue: progress => calls.push(['queue', progress]),
         });
         await backend.invoke('paste_key', {armed: true});
+        await backend.invoke('tray_state', {queue: '1/4'});
         await backend.invoke('tray_state', {queue: {done: 1, total: 4}});
-        await backend.invoke('tray_state', {queue: {done: 9, total: 4}});
         await backend.invoke('tray_state', {queue: null});
         await backend.invoke('tray_state', {pasted: true});
         await backend.invoke('paste_key', {armed: 'yes'});
-        eq(calls, [['paste key', true], ['queue', {done: 1, total: 4}], ['queue', null], ['queue', null], ['pasted'], ['paste key', false]]);
+        eq(calls, [['paste key', true], ['queue', '1/4'], ['queue', null], ['queue', null], ['pasted'], ['paste key', false]]);
         // The next copy waits on the clipboard: the paste key is pressed, nothing is written.
         calls.length = 0;
         await backend.invoke('press_paste');
@@ -615,6 +615,15 @@ test('ocr: Tesseract reads the Mac app\'s test image, when it is installed', asy
     const text = await ocr.text(fixture('ocr-text.png'));
     ok(text.length > 0, 'some text read');
     print(`# read: ${JSON.stringify(text.slice(0, 60))}`);
+});
+
+test('the queue: the label the palette sends is shown as it is, a short one only', () => {
+    eq(queueProgress('2/4'), '2/4');
+    eq(queueProgress('4/4 ✓'), '4/4 ✓');
+    eq(queueProgress(''), null);
+    eq(queueProgress('x'.repeat(200)), null);
+    eq(queueProgress({done: 1, total: 4}), null);
+    eq(queueProgress(null), null);
 });
 
 // ── Preview ──────────────────────────────────────────────────────────────

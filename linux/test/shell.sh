@@ -260,7 +260,9 @@ next_field; press Control_L v
 for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org' ]] && break; sleep 0.1; done
 if [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org' ]]; then ok 'the third Ctrl+V pasted the last copy'
 else fail 'the last copy was not pasted' "'$(cat "$OUT" 2>/dev/null)'"; fi
-if until_true "!$QUEUE_LABEL.visible" 30; then ok 'the count is gone once every copy is in'
+if until_true "$QUEUE_LABEL.visible && $QUEUE_LABEL.text === '3/3 ✓'" 30; then ok 'the top bar says every copy is in'
+else fail 'the end was not said' "$(ev "$QUEUE_LABEL.text" || true)"; fi
+if until_true "!$QUEUE_LABEL.visible" 60; then ok 'then the count is gone'
 else fail 'the count stayed'; fi
 sleep 0.5; press space; press Control_L v
 for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org lea@example.org' ]] && break; sleep 0.1; done

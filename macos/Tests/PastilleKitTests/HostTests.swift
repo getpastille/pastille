@@ -308,6 +308,22 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(backend.pasted() == ["Facture 42"])
 }
 
+/// ⇧↵ shows how far the copies pasted one by one are beside the icon, then says how they ended.
+@MainActor @Test func theMenuBarCountsTheQueueThenSaysItEnded() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a", ago: 3), copy("b", ago: 2), copy("c", ago: 1)]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "a", meta: true)))
+    #expect(host.key(Press(key: "Enter", shift: true)))
+    settle()
+    backend.waiting = [copy("a new copy")]
+    host.emit("clips")
+    settle()
+    let labels = backend.asked.filter { $0.0 == "tray_state" && $0.1.keys.contains("queue") }.map { QueueProgress(json: $0.1["queue"])?.label }
+    #expect(labels == ["1/3", "1/3 · stopped, new copy"])
+}
+
 /// ⌥↵ pastes a formatted copy as plain text: no HTML, no RTF reach the app; ↵ keeps the formatting.
 @MainActor @Test func optionEnterPastesAsPlainText() throws {
     let backend = FakeBackend()

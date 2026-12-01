@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
 import {command, type Context, type Press} from '../src/keys.ts';
-import {PRELOAD_MS, QUEUE_IDLE_MS, PasteQueue, type QueueProgress} from '../src/queue.ts';
+import {words} from '../src/i18n.ts';
+import {END_SHOWN_MS, PRELOAD_MS, QUEUE_IDLE_MS, PasteQueue, queueLabel, type QueueProgress} from '../src/queue.ts';
 import {NO_MARKS, extend, queueOrder, selectAll, toggle} from '../src/selection.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
@@ -87,18 +88,20 @@ test('queue: the first copy goes at once, each paste key sends the next, the las
     await h.q.start(['Martin', 'Léa', 'lea@exemple.fr']);
     assert.deepEqual(h.pasted, ['write Martin']);
     assert.deepEqual(h.armed, [true]);
-    assert.deepEqual(h.shownProgress.at(-1), {done: 1, total: 3});
+    assert.deepEqual(h.shownProgress.at(-1), {state: 'pasting', done: 1, total: 3});
     assert.equal(h.q.active, true);
 
     await h.elapse(PRELOAD_MS);
     await h.q.next();
-    assert.deepEqual(h.shownProgress.at(-1), {done: 2, total: 3});
+    assert.deepEqual(h.shownProgress.at(-1), {state: 'pasting', done: 2, total: 3});
     await h.elapse(PRELOAD_MS);
     await h.q.next();
     assert.deepEqual(h.pasted, ['write Martin', 'loaded Léa', 'loaded lea@exemple.fr']);
     assert.equal(h.q.active, false);
     assert.deepEqual(h.armed, [true, false]);
-    assert.equal(h.shownProgress.at(-1), null);
+    assert.deepEqual(h.shownProgress.at(-1), {state: 'ended', done: 3, total: 3, end: 'last'}, 'the end is said');
+    await h.elapse(END_SHOWN_MS);
+    assert.equal(h.shownProgress.at(-1), null, 'then the icon is alone again');
     assert.equal(h.timers.size, 0);
     assert.equal(await h.q.next(), false, 'a paste key after the end does nothing');
 });
@@ -139,8 +142,8 @@ test('queue: a copy made meanwhile ends it, and the paste key is let go', async 
     h.q.copied();
     assert.equal(h.q.active, false);
     assert.deepEqual(h.armed, [true, false]);
-    assert.equal(h.shownProgress.at(-1), null);
-    assert.equal(h.timers.size, 0, 'nothing is put on the clipboard over the new copy');
+    assert.deepEqual(h.shownProgress.at(-1), {state: 'ended', done: 1, total: 3, end: 'copied'});
+    assert.deepEqual([...h.timers.values()].map(t => t.ms), [END_SHOWN_MS], 'nothing is put on the clipboard over the new copy');
     await h.q.next();
     assert.deepEqual(h.pasted, ['write a']);
 });
@@ -153,6 +156,7 @@ test('queue: two minutes without pasting end it; each paste starts the two minut
     await h.elapse(QUEUE_IDLE_MS);
     assert.equal(h.q.active, false);
     assert.deepEqual(h.armed, [true, false]);
+    assert.deepEqual(h.shownProgress.at(-1), {state: 'ended', done: 2, total: 3, end: 'idle'});
 });
 
 test('queue: a failed paste ends it and says why', async () => {
@@ -181,4 +185,44 @@ test('queue: a new queue replaces the one in progress', async () => {
     await h.q.next();
     assert.deepEqual(h.pasted, ['write a', 'write x', 'loaded y']);
     assert.equal(h.q.active, false);
+});
+
+test('queue: ten pastes in a row keep the order, whether each copy waited on the clipboard or not', async () => {
+    const h = harness();
+    const ten = Array.from({length: 10}, (_, i) => `field ${i + 1}`);
+    await h.q.start(ten);
+    for (let i = 1; i < 10; i++) {
+        if (i % 2) await h.elapse(PRELOAD_MS);
+        await h.q.next();
+    }
+    assert.deepEqual(h.pasted.map(p => p.replace(/^(write|loaded) /, '')), ten);
+    assert.deepEqual(h.shownProgress.at(-1), {state: 'ended', done: 10, total: 10, end: 'last'});
+});
+
+test('order: ten copies picked one by one come out in the order they were picked', () => {
+    const many = Array.from({length: 10}, (_, i) => ({id: `c${i}`, createdAt: i}));
+    const picked = [7, 2, 9, 0, 4, 1, 8, 3, 6, 5];
+    const marks = picked.reduce((m, i) => toggle(m, `c${i}`, i), NO_MARKS);
+    assert.deepEqual(ids(queueOrder(marks, many)), picked.map(i => `c${i}`));
+});
+
+test('queue: a new queue started while the end is said shows its own count, not the old end', async () => {
+    const h = harness();
+    await h.q.start(['a', 'b']);
+    await h.q.next();
+    await h.q.start(['x', 'y']);
+    await h.elapse(END_SHOWN_MS);
+    assert.deepEqual(h.shownProgress.at(-1), {state: 'pasting', done: 1, total: 2});
+});
+
+test('queue: the menu bar says how far it is, then how it ended, in the language of the palette', () => {
+    const en = words('en');
+    const fr = words('fr');
+    const at = (end: 'last' | 'copied' | 'idle'): QueueProgress => ({state: 'ended', done: 2, total: 5, end});
+    assert.equal(queueLabel({state: 'pasting', done: 2, total: 5}, en), '2/5');
+    assert.equal(queueLabel({state: 'ended', done: 5, total: 5, end: 'last'}, en), '5/5 ✓');
+    assert.equal(queueLabel(at('copied'), en), '2/5 · stopped, new copy');
+    assert.equal(queueLabel(at('idle'), en), '2/5 · stopped after 2 min');
+    assert.equal(queueLabel(at('copied'), fr), '2/5 · arrêt, nouvelle copie');
+    assert.equal(queueLabel(at('idle'), fr), '2/5 · arrêt après 2 min');
 });

@@ -100,10 +100,10 @@ class PastilleIndicator extends PanelMenu.Button {
         });
     }
 
-    /** How far the copies pasted one by one are ("2/4"), or nothing once none wait. */
-    showQueue(progress) {
-        this._queue.text = progress ? `${progress.done}/${progress.total}` : '';
-        this._queue.visible = Boolean(progress);
+    /** How far the copies pasted one by one are ("2/4") and how they ended, or nothing once none wait. */
+    showQueue(label) {
+        this._queue.text = label ?? '';
+        this._queue.visible = Boolean(label);
     }
 
     /** Where the palette drops down from: under this icon. */

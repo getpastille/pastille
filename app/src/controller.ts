@@ -9,7 +9,7 @@ import {flatten, historySections, itemsOf, plainSection, type Entry, type Sectio
 import {TIPS, plural, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
 import {MOD} from './platform';
-import {PasteQueue} from './queue';
+import {PasteQueue, queueLabel} from './queue';
 import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
@@ -99,7 +99,9 @@ export class Palette {
         pasteLoaded: item => this.pasteFromQueue(item, true),
         preload: async item => this.store.copy(item, this.pasteOptions(false, await this.target(), item)),
         arm: on => { invoke('paste_key', {armed: on}).catch(e => console.error('pastille: paste key', e)); },
-        show: progress => { invoke('tray_state', {queue: progress}).catch(e => console.error('pastille: tray state', e)); },
+        show: progress => {
+            invoke('tray_state', {queue: progress && queueLabel(progress, this.w)}).catch(e => console.error('pastille: tray state', e));
+        },
         setTimer: (fn, ms) => window.setTimeout(fn, ms),
         clearTimer: id => clearTimeout(id as number),
     });

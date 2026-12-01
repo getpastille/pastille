@@ -1,20 +1,37 @@
 // SPDX-License-Identifier: MIT
 // Pasting copies one by one: the first goes at once, then each paste key the person presses in any
 // app (⌘V, Ctrl+V) sends the next one. There is no mode to leave: the queue ends by itself after
-// its last copy, at the next copy the person makes, or after two minutes without a paste.
+// its last copy, at the next copy the person makes, or after two minutes without a paste, and says
+// which beside the menu bar icon for a moment.
 //
 // The next copy waits on the clipboard before the key is pressed: a copy written just before its
 // paste key may not have reached the app yet (Wayland sends the clipboard to an app on its own
 // time), while one written a moment after the last paste has had all that moment to get there.
 
+import type {Words} from './i18n.ts';
+
 export const QUEUE_IDLE_MS = 2 * 60_000;
 /** After a paste, time for the app to read the clipboard before the next copy replaces it. */
 export const PRELOAD_MS = 350;
+/** How long the end of a queue stays beside the menu bar icon. */
+export const END_SHOWN_MS = 3000;
 
-/** How far the queue is: shown next to the menu bar icon as "2/4". */
-export interface QueueProgress {
-    done: number;
-    total: number;
+/** Why a queue ended: its last copy was pasted, the person copied something, or two minutes passed. */
+type QueueEnd = 'last' | 'copied' | 'idle';
+
+/** What the menu bar shows: how far the queue is ("2/4"), then for a moment how it ended. */
+export type QueueProgress =
+    | {state: 'pasting', done: number, total: number}
+    | {state: 'ended', done: number, total: number, end: QueueEnd};
+
+/** The words beside the menu bar icon, the same on macOS and GNOME. */
+export function queueLabel(progress: QueueProgress, w: Words): string {
+    const count = `${progress.done}/${progress.total}`;
+    switch (progress.state) {
+    case 'pasting': return count;
+    case 'ended': return w(`queue.${progress.end}`, {count});
+    default: return progress satisfies never;
+    }
 }
 
 export interface QueueDeps<T> {
@@ -39,6 +56,7 @@ export class PasteQueue<T> {
     private loaded: T | null = null;
     private idleTimer: unknown = null;
     private preloadTimer: unknown = null;
+    private endTimer: unknown = null;
     private readonly deps: QueueDeps<T>;
 
     constructor(deps: QueueDeps<T>) {
@@ -72,14 +90,14 @@ export class PasteQueue<T> {
             throw e;
         }
         if (!this.active) {
-            this.stop();
+            this.stop('last');
             return true;
         }
         if (!this.armed) {
             this.armed = true;
             this.deps.arm(true);
         }
-        this.deps.show({done: this.done, total: this.items.length});
+        this.deps.show({state: 'pasting', done: this.done, total: this.items.length});
         this.restartIdle();
         this.schedulePreload();
         return true;
@@ -87,20 +105,32 @@ export class PasteQueue<T> {
 
     /** The person copied something else: the paste key is theirs again. */
     copied(): void {
-        this.stop();
+        this.stop('copied');
     }
 
-    stop(): void {
+    /** Ends the queue; with an `end`, says it for a moment beside the icon. */
+    stop(end?: QueueEnd): void {
         this.clear('idleTimer');
         this.clear('preloadTimer');
+        this.clear('endTimer');
         const wasArmed = this.armed;
+        const {done} = this;
+        const total = this.items.length;
         this.items = [];
         this.done = 0;
         this.loaded = null;
         if (!wasArmed) return;
         this.armed = false;
         this.deps.arm(false);
-        this.deps.show(null);
+        if (!end) {
+            this.deps.show(null);
+            return;
+        }
+        this.deps.show({state: 'ended', done, total, end});
+        this.endTimer = this.deps.setTimer(() => {
+            this.endTimer = null;
+            this.deps.show(null);
+        }, END_SHOWN_MS);
     }
 
     private schedulePreload(): void {
@@ -118,11 +148,11 @@ export class PasteQueue<T> {
         this.clear('idleTimer');
         this.idleTimer = this.deps.setTimer(() => {
             this.idleTimer = null;
-            this.stop();
+            this.stop('idle');
         }, QUEUE_IDLE_MS);
     }
 
-    private clear(which: 'idleTimer' | 'preloadTimer'): void {
+    private clear(which: 'idleTimer' | 'preloadTimer' | 'endTimer'): void {
         if (this[which] !== null) this.deps.clearTimer(this[which]);
         this[which] = null;
     }

@@ -84,19 +84,14 @@ public final class PasteKeyTap {
 
 /// How far the copies pasted one by one are, as the palette sends it; nil once none wait.
 public struct QueueProgress: Equatable {
-    public let done: Int
-    public let total: Int
+    /// "2/4" beside the menu bar icon, then for a moment how the queue ended ("4/4 ✓"), in the palette's words.
+    public let label: String
 
-    public init(done: Int, total: Int) {
-        (self.done, self.total) = (done, total)
-    }
+    /// The longest label shown: a count, or a few words.
+    static let maxLength = 60
 
     public init?(json: Any?) {
-        guard let raw = json as? [String: Any], let done = raw["done"] as? Int, let total = raw["total"] as? Int,
-              done > 0, done < total else { return nil }
-        self.init(done: done, total: total)
+        guard let label = json as? String, !label.isEmpty, label.count <= Self.maxLength else { return nil }
+        self.label = label
     }
-
-    /// "2/4", beside the menu bar icon.
-    public var label: String { "\(done)/\(total)" }
 }
