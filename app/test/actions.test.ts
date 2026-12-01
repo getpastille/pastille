@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {actionsFor, filterActions, type Situation} from '../src/actions.ts';
 import {words} from '../src/i18n.ts';
+import {ALT} from '../src/platform.ts';
 import type {Item} from '../src/types';
 
 const copy = (id: string, over: Partial<Item> = {}): Item =>
@@ -75,10 +76,10 @@ test('actions: the rare and destructive ones wait to be typed', () => {
 test('actions: pasting as plain text is found by those words, in English and in French, with ⌥↵', () => {
     const s: Situation = {
         copies: [copy('a', {html: '<b>a</b>'})], tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
-        savedSearch: false, boardName: 'Favorites', boardCount: 1, listed: 1, historySize: 1, canUndo: false, paused: false,
+        savedSearch: false, boardName: 'Favorites', boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
     };
     const en = filterActions(actionsFor(s, words('en')), 'plain text');
-    assert.deepEqual(en.map(a => [a.id, a.keys]), [['original', '⌥↵']]);
+    assert.deepEqual(en.map(a => [a.id, a.keys]), [['original', `${ALT}↵`]]);
     assert.deepEqual(filterActions(actionsFor(s, words('fr')), 'texte brut').map(a => a.id), ['original']);
     assert.deepEqual(filterActions(actionsFor(s, words('en')), 'original').map(a => a.id), ['original'], 'its old name still finds it');
 });
