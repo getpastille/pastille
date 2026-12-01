@@ -1,0 +1,155 @@
+import Foundation
+import Testing
+@testable import PastilleKit
+
+/// The clip of the latest paste, as the palette sent it.
+func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
+    backend.asked.last { $0.0 == "paste" }?.1["clip"] as? [String: Any]
+}
+
+/// The same text copied twice, rich in Mail then plain in Safari: one row, found by either app, and
+/// pasted with the formatting of the first copy.
+@MainActor @Test func aCopyMadeAgainIsOneRowThatKeepsItsFormattingAndItsApps() throws {
+    let backend = FakeBackend()
+    let mail = ["name": "Mail", "bundle": "com.apple.mail"]
+    let safari = ["name": "Safari", "bundle": "com.apple.Safari"]
+    backend.waiting = [copy("Invoice 42", ago: 60).merging(["app": mail, "html": "<b>Invoice 42</b>"]) { a, _ in a },
+                       copy("other", ago: 30),
+                       copy("Invoice 42").merging(["app": safari]) { a, _ in a }]
+    let host = try startedHost(backend)
+    settle()
+    let rows = items(try host.view())
+    #expect(rows.map(\.title) == ["Invoice 42", "other"])
+    #expect(rows.first?.detail.contains("Safari") == true)
+    host.setQuery("app:mail")
+    #expect(items(try host.view()).map(\.title) == ["Invoice 42"])
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    #expect(lastPasted(backend)?["html"] as? String == "<b>Invoice 42</b>")
+}
+
+/// ⌘Z undoes a deletion and says so, without losing a copy made since; ⇧⌘Z deletes again.
+@MainActor @Test func commandZUndoesOnlyTheDeletionAndShiftCommandZRedoesIt() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a", ago: 20), copy("b", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "Backspace")))
+    backend.waiting = [copy("c")]
+    host.emit("clips")
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["c", "a"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    var view = try host.view()
+    #expect(items(view).map(\.title) == ["c", "b", "a"])
+    #expect(view.status == "Undone: delete 1 copy")
+    #expect(host.key(Press(key: "Z", meta: true, shift: true)))
+    view = try host.view()
+    #expect(items(view).map(\.title) == ["c", "a"])
+    #expect(view.status == "Redone: delete 1 copy")
+}
+
+@MainActor @Test func commandZUndoesAnEdit() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("draft")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "e", meta: true)))
+    host.setOverlayQuery("final text")
+    #expect(host.key(Press(key: "Enter", meta: true)))
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["final text"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    let view = try host.view()
+    #expect(items(view).map(\.title) == ["draft"])
+    #expect(view.status == "Undone: edit the copy")
+}
+
+@MainActor @Test func commandZPutsBackACopyTakenOffFavorites() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("address")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "t", meta: true)))
+    host.setTab("boards")
+    #expect(host.key(Press(key: "Backspace")))
+    #expect(items(try host.view()).isEmpty)
+    #expect(host.key(Press(key: "z", meta: true)))
+    let view = try host.view()
+    #expect(items(view).map(\.title) == ["address"])
+    #expect(view.status == "Undone: remove 1 copy from Favorites")
+}
+
+/// One search, no syntax: a word finds a copy by its app, its page title or its link as well as its text.
+@MainActor @Test func aWordFindsACopyByItsAppItsPageOrItsLink() throws {
+    let backend = FakeBackend()
+    let page = ["title": "Train tickets to Lyon", "url": "https://sncf-connect.example/booking"]
+    backend.waiting = [copy("npm run build", ago: 20).merging(["app": ["name": "Ghostty", "bundle": "com.mitchellh.ghostty"]]) { a, _ in a },
+                       copy("Lyon Part-Dieu", ago: 10).merging(["source": page]) { a, _ in a },
+                       copy("unrelated")]
+    let host = try startedHost(backend)
+    settle()
+    host.setQuery("ghostty")
+    #expect(items(try host.view()).map(\.title) == ["npm run build"])
+    host.setQuery("tickets")
+    #expect(items(try host.view()).map(\.title) == ["Lyon Part-Dieu"])
+    host.setQuery("sncf")
+    #expect(items(try host.view()).map(\.title) == ["Lyon Part-Dieu"])
+}
+
+/// A token of a newly known service, alone or as a setting, is masked in the list; an IMEI, which
+/// passes the same check as a card number, is not.
+@MainActor @Test func newKindsOfSecretsAreMaskedAndLookAlikesAreNot() throws {
+    let backend = FakeBackend()
+    let npmToken = "npm_" + String(repeating: "aB3dE6gH9j", count: 4).prefix(36)
+    backend.waiting = [copy("490154203237518", ago: 20), copy("NPM_TOKEN=\(npmToken)", ago: 10), copy(npmToken)]
+    let host = try startedHost(backend)
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["npm_••••••••", "NPM_••••••••", "490154203237518"])
+}
+
+/// Left unused longer than the settings allow, the palette shows nothing and pastes nothing until
+/// Touch ID or the password says the person may see it.
+@MainActor @Test func aLockedPaletteShowsNothingUntilTouchIDOpensIt() throws {
+    let backend = FakeBackend()
+    backend.settings = ["lang": "en", "lockAfterMinutes": 5]
+    backend.waiting = [copy("salary review")]
+    let host = try startedHost(backend)
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle()
+    var view = try host.view()
+    #expect(items(view).isEmpty && view.rowCount == 0)
+    #expect(view.empty?.title == "Pastille is locked")
+    #expect(view.overlay == nil)
+    #expect(backend.asked.filter { $0.0 == "authenticate" }.count == 1)
+    #expect(host.key(Press(key: "1", meta: true)))
+    #expect(host.key(Press(key: "k", meta: true)))
+    host.setQuery("salary")
+    host.click(0, shift: false, command: false)
+    settle()
+    view = try host.view()
+    #expect(backend.pasted().isEmpty)
+    #expect(items(view).isEmpty && view.overlay == nil)
+    backend.authenticates = true
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["salary review"])
+    #expect(backend.pasted().isEmpty, "the Enter that unlocks pastes nothing")
+}
+
+/// Used again within the time chosen, the palette opens without asking.
+@MainActor @Test func aPaletteUsedRecentlyOpensWithoutAsking() throws {
+    let backend = FakeBackend()
+    backend.settings = ["lang": "en", "lockAfterMinutes": 5]
+    backend.authenticates = true
+    backend.waiting = [copy("note")]
+    let host = try startedHost(backend)
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle()
+    #expect(backend.asked.filter { $0.0 == "authenticate" }.count == 1)
+    #expect(items(try host.view()).map(\.title) == ["note"])
+}

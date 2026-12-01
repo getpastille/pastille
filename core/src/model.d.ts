@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-import type {Board, Item, Kind, PasteContent, Source, SourceApp, State} from './types';
+import type {Board, Item, Kind, Origin, PasteContent, Source, SourceApp, State} from './types';
 
-export type {Board, Item, Kind, PasteContent, Source, SourceApp, State};
+export type {Board, Item, Kind, Origin, PasteContent, Source, SourceApp, State};
 export const DEFAULT_BOARD_ID: string;
 export const HISTORY_SIZE: number;
+export const ORIGINS_KEPT: number;
 export function emptyState(): State;
 export function addItem(state: State, item: Item, maxSize?: number): State;
 export function recordPaste(state: State, id: string, now: number, options?: {forgetOneTime?: boolean}): State;

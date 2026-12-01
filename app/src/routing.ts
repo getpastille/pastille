@@ -18,6 +18,8 @@ export interface Where {
 
 /** Runs what the key means; false when the key belongs to the field it was typed in. */
 export function routeKey(p: Palette, press: Press, where: Where): boolean {
+    if (p.v.locked) return lockedKey(p, press);
+    p.used();
     const c = command(press, {
         typingElsewhere: where.typingElsewhere,
         queryEmpty: !p.v.query,
@@ -26,7 +28,8 @@ export function routeKey(p: Palette, press: Press, where: Where): boolean {
         hasMarks: p.v.marks.ids.size > 0,
         overlay: p.v.overlay,
         overlayQueryEmpty: !p.v.overlayQuery,
-        canUndo: p.store.canUndo,
+        canUndo: p.store.toUndo !== null,
+        canRedo: p.store.toRedo !== null,
         onBoards: p.v.tab === 'boards',
     });
     if (c) {
@@ -34,6 +37,13 @@ export function routeKey(p: Palette, press: Press, where: Where): boolean {
         return true;
     }
     return overlayKey(p, press);
+}
+
+/** Locked, a key does nothing but ask again (↵) or close the palette (Esc); the field gets none. */
+function lockedKey(p: Palette, press: Press): boolean {
+    if (press.key === 'Enter') p.unlock();
+    else if (press.key === 'Escape') p.run({kind: 'close'});
+    return true;
 }
 
 function overlayKey(p: Palette, press: Press): boolean {

@@ -22,7 +22,8 @@ function referenceSearch(items, query, kind) {
                 return u;
             }
         });
-        const text = normalize([item.text ?? '', item.ocrText ?? '', ...uris, item.kind].join('\n'));
+        const places = [item, ...(item.origins ?? [])].flatMap(c => [c.app?.name, c.source?.title, c.source?.url]).filter(Boolean);
+        const text = normalize([item.text ?? '', item.ocrText ?? '', ...uris, item.kind, ...places].join('\n'));
         const tokens = [...new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean))];
         const scores = words.map(w => {
             if (text.includes(w)) return 0;
@@ -53,6 +54,9 @@ function corpus(count) {
             id: `c${i}`, kind, text: kind === 'image' ? '' : `${words} ${i}`,
             ...(kind === 'image' ? {ocrText: `${pick(WORDS)} ${pick(WORDS)} image ${i}`} : {}),
             ...(kind === 'file' ? {uris: [`file:///Users/me/Documents/${pick(WORDS)}%20${i}.pdf`, 'file:///bad%E0%A4%A']} : {}),
+            ...(next() > 0.7 ? {app: {name: pick(['Mail', 'Safari', 'Ghostty', 'Notes']), bundle: 'x'}} : {}),
+            ...(next() > 0.7 ? {source: {title: `${pick(WORDS)} ${pick(WORDS)}`, url: `https://${pick(['sncf', 'meeting'])}.example/${i}`}} : {}),
+            ...(next() > 0.9 ? {origins: [{copiedAt: 0, app: {name: 'Preview', bundle: 'y'}, source: {title: pick(WORDS)}}]} : {}),
         };
     });
 }
@@ -67,7 +71,8 @@ function queries() {
     return ['', ' ', 'm', 'me', 'mee', 'meet', 'meeti', 'Meeting', 'cafe', 'Café', 'naive', 'zoe', 'deployer', 'écran',
         'mot-de-passe', 'mot de passe', 'image', 'file', 'pdf', 'documents', '123', '9 1', 'xyzzy', 'quokka', 'invoce mettng',
         'restaurer requete', 'b r', 'cluster serveur index', '%20', 'bad', 'a.b(c)*', 'c++plus', 'r[e]staurer', 'mee?ting',
-        'sauve.garde', 'livr$ison', 'sauve.grade', 'c++plsu', 'a.b(c)x', 'livr$isn', ...typos];
+        'sauve.garde', 'livr$ison', 'sauve.grade', 'c++plsu', 'a.b(c)x', 'livr$isn', 'mail', 'ghosty', 'sncf', 'https',
+        'preview meeting', ...typos];
 }
 
 test('the fast search finds exactly what the reference search finds, in the same order', () => {

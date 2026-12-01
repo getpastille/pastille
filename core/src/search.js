@@ -36,8 +36,8 @@ export function editDistance(a, b) {
     return d[a.length][b.length];
 }
 
-// What a copy is searched in: its text, the text read in it, its files and its kind, without accents
-// nor capitals. Computed once per copy (a copy never changes: an edit makes a new one), not at each key.
+// What a copy is searched in: its text, the text read in it, its files, its kind and where it was
+// made (app, page or window, link), without accents nor capitals. Computed once per copy (a copy never changes: an edit makes a new one), not at each key.
 let haystacks = new WeakMap();
 // Every distinct word of the copies, long enough to be one typo away from a typed word: far smaller
 // than their text (Heaps' law), so a typo is looked up once in it. Built when a typo can first
@@ -72,6 +72,12 @@ function addToVocabulary(items) {
     }
 }
 
+/** Where a copy was made, this time and the times before: its apps, its pages or windows, their links. */
+function placesOf(item) {
+    return [item, ...(item.origins ?? [])].flatMap(copy => [copy.app?.name, copy.source?.title, copy.source?.url])
+        .filter(place => place !== undefined);
+}
+
 function haystackOf(item) {
     let text = haystacks.get(item);
     if (text === undefined) {
@@ -82,7 +88,7 @@ function haystackOf(item) {
                 return u;
             }
         });
-        text = normalize([item.text ?? '', item.ocrText ?? '', ...uris, item.kind].join('\n'));
+        text = normalize([item.text ?? '', item.ocrText ?? '', ...uris, item.kind, ...placesOf(item)].join('\n'));
         haystacks.set(item, text);
     }
     return text;

@@ -6,14 +6,16 @@ import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
-import {TIPS, words, type Words} from './i18n';
+import {TIPS, plural, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
 import {MOD} from './platform';
 import {PasteQueue} from './queue';
 import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
+import {locksNow} from './lock';
 import {TUTORIALS} from './tutorials';
+import type {Gesture} from './undo';
 import type {Item, Settings, SourceApp, Tab} from './types';
 
 /** The modifier of every shortcut, as the palette writes it. */
@@ -57,6 +59,8 @@ export interface ViewState {
     shortcut: string;
     /** What reads the text of images, as the Rust side reports it. */
     ocrEngine: OcrEngine;
+    /** Left unused too long: nothing is shown until the system says who is there (lock.ts). */
+    locked: boolean;
 }
 
 export type OcrEngine = 'vision' | 'tesseract' | 'none';
@@ -70,7 +74,7 @@ export class Palette {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
-        openTimes: [], shortcut: '', ocrEngine: 'vision',
+        openTimes: [], shortcut: '', ocrEngine: 'vision', locked: false,
     };
     sections: Section[] = [];
     entries: Entry[] = [];
@@ -86,6 +90,9 @@ export class Palette {
     private pauseTimer = 0;
     /** The app the copies pasted one by one were checked against when the queue started. */
     private queueTarget: string | undefined;
+    /** When the palette was last used; null before its first use since Pastille started. */
+    private lastUsed: number | null = null;
+    private unlocking = false;
     /** The copies pasted one by one (⇧↵), each with the paste key of the app in front. */
     readonly queue = new PasteQueue<Item>({
         paste: item => this.pasteFromQueue(item, false),
@@ -107,9 +114,9 @@ export class Palette {
     refresh(): void {
         const {store, v} = this;
         // Dates (today, yesterday, a day filter) move on with the minute.
-        const key = [store.state, v.tab, v.query, store.activeBoardId, Math.floor(Date.now() / 60_000)];
+        const key = [store.state, v.tab, v.query, store.activeBoardId, Math.floor(Date.now() / 60_000), v.locked];
         if (key.some((part, i) => part !== this.listKey[i])) {
-            this.sections = v.tab === 'history'
+            this.sections = v.locked ? [] : v.tab === 'history'
                 ? historySections(store.state.items, {text: v.query}, store.favouriteItems)
                 : plainSection(store.activeItems, v.query);
             this.entries = flatten(this.sections);
@@ -218,6 +225,7 @@ export class Palette {
     opened(at: number): void {
         this.reset();
         Object.assign(this.v, {tab: 'history', query: ''});
+        this.checkLock();
         this.v.tip += 1;
         this.redraw();
         this.prepareSearch();
@@ -233,8 +241,47 @@ export class Palette {
 
     showSearch(q: string): void {
         this.reset();
-        Object.assign(this.v, {tab: 'history', query: q});
+        this.checkLock();
+        Object.assign(this.v, {tab: 'history', query: this.v.locked ? '' : q});
         this.redraw();
+    }
+
+    // ── Lock ────────────────────────────────────────────────────────────────
+
+    /** The palette is used now: the time before it locks starts again. */
+    used(): void {
+        if (!this.v.locked) this.lastUsed = Date.now();
+    }
+
+    /** At an opening: locks and asks who is there when the palette was left unused too long. */
+    private checkLock(): void {
+        if (!this.v.locked && !locksNow(this.settings, this.lastUsed, Date.now())) {
+            this.used();
+            return;
+        }
+        this.v.locked = true;
+        this.unlock();
+    }
+
+    /** Asks the system (Touch ID or the password on a Mac); the palette shows its copies once it says yes. */
+    async unlock(): Promise<void> {
+        if (!this.v.locked || this.unlocking) return;
+        this.unlocking = true;
+        try {
+            const opened = await invoke<boolean>('authenticate', {reason: this.w('lock.reason')});
+            if (opened) {
+                this.v.locked = false;
+                this.used();
+            } else {
+                this.flash(this.w('lock.failed'));
+            }
+        } catch (e) {
+            this.flash(this.w('lock.failed'));
+            console.error('pastille: unlock failed', e);
+        } finally {
+            this.unlocking = false;
+            this.redraw();
+        }
     }
 
     // ── Navigation ──────────────────────────────────────────────────────────
@@ -246,6 +293,7 @@ export class Palette {
     }
 
     setQuery(query: string): void {
+        if (this.v.locked) return;
         Object.assign(this.v, {query, focus: 0});
         this.redraw();
     }
@@ -510,7 +558,28 @@ export class Palette {
     }
 
     undo(): void {
-        if (this.store.undo()) this.flash(this.w('flash.restored'));
+        const gesture = this.store.undo();
+        if (gesture) this.flash(this.w('flash.undone', {what: this.gestureText(gesture)}));
+    }
+
+    redo(): void {
+        const gesture = this.store.redo();
+        if (gesture) this.flash(this.w('flash.redone', {what: this.gestureText(gesture)}));
+    }
+
+    /** What a gesture did, as ⌘K and the status line say it after Undo or Redo. */
+    gestureText(gesture: Gesture): string {
+        switch (gesture.kind) {
+        case 'delete': case 'forget': return plural(this.w, `gesture.${gesture.kind}`, gesture.n);
+        case 'unpin': case 'pin':
+            return plural(this.w, `gesture.${gesture.kind}`, gesture.n, {board: this.boardName(gesture.board)});
+        case 'removeBoard': return this.w('gesture.removeBoard', {board: this.boardName(gesture.board)});
+        case 'edit': return this.w('gesture.edit');
+        default: {
+            const never: never = gesture;
+            return never;
+        }
+        }
     }
 
     /** ⌘T: the copies go to Favorites at once; ⌘K → « Pin to a board… » picks another board. */
@@ -602,6 +671,7 @@ export class Palette {
         case 'delete': this.remove(); break;
         case 'held': break;
         case 'undo': this.undo(); break;
+        case 'redo': this.redo(); break;
         case 'favourite': this.favourite(); break;
         case 'copy': this.copy(); break;
         case 'open': this.open(c.overlay); break;

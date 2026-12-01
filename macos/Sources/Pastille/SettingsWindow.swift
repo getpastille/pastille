@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The settings, in a native window: the language, the shortcut, how long copies stay, the
-// paste tidying and privacy options, opening at login, the apps left out, and who reads images.
+// The settings, in a native window: the language, the shortcut, how long copies stay, the lock,
+// the paste tidying and privacy options, opening at login, the apps left out, and who reads images.
 
 import AppKit
 import PastilleKit
@@ -50,10 +50,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         let keep = popup(keepDayChoices.map { (String($0), w("keep.\($0)")) }, selected: String(s.keepDays)) { v in
             self.apply { $0.keepDays = Int(v) ?? 0 }
         }
+        let lock = popup(lockAfterChoices.map { (String($0), w("lock.\($0)")) }, selected: String(s.lockAfterMinutes)) { v in
+            self.changeLock(to: Int(v) ?? 0, from: s.lockAfterMinutes)
+        }
         let grid = NSGridView(views: [
             [label(w("settings.language")), lang],
             [label(w("settings.open")), shortcut],
             [label(w("settings.keep")), keep],
+            [label(w("settings.lock")), lock],
         ])
         grid.rowSpacing = 10
         // Each label on its menu's text line, and the menus as wide as the widest one.
@@ -97,6 +101,16 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         host.saveSettings(next)
         onChange()
         if rebuild { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.rebuild() } }
+    }
+
+    /// Locking sooner needs nothing; locking later or never asks for Touch ID or the password first,
+    /// so that whoever finds the session open cannot switch the lock off.
+    private func changeLock(to minutes: Int, from current: Int) {
+        let loosens = current != 0 && (minutes == 0 || minutes > current)
+        guard loosens else { apply { $0.lockAfterMinutes = minutes }; return }
+        Owner.authenticate(reason: host.word("lock.reasonSettings")) { answer in
+            if case .success(true) = answer { self.apply { $0.lockAfterMinutes = minutes } } else { self.rebuild() }
+        }
     }
 
     private func rebuild() {

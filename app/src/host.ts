@@ -35,6 +35,13 @@ function schedule(): void {
     });
 }
 
+/** A call of the native side that shows or changes copies: nothing while the palette is locked. */
+const whenUnlocked = <A extends unknown[]>(run: (...args: A) => void) => (...args: A): void => {
+    if (p.v.locked) return;
+    p.used();
+    run(...args);
+};
+
 /** A window of rows, when the native side gave a valid one. */
 function rowWindow(from?: number, count?: number): RowWindow | undefined {
     return Number.isInteger(from) && Number.isInteger(count) && (from as number) >= 0 && (count as number) >= 0
@@ -71,83 +78,83 @@ export const host = {
         return routeKey(p, press, where);
     },
 
-    setQuery(query: string): void {
+    setQuery: whenUnlocked((query: string) => {
         p.setQuery(query);
-    },
+    }),
 
     /** Typing in an overlay's field: the filter of a list, or the text being edited. */
-    setOverlayQuery(text: string): void {
+    setOverlayQuery: whenUnlocked((text: string) => {
         p.v.overlayQuery = text;
         if (p.v.overlay === 'actions' || p.v.overlay === 'boards' || p.v.overlay === 'help') {
             p.v.overlayIndex = 0;
             p.redraw();
         }
-    },
+    }),
 
-    choose(index: number): void {
+    choose: whenUnlocked((index: number) => {
         p.refresh();
         const rows = p.v.overlay === 'actions' ? actionRows(p) : p.v.overlay === 'boards' ? boardRows(p)
             : p.v.overlay === 'help' ? helpRows(p) : [];
         rows[index]?.run();
-    },
+    }),
 
     /** The pointer over a row focuses it, unless an overlay covers the list: then it targets the overlay's subject. */
-    hover(index: number): void {
+    hover: whenUnlocked((index: number) => {
         if (p.v.overlay) return;
         p.refresh();
         p.focusAt(index);
-    },
+    }),
 
     /** A click on a row: ⇧ extends the selection, ⌘ toggles it; otherwise it pastes. */
-    click(index: number, shift: boolean, command: boolean): void {
+    click: whenUnlocked((index: number, shift: boolean, command: boolean) => {
         p.refresh();
         const entry = p.entries[index];
         if (!entry) return;
         if (shift) p.mark(index, 'extend');
         else if (command) p.mark(index, 'toggle');
         else p.paste(entry.item);
-    },
+    }),
 
-    setTab(tab: Tab): void {
+    setTab: whenUnlocked((tab: Tab) => {
         p.setTab(tab);
-    },
+    }),
 
-    setBoard(id: string): void {
+    setBoard: whenUnlocked((id: string) => {
         p.store.setActiveBoard(id);
-    },
+    }),
 
-    newBoard(): void {
+    newBoard: whenUnlocked(() => {
         p.newBoard();
-    },
+    }),
 
-    addSnippet(text: string): void {
+    addSnippet: whenUnlocked((text: string) => {
         if (text.trim()) p.store.addSnippet(text);
-    },
+    }),
 
-    openActions(): void {
+    openActions: whenUnlocked(() => {
         p.open('actions');
-    },
+    }),
 
     closeOverlay(): void {
         p.closeOverlay();
     },
 
-    saveEdit(): void {
+    saveEdit: whenUnlocked(() => {
         p.saveEdit(p.v.overlayQuery);
-    },
+    }),
 
     openAccessSettings(): void {
         p.openAccessSettings();
     },
 
-    copyInstead(): void {
+    copyInstead: whenUnlocked(() => {
         p.copyInstead();
-    },
+    }),
 
     /** "Paste anyway" on the card that holds back a risky command; "Don't paste" is closeOverlay. */
-    pasteAnyway(): void {
+    pasteAnyway: whenUnlocked(() => {
         p.pasteAnyway();
-    },
+    }),
 
     /** The settings, and what the settings sheet says beside them. */
     settings(): string {

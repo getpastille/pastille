@@ -2,7 +2,7 @@
 // Every action of the palette, with its shortcut, for the ⌘K menu: one list to recognise, nothing to remember.
 
 import {MOD, type Palette} from './controller';
-import {ALT, SHIFT} from './platform';
+import {ALT, IS_MAC, SHIFT} from './platform';
 import {normalize} from '@pastille/core/search';
 import {PAUSES} from './settings';
 
@@ -25,6 +25,8 @@ export function availableActions(p: Palette): Action[] {
     const many = targets.length > 1;
     const n = targets.length;
     const savedSearch = typeof p.store.activeBoard.query === 'string';
+    const undone = p.store.toUndo;
+    const redone = p.store.toRedo;
     // Most used first, destructive last. A rare action stays out of the list until it is typed:
     // ⌘K opens short, and nothing is lost.
     const list: Array<Action | false | undefined> = [
@@ -47,7 +49,8 @@ export function availableActions(p: Palette): Action[] {
         has && !many && Boolean(one.source?.url || one.app?.bundle) &&
             {id: 'openSource', label: w('action.openSource'), keys: `${MOD}O`, run: () => p.openSource(one)},
         has && {id: 'delete', label: w('action.delete'), keys: '⌫', run: () => p.remove(targets)},
-        p.store.canUndo && {id: 'undo', label: w('action.undo'), keys: `${MOD}Z`, run: () => p.undo()},
+        undone !== null && {id: 'undo', label: w('action.undo', {what: p.gestureText(undone)}), keys: `${MOD}Z`, run: () => p.undo()},
+        redone !== null && {id: 'redo', label: w('action.redo', {what: p.gestureText(redone)}), keys: IS_MAC ? `${SHIFT}${MOD}Z` : `${MOD}${SHIFT}Z`, run: () => p.redo()},
         history && p.v.query.trim() !== '' &&
             {id: 'saveSearch', label: w('action.saveSearch'), keys: '', run: () => p.saveSearch()},
         p.entries.length > 0 && {id: 'all', label: w('action.selectAll'), keys: `${MOD}A`, run: () => p.selectAll()},

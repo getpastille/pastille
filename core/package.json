@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./model": "./src/model.js",
+    "./change": "./src/change.js",
     "./classify": "./src/classify.js",
     "./search": "./src/search.js",
     "./template": "./src/template.js",

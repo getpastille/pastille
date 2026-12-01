@@ -7,6 +7,7 @@ import {classify} from '@pastille/core/classify';
 import {expandTemplate} from '@pastille/core/template';
 import {joinForPaste, prepareForPaste} from '@pastille/core/tidy';
 import {prune} from '@pastille/core/retention';
+import {applyChange} from '@pastille/core/change';
 
 import {imageFileOf} from './images';
 import * as U from './undo';
@@ -50,8 +51,8 @@ export class Store {
     forgetOneTime = true;
     /** Boards in the order they were last pinned to, most recent first. */
     recentBoards: string[] = [];
-    /** The states before each recent deletion, the latest last, for ⌘Z. */
-    private undoStack: U.UndoStack<State> = [];
+    /** The recent gestures, for ⌘Z and ⇧⌘Z. */
+    private gestures: U.UndoHistory<State> = U.EMPTY_UNDO;
     private listeners: Listener[] = [];
     private saveTimer = 0;
 
@@ -78,23 +79,41 @@ export class Store {
         for (const fn of this.listeners) fn();
     }
 
-    private remove(state: State): void {
-        this.undoStack = U.push(this.undoStack, this.state, Date.now());
+    /** A gesture of the person: ⌘Z can undo it. */
+    private change(state: State, gesture: U.Gesture): void {
+        this.gestures = U.record(this.gestures, {before: this.state, after: state, gesture, at: Date.now()});
         this.update(state);
     }
 
-    get canUndo(): boolean {
-        return this.undoStack.length > 0;
+    /** The gesture ⌘Z would undo, if any. */
+    get toUndo(): U.Gesture | null {
+        return this.gestures.undo[this.gestures.undo.length - 1]?.gesture ?? null;
     }
 
-    /** Brings back what the latest deletion removed; called again, the one before. */
-    undo(): boolean {
-        const [previous, rest] = U.pop(this.undoStack);
-        if (!previous)
-            return false;
-        this.undoStack = rest;
-        this.update(previous);
-        return true;
+    /** The gesture ⇧⌘Z would redo, if any. */
+    get toRedo(): U.Gesture | null {
+        return this.gestures.redo[this.gestures.redo.length - 1]?.gesture ?? null;
+    }
+
+    /**
+     * Undoes the latest gesture, and only what it changed: a copy made since stays. Called again,
+     * the one before. Says which gesture it undid, or null when there was none.
+     */
+    undo(): U.Gesture | null {
+        const [entry, gestures] = U.undo(this.gestures);
+        if (!entry) return null;
+        this.gestures = gestures;
+        this.update(applyChange(this.state, entry.after, entry.before));
+        return entry.gesture;
+    }
+
+    /** Does again the latest gesture undone; null when there was none. */
+    redo(): U.Gesture | null {
+        const [entry, gestures] = U.redo(this.gestures);
+        if (!entry) return null;
+        this.gestures = gestures;
+        this.update(applyChange(this.state, entry.before, entry.after));
+        return entry.gesture;
     }
 
     private update(state: State): void {
@@ -115,7 +134,7 @@ export class Store {
     /** Forgets what the retention rules say has expired, and the deletions too old to undo. */
     applyRetention(rules: Retention, now = Date.now()): void {
         this.forgetOneTime = rules.hideSecrets;
-        this.undoStack = U.expire(this.undoStack, now, state => prune(state, {now, ...rules}));
+        this.gestures = U.expire(this.gestures, now, state => prune(state, {now, ...rules}));
         const next = prune(this.state, {now, ...rules});
         if (next !== this.state)
             this.update(next);
@@ -193,15 +212,29 @@ export class Store {
 
     async edit(item: Item, text: string): Promise<Item> {
         const hash = await sha256(text);
-        this.update(M.editItem(this.state, item.id, text, hash));
+        this.change(M.editItem(this.state, item.id, text, hash), {kind: 'edit'});
         return this.state.items.find(i => i.id === item.id) ?? {...item, text, hash};
     }
 
-    removeItems = (ids: string[]) => this.remove(M.removeItems(this.state, ids));
-    clearHistory = () => this.remove(M.clearHistory(this.state));
-    unpin = (boardId: string, ids: string[]) => this.remove(M.unpinItems(this.state, boardId, ids));
-    forgetApp = (bundle: string) => this.remove(M.forgetApp(this.state, bundle));
-    forgetDay = (ts: number) => this.remove(M.forgetDay(this.state, ts));
+    removeItems = (ids: string[]) => this.change(M.removeItems(this.state, ids), {kind: 'delete', n: ids.length});
+    clearHistory = () => this.removeCopies(M.clearHistory(this.state), 'delete');
+    forgetApp = (bundle: string) => this.removeCopies(M.forgetApp(this.state, bundle), 'forget');
+    forgetDay = (ts: number) => this.removeCopies(M.forgetDay(this.state, ts), 'forget');
+
+    unpin(boardId: string, ids: string[]): void {
+        this.change(M.unpinItems(this.state, boardId, ids), {kind: 'unpin', n: ids.length, board: this.boardOf(boardId)});
+    }
+
+    private removeCopies(state: State, kind: 'delete' | 'forget'): void {
+        this.change(state, {kind, n: this.state.items.length - state.items.length});
+    }
+
+    /** The board a gesture is made on, as ⌘Z names it once the board may be gone. */
+    private boardOf(id: string): {id: string, name: string} {
+        const board = this.state.boards.find(b => b.id === id);
+        if (!board) throw new Error(`pastille: no board ${id}`);
+        return {id, name: board.name};
+    }
 
     /** What the active board shows: its pins, or what its saved search finds now. */
     get activeItems(): Item[] {
@@ -248,7 +281,10 @@ export class Store {
 
     pinTo(boardId: string, items: Item[]): void {
         this.recentBoards = [boardId, ...this.recentBoards.filter(id => id !== boardId)];
-        this.update(items.reduce((state, item) => M.pinToBoard(state, boardId, item, crypto.randomUUID()), this.state));
+        const pinned = items.reduce((state, item) => M.pinToBoard(state, boardId, item, crypto.randomUUID()), this.state);
+        const count = (state: State) => state.boards.find(b => b.id === boardId)?.items.length ?? 0;
+        const n = count(pinned) - count(this.state);
+        if (n > 0) this.change(pinned, {kind: 'pin', n, board: this.boardOf(boardId)});
     }
 
     /** Boards with the most recently used first. */
@@ -295,7 +331,7 @@ export class Store {
     }
 
     removeBoard(id: string): void {
-        this.remove(M.removeBoard(this.state, id));
+        this.change(M.removeBoard(this.state, id), {kind: 'removeBoard', board: this.boardOf(id)});
         this.activeBoardId = this.state.boards[0].id;
         this.emit();
     }

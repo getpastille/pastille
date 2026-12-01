@@ -26,6 +26,14 @@ export interface Item {
     usedAt?: number;
     /** Where the copy was made: the window title, and the page for a browser. */
     source?: Source;
+    /** The earlier copies of the same content, the most recent first: where and when each was made. */
+    origins?: Origin[];
+}
+
+export interface Origin {
+    copiedAt: number;
+    app?: SourceApp;
+    source?: Source;
 }
 
 export interface Source {

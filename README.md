@@ -29,7 +29,8 @@ where you were. Free, open source, and your copies stay on your computer.
 - **The keyboard does everything.** One shortcut opens it, <kbd>⌘</kbd><kbd>K</kbd> lists every
   other action with its key written next to it, and the mouse is optional.
 - **It finds things the way you remember them.** `app:mail yesterday` works, accents and typos are
-  forgiven, and the text inside screenshots is searchable.
+  forgiven, and a word also finds the text inside screenshots, the app, the page title or the link a
+  copy came from.
 - **It pastes clean.** Tracking parameters come off links, PDF text comes back as paragraphs, and
   answers copied from ChatGPT or Claude lose their "Sure! Here it is:".
 - **It keeps secrets out of sight.** Copies from 1Password, API keys, IBANs, card numbers and
@@ -119,9 +120,13 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 - Copies that password managers mark as concealed or transient (the
   [nspasteboard.org](http://nspasteboard.org) types used by 1Password, KeePassXC and others) never
   reach the history. Password apps are left out from the start, and you can exclude any other app.
-- Keys and tokens (`sk-`, `ghp_`, `xox…-`, `AKIA`, `AIza`, `glpat-`, JWTs, private keys), IBANs, card
-  numbers and French social security numbers, each checked by its check digits, are masked in the
-  list and forgotten after an hour. A six-digit one-time code goes as soon as you paste it.
+- Keys and tokens (OpenAI, Anthropic, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, PyPI,
+  Hugging Face and more, JWTs, private keys), alone or set in a `.env` line, links that carry a
+  password, two-factor secrets, IBANs, card numbers and French social security numbers, each checked
+  by its check digits, are masked in the list and forgotten after an hour. A six-digit one-time code
+  goes as soon as you paste it.
+- On a Mac, the palette can lock once left unused for a while (Settings → Lock with Touch ID): it
+  shows nothing until Touch ID or your password opens it, and switching the lock off asks first.
 - A command copied in a browser that would download and run a script, run hidden text or lift a
   download's quarantine asks before it lands in a terminal: the "paste this to prove you are human"
   scam stops there.
@@ -291,7 +296,7 @@ with an example.
 | <kbd>⌘</kbd><kbd>O</kbd> | Open the page or the app the copy came from |
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy without pasting |
 | <kbd>⌘</kbd><kbd>A</kbd> · <kbd>⇧</kbd><kbd>↑</kbd><kbd>↓</kbd> · <kbd>⌘</kbd>-click | Select all, extend the selection, pick copies one by one |
-| <kbd>⌫</kbd> · <kbd>⌘</kbd><kbd>Z</kbd> | Delete the selection · undo, as many times as needed |
+| <kbd>⌫</kbd> · <kbd>⌘</kbd><kbd>Z</kbd> · <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd> | Delete the selection · undo a deletion, an edit or a pin, as many times as needed · redo |
 | <kbd>Tab</kbd> | Switch between History and Boards |
 | <kbd>←</kbd> <kbd>→</kbd> | On Boards, go to the previous or next board |
 | <kbd>⌘</kbd><kbd>,</kbd> | Settings |

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The settings as the engine normalises them (app/src/settings.ts), for what the native side acts
-// on: the shortcut, a pause, excluded apps (the password apps from the start), opening at login.
+// on: the shortcut, a pause, excluded apps (the password apps from the start), opening at login,
+// and the lock the settings window guards.
 
 import Foundation
 
@@ -17,6 +18,8 @@ public struct Settings: Codable, Equatable {
     public var defaultAppsAdded: Bool
     public var openAtLogin: Bool
     public var pausedUntil: Double
+    /// Minutes without using the palette after which opening it asks for Touch ID or the password; 0 never.
+    public var lockAfterMinutes: Int
 
     public var captureRules: CaptureRules {
         CaptureRules(pausedUntil: pausedUntil, excluded: Set(excludedApps.map(\.bundle)))
@@ -24,7 +27,8 @@ public struct Settings: Codable, Equatable {
 
     public static func defaults(lang: String) -> Settings {
         Settings(lang: lang, openShortcut: "Cmd+Shift+V", keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
-                 hideSecrets: true, excludedApps: protectedApps, defaultAppsAdded: true, openAtLogin: true, pausedUntil: 0)
+                 hideSecrets: true, excludedApps: protectedApps, defaultAppsAdded: true, openAtLogin: true, pausedUntil: 0,
+                 lockAfterMinutes: 0)
     }
 
     /// The settings on disk (empty or damaged: the defaults). A file from before the protected
@@ -75,6 +79,8 @@ public let protectedApps = [
 /// The opening shortcuts offered, as the settings name them.
 public let openShortcuts = ["Cmd+P", "Cmd+Shift+V", "Cmd+Alt+V", "Cmd+Ctrl+V"]
 public let keepDayChoices = [0, 1, 7, 30, 90]
+/// As app/src/lock.ts offers them.
+public let lockAfterChoices = [0, 1, 5, 15, 60]
 
 /// ⌘⇧V for "Cmd+Shift+V".
 public func prettyShortcut(_ accel: String) -> String {

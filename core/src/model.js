@@ -1,7 +1,7 @@
 // État de Pastille : fonctions pures, chaque mise à jour renvoie un nouvel état.
 //
 // item  = {id, kind, text, hash, createdAt, ocrText?, imagePath?, uris?, starred?,
-//          copies?, uses?, usedAt?, source?}
+//          copies?, uses?, usedAt?, source?, origins?}
 // board = {id, name, items: item[], query?}  (copies épinglées ; avec `query`, une recherche enregistrée)
 
 import {findItems} from './query.js';
@@ -17,13 +17,39 @@ export function emptyState() {
     return {items: [], boards: [{id: DEFAULT_BOARD_ID, name: 'Favoris', items: []}]};
 }
 
+/** The earlier copies of one content a copy remembers, the most recent first; its count goes on. */
+export const ORIGINS_KEPT = 10;
+
+/** The fields of `fields` that hold a value. */
+const present = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+
 /**
- * Ajoute en tête ; un hash déjà connu remonte en tête (id conservé).
+ * The same content copied again: the copy keeps its id, its boards, its uses and its text read,
+ * takes the place and time of the new copy and remembers where and when the earlier ones were made.
+ * A plain copy of a rich one keeps the formatting (⌥↵ still pastes the plain text); a rich copy
+ * brings its own.
+ */
+function copiedAgain(existing, item) {
+    const {html, rtf, app, source, ...rest} = existing;
+    const rich = item.html !== undefined || item.rtf !== undefined;
+    const origin = present({copiedAt: existing.createdAt, app, source});
+    return {
+        ...rest,
+        ...present(rich ? {html: item.html, rtf: item.rtf} : {html, rtf}),
+        ...present({app: item.app ?? app, source: item.source ?? source}),
+        createdAt: item.createdAt,
+        copies: (existing.copies ?? 1) + 1,
+        origins: [origin, ...(existing.origins ?? [])].slice(0, ORIGINS_KEPT),
+    };
+}
+
+/**
+ * Ajoute en tête ; un hash déjà connu remonte en tête (id conservé, sans rien perdre).
  * Les éléments `starred` ne sont jamais tronqués.
  */
 export function addItem(state, item, maxSize = HISTORY_SIZE) {
     const existing = state.items.find(i => i.hash === item.hash);
-    const head = existing ? {...existing, createdAt: item.createdAt, copies: (existing.copies ?? 1) + 1} : item;
+    const head = existing ? copiedAgain(existing, item) : item;
     const rest = state.items.filter(i => i.hash !== item.hash);
     let kept = 1;
     const items = [head, ...rest.filter(i => {

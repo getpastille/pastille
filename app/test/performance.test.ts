@@ -42,9 +42,14 @@ function history(count: number): Item[] {
         'font layout feedback release notes server cluster backup restore query table index').split(' ');
     const pick = () => vocabulary[Math.floor(next() * vocabulary.length)];
     const now = Date.now();
+    const apps = [{name: 'Safari', bundle: 'com.apple.Safari'}, {name: 'Mail', bundle: 'com.apple.mail'},
+        {name: 'Ghostty', bundle: 'com.mitchellh.ghostty'}, {name: 'Notes', bundle: 'com.apple.Notes'}];
     return Array.from({length: count}, (_, i): Item => ({
         id: `c${i}`, kind: i % 10 === 0 ? 'code' : 'text', hash: `h${i}`, createdAt: now - i * 60_000,
         text: `${Array.from({length: 4 + Math.floor(next() * (next() > 0.95 ? 400 : 40))}, pick).join(' ')} ${i}`,
+        // Where each copy was made, as the search reads it too: the app, and a page for a browser.
+        app: apps[i % apps.length],
+        ...(i % apps.length === 0 ? {source: {title: `${pick()} ${pick()} - Example`, url: `https://example.org/${pick()}/${i}`}} : {}),
     } as Item));
 }
 
@@ -63,7 +68,8 @@ test(`searching ${COPIES} copies stays within ${SEARCH_BUDGET_MS} ms at p95, typ
     const now = Date.now();
     forgetSearches();
     findItems(items, 'meeting', now);
-    for (const query of ['m', 'me', 'rec', 'recipe', 'recipee', 'contrct', 'git checkout feature', '5123', 'zzzz']) {
+    for (const query of ['m', 'me', 'rec', 'recipe', 'recipee', 'contrct', 'git checkout feature', '5123', 'zzzz', 'ghostty',
+        'example.org', 'safari invoice']) {
         // A new list each run: what a key typed costs, not a search remembered from the run before.
         const took = p95(() => rankByUse(findItems([...items], query, now), now));
         assert.ok(took <= SEARCH_BUDGET_MS, `"${query}" took ${took.toFixed(1)} ms at p95`);
