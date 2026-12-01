@@ -270,6 +270,22 @@ else fail 'the image was not recorded'; fi
 IMAGE="$VIEW.rows.find(r => r.kind === 'image').imagePath"
 if [[ "$(ev "(() => { const [, b] = GLib.file_get_contents($IMAGE); return new TextDecoder().decode(b.subarray(0, 9)) === 'PASTILLE1'; })()")" == true ]]
 then ok 'the image is sealed on disk'; else fail 'the image is in clear'; fi
+# A screenshot (opaque, with an alpha channel, as GNOME writes it) is kept without its alpha channel.
+SCREEN="$ROOT/screen.png"
+ev "(() => { const s = imports.gi.Gio.File.new_for_path('$SCREEN').replace(null, false, 0, null); new imports.gi.Shell.Screenshot().screenshot(false, s, (o, r) => { o.screenshot_finish(r); s.close(null); }); return true; })()" >/dev/null
+for _ in $(seq 50); do [[ -s "$SCREEN" ]] && break; sleep 0.1; done
+ev "(() => { const [, png] = GLib.file_get_contents('$SCREEN'); global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('image/png', new GLib.Bytes(png))); return true; })()" >/dev/null
+SHOT_KEPT="(async () => { const path = $VIEW.rows.find(r => r.kind === 'image').imagePath; const png = await $STATE._backend.store.readPng(path); globalThis.__pastilleShot = [png.length, png[25]]; })()"
+until_true "$VIEW.rows.filter(r => r.type === 'item' && r.kind === 'image').length === 2" 80 || fail 'the screenshot was not recorded'
+ev "$SHOT_KEPT; true" >/dev/null
+until_true "Boolean(globalThis.__pastilleShot)" 30 || true
+screen_type="$(od -An -tu1 -j25 -N1 "$SCREEN" | tr -d ' ')"
+kept="$(ev "JSON.stringify(globalThis.__pastilleShot ?? null)" | tr -d '"')"
+echo "# screenshot: $(stat -c %s "$SCREEN") bytes, colour type $screen_type; kept: $kept"
+if [[ "$screen_type" == 6 && "$kept" =~ ^\[([0-9]+),2\]$ && "${BASH_REMATCH[1]}" -lt "$(stat -c %s "$SCREEN")" ]]
+then ok 'a screenshot is kept without its alpha channel, smaller'
+else fail 'the screenshot kept its alpha channel' "$kept"; fi
+
 press Control_L p
 until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open'
 if until_true "$STATE._thumbnails.size > 0" 30; then ok 'its thumbnail is drawn'; else fail 'no thumbnail'; fi
