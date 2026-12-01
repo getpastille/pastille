@@ -37,7 +37,7 @@ test('a colour shows its swatch; a link shows its domain; files show their names
     await start(page);
     await copy(page,
         {text: '#4f46e5'},
-        {text: 'https://github.com/perloudo/pastille/pulls', app: safari},
+        {text: 'https://github.com/getpastille/pastille/pulls', app: safari},
         {kind: 'file', text: 'report.pdf', files: ['/Users/me/Documents/report.pdf']});
     await expect(page.locator('.swatch')).toHaveCSS('background-color', 'rgb(79, 70, 229)');
     await expect(rows(page).nth(1).locator('.detail')).toContainText('github.com');

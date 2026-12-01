@@ -3,6 +3,6 @@
   "name": "Pastille",
   "description": "Your clipboard, with a memory. A keyboard-first clipboard manager: search everything you copied, paste it clean, keep favourites. Your copies stay on your computer, encrypted.",
   "shell-version": ["46", "47", "48", "49"],
-  "url": "https://github.com/perloudo/pastille",
+  "url": "https://github.com/getpastille/pastille",
   "settings-schema": "org.gnome.shell.extensions.pastille"
 }

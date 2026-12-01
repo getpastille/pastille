@@ -10,7 +10,7 @@ VERSION="${2:?usage: $0 file.dmg version < private-key}"
 DMG="$(cd "$(dirname "$DMG")" && pwd)/$(basename "$DMG")"
 cd "$(dirname "$0")/.."
 SIGN_UPDATE=.build/artifacts/sparkle/Sparkle/bin/sign_update
-REPO=https://github.com/perloudo/pastille
+REPO=https://github.com/getpastille/pastille
 
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: version '$VERSION' is not x.y.z" >&2; exit 1; }
 [[ -x "$SIGN_UPDATE" ]] || { echo "error: $SIGN_UPDATE missing, run swift package resolve" >&2; exit 1; }

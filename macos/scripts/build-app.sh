@@ -27,7 +27,7 @@ if ! $DEV && ! $BENCH && [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
 fi
 VERSION=$(node -p "require('$ROOT/package.json').version")
 # Updates (Sparkle): the latest release's feed, and the key its archives are signed with.
-FEED=https://github.com/perloudo/pastille/releases/latest/download/appcast.xml
+FEED=https://github.com/getpastille/pastille/releases/latest/download/appcast.xml
 ED_KEY=$(cat scripts/sparkle-public-key.txt)
 SPARKLE=.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 

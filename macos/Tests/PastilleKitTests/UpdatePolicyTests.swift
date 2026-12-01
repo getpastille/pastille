@@ -1,7 +1,7 @@
 import Testing
 @testable import PastilleKit
 
-private let feed = "https://github.com/perloudo/pastille/releases/latest/download/appcast.xml"
+private let feed = "https://github.com/getpastille/pastille/releases/latest/download/appcast.xml"
 private let key = "pTn3Lm2B0x0vZ7Qy0aV4lQ1mZr0c1r0wZ1b9u1k2f3g="
 
 @Test func aReleasedAppLooksForUpdates() {
