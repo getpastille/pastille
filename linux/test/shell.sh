@@ -72,6 +72,11 @@ if [[ "$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybi
 then ok 'its GNOME shortcut is gone, the others stay'; else fail 'shortcuts' "$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)"; fi
 if [[ -f "$XDG_DATA_HOME/gnome-shell/extensions/$UUID/engine.js" ]]; then ok 'the extension is installed'; else fail 'the extension is not installed'; fi
 cp -r linux/test/helper "$XDG_DATA_HOME/gnome-shell/extensions/$HELPER"
+# The opening guard times main's extension in place of this one (scripts/linux-check.sh).
+if [[ -n "${OPENING_GUARD_BUILD:-}" ]]; then
+    rm -rf "$XDG_DATA_HOME/gnome-shell/extensions/$UUID"
+    cp -r "$OPENING_GUARD_BUILD" "$XDG_DATA_HOME/gnome-shell/extensions/$UUID"
+fi
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "['$HELPER', '$UUID']"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
@@ -133,6 +138,37 @@ press Shift_L
 
 if until_true "Boolean($STATE?._host && $STATE?._palette)" 100; then ok 'the extension started'
 else fail 'the extension did not start' "$(ev "JSON.stringify($EXT?.error ?? null)")"; grep -i pastille "$LOG" | tail -20; exit 1; fi
+
+# One turn of the opening guard (benchmarks/, opening-guard): the extension in place, on 10,000
+# copies its store's class reads from memory, prints `opening-guard <OPENING_GUARD_SIDE> <ms>`, the
+# median of 20 cold openings (the palette let go before each, as the app does after a while), from
+# open() to the palette painted. OPENING_GUARD_DELAY_MS adds that much to each.
+if [[ -n "${OPENING_GUARD_SIDE:-}" ]]; then
+    ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000; i++) items.push({id: 'b' + i, kind: 'text', hash: 'h' + i, createdAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}, text: 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'}); const json = JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]}); const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {}; $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null ||
+        { fail 'the extension did not start again on 10,000 copies' "$(tail -5 "$LOG")"; exit 1; }
+    until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600 ||
+        { fail 'the history of 10,000 copies did not load' "$(tail -5 "$LOG")"; exit 1; }
+    ms="$(ev "(() => {
+        const p = $STATE._palette;
+        const ms = [];
+        for (let run = 0; run < 23; run++) {
+            p.release();
+            const t = GLib.get_monotonic_time();
+            p.open(null);
+            p.allocate(p.get_allocation_box());
+            const [x, y] = p.get_transformed_position();
+            global.stage.paint_to_content(new imports.gi.Mtk.Rectangle({x: Math.round(x), y: Math.round(y), width: Math.round(p.width), height: Math.round(p.height)}), 1, imports.gi.Clutter.PaintFlag.NO_CURSORS);
+            if (${OPENING_GUARD_DELAY_MS:-0} > 0) GLib.usleep(${OPENING_GUARD_DELAY_MS:-0} * 1000);
+            if (run >= 3) ms.push((GLib.get_monotonic_time() - t) / 1000);
+            p.close();
+        }
+        ms.sort((a, b) => a - b);
+        return ms[10].toFixed(2);
+    })()" | tr -d "'\"")"
+    [[ "$ms" =~ ^[0-9.]+$ ]] || { fail 'no opening timed' "$ms"; exit 1; }
+    echo "opening-guard $OPENING_GUARD_SIDE $ms"
+    exit "$failures"
+fi
 
 # With BENCH=1, a measurement instead of the checks: a person typing "185" key by key on a history
 # of 1,000 copies (the Mac bench's), each key split into the engine (setQuery), the view (host.view),

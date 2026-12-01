@@ -11,6 +11,9 @@ name: Check
 # (benchmarks/calibration.js) and gives a slower runner as much more time as that work takes it.
 # The Mac tests run one at a time (npm run macos:test): a test that measures memory or time would
 # otherwise count what the tests running beside it take.
+# On a pull request, the opening guard (benchmarks/opening-guard.mjs) builds main beside it on the same
+# runner and fails when the palette opens more than 10 % slower than on main (median of 5 runs each,
+# taken turn and turn about): in the macos job for the Mac app, in opening-gnome for GNOME.
 # Both sides' tests run cut off from other machines: the Mac's under macos/scripts/no-network.sb (a
 # connection kills the run, which stops in the middle of a test), GNOME's under strace (linux/test/run.sh).
 
@@ -71,6 +74,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -81,3 +86,22 @@ jobs:
 
       - name: Mac app tests, budgets included
         run: npm run macos:test
+
+      - name: Opening against main, on this runner
+        if: github.event_name == 'pull_request'
+        run: node benchmarks/opening-guard.mjs macos origin/main
+
+  opening-gnome:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Opening against main, on this runner, in a headless GNOME Shell
+        run: node benchmarks/opening-guard.mjs gnome origin/main

@@ -7,6 +7,8 @@
         "engine/gjs.js",
         "engine/test/*.test.js",
         "macos/test/*.test.js",
+        "benchmarks/*.mjs",
+        "benchmarks/test/*.test.js",
         "linux/extension.js",
         "linux/lib/*.js",
         "linux/ui/*.js",
@@ -16,7 +18,9 @@
       "project": [
         "engine/**/*.js",
         "linux/**/*.js",
-        "macos/test/**/*.js"
+        "macos/test/**/*.js",
+        "benchmarks/*.mjs",
+        "benchmarks/test/*.js"
       ]
     },
     "app": {
