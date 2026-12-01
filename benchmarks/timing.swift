@@ -9,6 +9,7 @@
 // Each prints one duration in milliseconds. A hotkey is written like "shift+cmd+v".
 
 import AppKit
+import ImageIO
 
 let timeout: TimeInterval = 10
 
@@ -69,6 +70,20 @@ func press(_ hotkey: String) -> Bool {
     return true
 }
 
+/// Types text as characters, not as keys: a key code is a place on the keyboard, and on a French
+/// (AZERTY) keyboard the keys of "185" type "&!(".
+func type(_ text: String) -> Bool {
+    for character in text {
+        let units = Array(String(character).utf16)
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { return false }
+            event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            event.post(tap: .cghidEventTap)
+        }
+    }
+    return true
+}
+
 /// The lower part of a window (under its search field), as bytes, captured from the screen. The
 /// capture call is looked up at run time: macOS 26's SDK no longer declares it.
 func listImage(of window: [String: Any]) -> Data? {
@@ -83,6 +98,20 @@ func listImage(of window: [String: Any]) -> Data? {
     guard let image = capture(lower, 1 << 3, id, 1 << 0 | 1 << 4)?.takeRetainedValue(),
           let data = image.dataProvider?.data else { return nil }
     return data as Data
+}
+
+/// With TRACE_DIR set, each changed frame of a timed search is saved there as `<ms>.png`, the whole
+/// window, to see what changed and when.
+func traceFrame(of window: [String: Any], at ms: Double) {
+    guard let dir = ProcessInfo.processInfo.environment["TRACE_DIR"],
+          let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+          let id = window[kCGWindowNumber as String] as? UInt32 else { return }
+    typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    guard let image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, id, 1 << 0)?.takeRetainedValue() else { return }
+    let url = URL(fileURLWithPath: dir).appendingPathComponent(String(format: "%07.1f.png", ms)) as CFURL
+    guard let file = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil) else { return }
+    CGImageDestinationAddImage(file, image, nil)
+    CGImageDestinationFinalize(file)
 }
 
 func fail(_ message: String) -> Never {
@@ -152,13 +181,17 @@ case "search" where args.count == 5:
     let list = { listImage(of: window) }
     guard let before = list() else { fail("the window cannot be captured (Screen Recording permission?)") }
     let start = DispatchTime.now()
-    for character in args[4] { guard press(String(character)) else { fail("cannot type \(character)") } }
+    guard type(args[4]) else { fail("cannot type \(args[4])") }
     var last = before, settled: Double?
     var lastChange: Double?
     while Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e9 < timeout {
         guard let now = list() else { break }
         let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e6
-        if now != last { lastChange = elapsed; last = now }
+        if now != last {
+            lastChange = elapsed
+            last = now
+            traceFrame(of: window, at: elapsed)
+        }
         if let changed = lastChange, elapsed - changed > 400 { settled = changed; break }
     }
     usleep(150_000)
