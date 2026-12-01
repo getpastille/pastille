@@ -240,3 +240,20 @@ test('an image is named after its first meaningful line of text', () => {
     assert.equal(imageTitle(undefined), null);
     assert.equal(imageTitle('— ·'), null);
 });
+
+test('keys: Space opens the preview when nothing is typed, and Space closes it', () => {
+    assert.deepEqual(command(press(' '), ctx()), {kind: 'open', overlay: 'preview'});
+    assert.deepEqual(command(press(' '), ctx({hasMarks: true})), {kind: 'open', overlay: 'preview'});
+    assert.deepEqual(command(press(' '), ctx({overlay: 'preview'})), {kind: 'closeOverlay'});
+});
+
+test('keys: a Space typed in a search, a filter, the editor or with a modifier stays a space', () => {
+    assert.equal(command(press(' '), ctx({queryEmpty: false})), null, 'a search of two words');
+    assert.equal(command(press(' '), ctx({overlay: 'actions'})), null, 'the ⌘K filter');
+    assert.equal(command(press(' '), ctx({overlay: 'edit'})), null, 'the editor');
+    assert.equal(command(press(' '), ctx({typingElsewhere: true})), null, 'a snippet');
+    assert.equal(command(press(' ', {shift: true}), ctx()), null);
+    assert.equal(command(press(' ', {ctrl: true}), ctx()), null, 'the input source switch');
+    assert.equal(command(press(' ', {alt: true}), ctx()), null);
+    assert.equal(command(cmd(' '), ctx()), null);
+});

@@ -57,7 +57,8 @@ export function command(p: Press, c: Context): Command | null {
         // From a tutorial, ← goes back to the list of tutorials it was picked from.
         if (c.overlay === 'tutorial' && key === 'ArrowLeft' && !mod && !p.shift) return {kind: 'open', overlay: 'help'};
         const back = key === 'ArrowLeft' && !mod && !p.shift && c.overlayQueryEmpty && LEFT_CLOSES.has(c.overlay);
-        return back || (mod && TOGGLES[key] === c.overlay) ? {kind: 'closeOverlay'} : null;
+        const glance = c.overlay === 'preview' && isSpace(key, p);
+        return back || glance || (mod && TOGGLES[key] === c.overlay) ? {kind: 'closeOverlay'} : null;
     }
     if (c.typingElsewhere)
         return null;
@@ -103,9 +104,14 @@ function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command
     }
 }
 
+/** A Space alone, as the Finder's glance: it opens the preview and closes it. */
+const isSpace = (key: string, p: Press): boolean => key === ' ' && !p.meta && !p.ctrl && !p.alt && !p.shift;
+
 function plain(key: string, mod: boolean, p: Press, c: Context): Command | null {
     if (mod)
         return null;
+    // Only with nothing typed: a space in a search is a space.
+    if (isSpace(key, p) && c.queryEmpty) return {kind: 'open', overlay: 'preview'};
     if (key === 'Enter' && p.shift) return c.hasMarks ? {kind: 'pasteOneByOne'} : null;
     if (key === 'Enter') return {kind: 'paste', original: p.alt};
     if (key === 'Tab') return {kind: 'tab', step: p.shift ? -1 : 1};

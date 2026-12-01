@@ -305,6 +305,15 @@ if until_true "$STATE._palette._overlay.kind === 'settings' && $STATE._palette._
 else fail 'no settings' "$(ev "JSON.stringify($VIEW.overlay)" || true)"; fi
 press Escape
 press Control_L a; press BackSpace
+press space
+if until_true "$STATE._palette._overlay.kind === 'preview' && $VIEW.query === ''" 30; then ok 'Space, with nothing typed, previews the copy'
+else fail 'Space did not preview' "$(ev "JSON.stringify([$VIEW.query, $STATE._palette._overlay.kind])" || true)"; fi
+press space
+if until_true "$STATE._palette._overlay.kind === null" 30; then ok 'Space closes the preview'; else fail 'Space did not close the preview'; fi
+press x; press space
+if until_true "$VIEW.query === 'x ' && $STATE._palette._overlay.kind === null" 30; then ok 'a Space typed in a search is a space'
+else fail 'the space did not reach the search' "$(ev "JSON.stringify($VIEW.query)" || true)"; fi
+press Control_L a; press BackSpace
 press Tab
 if until_true "$VIEW.tab === 'boards' && $STATE._palette._boardBar.visible" 30; then ok 'Tab goes to the boards'; shot boards
 else fail 'no boards tab' "$(ev "$VIEW.tab" || true)"; fi

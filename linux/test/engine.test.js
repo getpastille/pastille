@@ -144,6 +144,14 @@ const run = async () => {
     check('Ctrl+K finds it as plain text, with Alt+↵', found.length === 1 && found[0].keys === 'Alt+↵', JSON.stringify(found));
     host.closeOverlay();
 
+    host.key({...press, key: ' '}, where);
+    check('Space opens the preview', JSON.parse(host.view()).overlay?.kind === 'preview');
+    host.key({...press, key: ' '}, where);
+    check('Space closes it', JSON.parse(host.view()).overlay === null);
+    host.setQuery('bold');
+    check('a Space typed in a search is a space', host.key({...press, key: ' '}, where) === false && JSON.parse(host.view()).overlay === null);
+    host.setQuery('');
+
     await wait(1100);
     check('the history was saved', saved.includes('third copy'));
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));

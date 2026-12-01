@@ -203,6 +203,22 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(try preview(3) == .code("return 42;", marks: [.init(from: 0, to: 6, token: .keyword), .init(from: 7, to: 9, token: .number)]))
 }
 
+/// Space opens the preview and closes it, as in the Finder; in a search it is a space.
+@MainActor @Test func spaceGlancesAtTheCopyUnlessASearchIsTyped() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a glance")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: " ")))
+    guard case .preview(_, _, .text(let text)) = try host.view().overlay else { Issue.record("no preview"); return }
+    #expect(text == "a glance")
+    #expect(host.key(Press(key: " ")))
+    #expect(try host.view().overlay == nil)
+    host.setQuery("a")
+    #expect(!host.key(Press(key: " ")), "the space goes into the search")
+    #expect(try host.view().overlay == nil)
+}
+
 @MainActor @Test func withoutTheAccessibilityPermissionEnterExplainsAndCanCopyInstead() throws {
     let backend = FakeBackend()
     backend.trusted = false
