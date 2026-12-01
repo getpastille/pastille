@@ -110,6 +110,21 @@ const run = async () => {
     check('← goes back to the list of tutorials', JSON.parse(host.view()).overlay?.kind === 'help');
     host.closeOverlay();
 
+    inbox.push({kind: 'file', text: 'report.pdf', hash: 'h4', files: ['/home/me/report.pdf'], copiedAt: Date.now()});
+    host.emit('clips', '');
+    await wait(50);
+    host.openActions();
+    const forFile = JSON.parse(host.view()).overlay.choices.map(c => c.label);
+    check('Ctrl+K on a file offers neither the original text nor the editor',
+        forFile[0] === 'Paste' && !forFile.includes('Edit') && !forFile.includes('Paste original'), JSON.stringify(forFile));
+    host.closeOverlay();
+    host.key({...press, key: 'ArrowDown'}, where);
+    host.openActions();
+    const forText = JSON.parse(host.view()).overlay.choices.map(c => c.label);
+    check('Ctrl+K on a text offers its original and the editor',
+        forText.includes('Edit') && forText.includes('Paste original'), JSON.stringify(forText));
+    host.closeOverlay();
+
     await wait(1100);
     check('the history was saved', saved.includes('third copy'));
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));

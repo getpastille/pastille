@@ -287,6 +287,30 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(backend.pasted() == ["Facture 42"])
 }
 
+/// ⌘K follows the copy: an image offers its text first, a text offers its original and the editor.
+@MainActor @Test func commandKListsOnlyTheActionsThatFitTheCopy() throws {
+    let backend = FakeBackend()
+    backend.ocrText = "Total 42"
+    let host = try startedHost(backend)
+    settle()
+    let now = Date().timeIntervalSince1970 * 1000
+    backend.waiting = [copy("plain words", ago: 5),
+                       ["kind": "file", "text": "shot.png", "hash": "f1", "files": ["/Users/me/shot.png"], "copiedAt": now]]
+    host.emit("clips")
+    settle(0.2)
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(_, _, _, _, _, let image) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(image.first?.label == "Paste the text read in the image")
+    #expect(!image.contains { $0.label == "Edit" || $0.label == "Paste original" })
+    #expect(host.key(Press(key: "Escape")))
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(host.key(Press(key: "k", meta: true)))
+    guard case .list(_, _, _, _, _, let text) = try host.view().overlay else { Issue.record("no actions"); return }
+    #expect(text.first?.label == "Paste")
+    #expect(text.contains { $0.label == "Edit" } && text.contains { $0.label == "Paste original" })
+    #expect(!text.contains { $0.label == "Paste the text read in the image" })
+}
+
 /// The Accessibility card covers the list: the pointer over a row changes nothing.
 @MainActor @Test func thePointerOverTheListLeavesTheAccessCardAlone() throws {
     let backend = FakeBackend()

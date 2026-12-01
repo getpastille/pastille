@@ -2,7 +2,7 @@
 // The lists the palette's overlays offer: the ⌘K actions, the boards to pin to or go to, the tutorials.
 // Pure: drawn by the web interface and by the native macOS palette alike.
 
-import {availableActions, filterActions} from './actions';
+import {actionsFor, filterActions, situationOf} from './actions';
 import type {Palette} from './controller';
 import {TUTORIALS, filterTutorials, tutorialTitle} from './tutorials';
 
@@ -13,8 +13,8 @@ export interface Choice {
 }
 
 export function actionRows(p: Palette): Choice[] {
-    return filterActions(availableActions(p), p.v.overlayQuery).map(a => ({
-        label: a.label, keys: a.keys, run: () => { p.closeOverlay(); a.run(); },
+    return filterActions(actionsFor(situationOf(p), p.w), p.v.overlayQuery).map(a => ({
+        label: a.label, keys: a.keys, run: () => { p.closeOverlay(); a.run(p); },
     }));
 }
 
