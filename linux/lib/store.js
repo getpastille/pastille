@@ -6,6 +6,7 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
+import {compress, expand} from './compress.js';
 import {isSealed} from './seal.js';
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async', 'load_contents_finish');
@@ -75,7 +76,7 @@ export class Store {
         if (!bytes) return '';
         if (!this.persists && isSealed(bytes)) return '';
         try {
-            return utf8.decode(this.sealer.open(bytes));
+            return utf8.decode(expand(this.sealer.open(bytes)));
         } catch (e) {
             const aside = this.setAside('state.json');
             this.log('error', `history unreadable (${e.message}), kept aside as ${aside ?? 'nothing'}`);
@@ -87,7 +88,7 @@ export class Store {
     async saveState(json) {
         JSON.parse(json);
         if (!this.persists) return;
-        await this.write(this.file('state.json'), this.sealer.seal(encode(json)));
+        await this.write(this.file('state.json'), this.sealer.seal(compress(encode(json))));
     }
 
     /**
