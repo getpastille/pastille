@@ -134,6 +134,23 @@ export class Store {
         return this.sealer.open(bytes);
     }
 
+    /**
+     * An image copied as a file, read where it is: null when it is not a regular file of at most
+     * `maxBytes`. Its error never names the file, which says what was copied and goes to the log.
+     */
+    async readCopiedFile(path, maxBytes) {
+        if (!GLib.path_is_absolute(path)) return null;
+        try {
+            const file = Gio.File.new_for_path(path);
+            const info = file.query_info('standard::size,standard::type', Gio.FileQueryInfoFlags.NONE, null);
+            if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > maxBytes) return null;
+            const [bytes] = await file.load_contents_async(null);
+            return bytes;
+        } catch (e) {
+            throw new Error(e instanceof GLib.Error ? `copied file not read (${e.domain}:${e.code})` : 'copied file not read');
+        }
+    }
+
     /** Writes a PNG under its hash, sealed; an image already there is kept. */
     async savePng(hash, png) {
         if (!/^[0-9a-f]{16,128}$/.test(hash)) throw new Error('invalid image hash');
@@ -166,6 +183,8 @@ export class Store {
         const forgotten = [...this.unsealedImages.keys()].filter(path => !kept.has(path));
         this.unsealedImages = new Map([...this.unsealedImages].filter(([path]) => kept.has(path)));
         let removed = forgotten.length;
+        // Without a key the history on disk was never loaded: its sealed images wait for the key.
+        if (!this.persists) return removed;
         for (const path of await this.imagePaths()) {
             if (kept.has(path)) continue;
             try {
@@ -201,6 +220,8 @@ export class Store {
         const file = this.file('inbox');
         const bytes = await this.read(file);
         if (!bytes) return [];
+        // A sealed inbox without the key waits for it, like the history.
+        if (!this.persists && isSealed(bytes)) return [];
         let waiting = [];
         try {
             const parsed = JSON.parse(utf8.decode(this.sealer.open(bytes)));
