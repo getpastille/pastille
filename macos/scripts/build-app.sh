@@ -65,13 +65,30 @@ $($DEV || printf '  <key>SUFeedURL</key><string>%s</string>\n  <key>SUPublicEDKe
 </plist>
 PLIST
 # Inside out: Sparkle's helpers, its framework, then the app under its bundle identifier.
+# Pastille itself runs with the hardened runtime, so no other program of the user can load code into
+# it and read the history key. Pastille Dev stays ad hoc without it: an ad hoc signature has no team,
+# and the runtime's library validation would refuse Sparkle.
 SIGN=(codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}")
+$DEV || SIGN+=(--options runtime)
 FW="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
-for part in "$FW/XPCServices/Installer.xpc" "$FW/XPCServices/Downloader.xpc" "$FW/Autoupdate" "$FW/Updater.app" \
-  "$APP/Contents/Frameworks/Sparkle.framework"; do
+for part in "$FW/XPCServices/Installer.xpc" "$FW/Autoupdate" "$FW/Updater.app"; do
   "${SIGN[@]}" "$part"
 done
-"${SIGN[@]}" --identifier "$ID" "$APP"
+"${SIGN[@]}" --preserve-metadata=entitlements "$FW/XPCServices/Downloader.xpc"
+"${SIGN[@]}" "$APP/Contents/Frameworks/Sparkle.framework"
+# Library validation loads only libraries signed by the app's own Apple team. Signed by an identity
+# without a team (a self-signed certificate), Sparkle would be refused and Pastille killed at launch:
+# library validation is then turned off, and the runtime still refuses DYLD_* injection.
+ENTITLEMENTS=Pastille.entitlements
+# (codesign's output read into a variable: grep -q on a pipe kills codesign with SIGPIPE under pipefail.)
+SPARKLE_SIGNATURE=$(codesign -dv "$APP/Contents/Frameworks/Sparkle.framework" 2>&1)
+if ! $DEV && grep -q '^TeamIdentifier=not set' <<<"$SPARKLE_SIGNATURE"; then
+  ENTITLEMENTS="$BUILD/Pastille-no-team.entitlements"
+  cp Pastille.entitlements "$ENTITLEMENTS"
+  /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" "$ENTITLEMENTS"
+fi
+if $DEV; then "${SIGN[@]}" --identifier "$ID" "$APP"
+else "${SIGN[@]}" --entitlements "$ENTITLEMENTS" --identifier "$ID" "$APP"; fi
 $DEV || "$ROOT/scripts/check-macos-signature.sh" "$APP"
 echo "$APP ($VERSION, $(lipo -archs "$APP/Contents/MacOS/Pastille"))"
 

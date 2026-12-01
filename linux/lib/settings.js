@@ -69,6 +69,22 @@ export function accelerator(accel) {
     return `${mods}${name}`;
 }
 
+/**
+ * Apps whose copies are secrets more often than not, left out from the first launch as on the Mac
+ * (protectedApps in macos/Sources/PastilleKit/Settings.swift). Each is named as frontApp names it:
+ * its window class under X11, its app id under Wayland, in lower case. Each can be let go.
+ */
+export const PROTECTED_APPS = [
+    {name: 'KeePassXC', bundle: 'keepassxc'},
+    {name: 'KeePassXC', bundle: 'org.keepassxc.keepassxc'},
+    {name: 'Bitwarden', bundle: 'bitwarden'},
+    {name: '1Password', bundle: '1password'},
+    {name: 'Proton Pass', bundle: 'proton pass'},
+    {name: 'Secrets', bundle: 'org.gnome.world.secrets'},
+    {name: 'Passwords and Keys', bundle: 'seahorse'},
+    {name: 'Passwords and Keys', bundle: 'org.gnome.seahorse.application'},
+];
+
 const isApp = a => a && typeof a === 'object' && typeof a.name === 'string' && typeof a.bundle === 'string';
 
 /** Every field present and in range: a value out of range or of the wrong type takes its default. */
@@ -77,10 +93,13 @@ export function validated(raw, preferred) {
     const s = raw && typeof raw === 'object' ? raw : {};
     const bool = (name) => typeof s[name] === 'boolean' ? s[name] : base[name];
     const seen = new Set();
-    const excludedApps = (Array.isArray(s.excludedApps) ? s.excludedApps : [])
+    const ownApps = (Array.isArray(s.excludedApps) ? s.excludedApps : [])
         .filter(isApp)
         .filter(a => !seen.has(a.bundle) && seen.add(a.bundle))
         .map(a => ({name: a.name, bundle: a.bundle}));
+    // A file from before the list (or none) gets the password apps once, after the person's own.
+    const excludedApps = bool('defaultAppsAdded') ? ownApps
+        : [...ownApps, ...PROTECTED_APPS.filter(a => !seen.has(a.bundle)).map(a => ({...a}))];
     const pausedUntil = Number.isFinite(s.pausedUntil) && s.pausedUntil > 0 ? Math.floor(s.pausedUntil) : 0;
     return {
         lang: LANGS.includes(s.lang) ? s.lang : base.lang,
@@ -91,7 +110,7 @@ export function validated(raw, preferred) {
         tidyAi: bool('tidyAi'),
         hideSecrets: bool('hideSecrets'),
         excludedApps,
-        defaultAppsAdded: bool('defaultAppsAdded'),
+        defaultAppsAdded: true,
         openAtLogin: bool('openAtLogin'),
         pausedUntil,
     };
