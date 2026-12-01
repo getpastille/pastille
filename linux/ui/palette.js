@@ -188,9 +188,17 @@ export const Palette = GObject.registerClass({
 
     render() {
         if (!this.isOpen) return;
+        const vm = this._viewModel();
+        if (vm) this._draw(vm);
+    }
+
+    /** What the palette's code says to draw: the rows in sight and a page around them. */
+    _viewModel() {
         const [from, count] = this._list.wantedRows();
-        const vm = this.call(() => JSON.parse(this._host.view(from, count)));
-        if (!vm) return;
+        return this.call(() => JSON.parse(this._host.view(from, count)));
+    }
+
+    _draw(vm) {
         this._drawing = true;
         try {
             this._search.hint_text = vm.placeholder;
