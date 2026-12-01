@@ -56,6 +56,34 @@ func paletteOpenBench(count: Int) throws {
             palette.debugRender()
         })
     }
+    // A person typing "185", key by key, split into the engine, the view and the drawing.
+    for query in ["1", "18", "185", "185 "] {
+        host.setQuery("")
+        palette.debugRender()
+        palette.debugDisplay()
+        var engine: [Double] = [], view: [Double] = [], draw: [Double] = []
+        for _ in 0..<15 {
+            host.setQuery("")
+            palette.debugRender()
+            palette.debugDisplay()
+            var t = DispatchTime.now().uptimeNanoseconds
+            let lap = { () -> Double in
+                let now = DispatchTime.now().uptimeNanoseconds
+                defer { t = now }
+                return Double(now - t) / 1e6
+            }
+            host.setQuery(query)
+            engine.append(lap())
+            palette.debugRender()
+            view.append(lap())
+            palette.debugDisplay()
+            draw.append(lap())
+        }
+        for (name, samples) in [("engine", engine), ("view", view), ("draw", draw)] {
+            let sorted = samples.sorted()
+            report(count, "\"\(query)\" \(name)", (sorted[sorted.count / 2], sorted[sorted.count - 1]))
+        }
+    }
     host.setQuery("")
     report(count, "cold opening (new palette + render)", milliseconds(10) {
         let fresh = Palette(host: host, backend: backend)

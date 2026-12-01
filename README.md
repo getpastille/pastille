@@ -168,27 +168,29 @@ With the other free clipboard managers for macOS, as documented by each project 
 | Copies from password managers left out (tested) | ✓ | ✓ | ✗ | ✗ | not tested |
 | No network at rest (tested) | ✓ | ✓ | ✓ (analytics on by default, per its privacy policy) | ✓ | not tested |
 
-Measured on a MacBook Air M1 with the same 1,000 copies (p50; details, dates and limits in
+Measured on a MacBook Air M1, each app holding the same 1,000 copies (p50; details, dates and limits in
 [benchmarks/](benchmarks/)):
 
 | | Pastille | Maccy | Clipy | CopyQ |
 |---|---|---|---|---|
-| Startup | **220 ms** | 741 ms | 903 ms | not measured |
-| Palette opening | 90 ms | **81 ms** | 104 ms | 155 ms |
-| Search | 61–93 ms | 497–529 ms | no search field | **33–42 ms** |
-| Memory at rest · after use | **15¹** · **36 MB** | 48 · 99 MB | 23 · 40 MB | 65 · 85 MB |
-| CPU at rest | 0.02 % | 0.03 % | 0.02 % | 0.03 % |
-| Disk for 1,000 copies | **2.4 MB** | 6.0 MB | 8.1 MB | 3.3 MB |
+| Startup | **111 ms** | 741 ms | 903 ms | not measured |
+| Palette opening | 85 ms¹ | **81 ms** | 104 ms | 155 ms |
+| Search | being measured again² | | no search field | |
+| Memory at rest · after use | **17** · 32 MB¹ | 48 · 99 MB | 23 · 40 MB | 65 · 85 MB |
+| CPU at rest | 0.03 % | 0.03 % | **0.02 %** | 0.03 % |
+| Disk for 1,000 copies | 4.0 MB | 6.0 MB | 8.1 MB | **3.3 MB** |
 | App size | **5.7 MB** | 11 MB | 37 MB | 92 MB |
 
-¹ Measured in a development build (without the update checker), with the palette closed; the other
-cells of Pastille's column come from a production build of the same code. A full rerun of every app
-on one machine is under way in CI.
+Pastille's column comes from the released app with 1,000 copies (`benchmarks/pastille.sh`).
+¹ Measured with 500 copies, before Pastille kept 1,000; being measured again.
+² The search times published before were wrong: on the French keyboard of the Mac that measured
+them, the tool typed "&!(" instead of "185", for every app. The tool now types with the keys of the
+keyboard in use, and every search is checked on a captured frame before it is published.
 
-Pastille starts fastest, searches six times faster than Maccy, takes the least memory after use and
-the least disk, and is the only one whose history cannot be read from the disk. Maccy opens its window
-a little faster, and CopyQ shows search results faster; Maccy is the most mature, CopyQ by far the most
-scriptable. Pastille's author ran this comparison: if a cell is wrong, please open an issue.
+Pastille starts fastest, takes the least memory at rest, and is the only one whose history cannot be
+read from the disk. Maccy opens its window a little faster and CopyQ takes a little less disk; Maccy is
+the most mature, CopyQ by far the most scriptable. Pastille's author ran this comparison: if a cell is
+wrong, please open an issue.
 
 ## Install
 
