@@ -207,8 +207,10 @@ case "search" where args.count == 5:
     guard type(args[4]) else { fail("cannot type \(args[4])") }
     var last = before, settled: Double?
     var lastChange: Double?
+    var captures = 0
     while Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e9 < timeout {
         guard let now = list() else { break }
+        captures += 1
         let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e6
         if now != last {
             lastChange = elapsed
@@ -221,6 +223,11 @@ case "search" where args.count == 5:
     _ = press("escape")
     usleep(150_000)
     _ = press("escape")
+    // With CAPTURE_STATS, how often the screen was looked at: a capture slower than the app's frames
+    // would make the time coarse.
+    if ProcessInfo.processInfo.environment["CAPTURE_STATS"] != nil, let settled {
+        FileHandle.standardError.write(Data(String(format: "captures %d, %.1f ms each\n", captures, (settled + 400) / Double(max(captures, 1))).utf8))
+    }
     guard let ms = settled else { fail(lastChange == nil ? "the list never changed" : "the list never settled") }
     print(String(format: "%.1f", ms))
 default:
