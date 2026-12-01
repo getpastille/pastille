@@ -73,7 +73,7 @@ func tempDir(_ name: String) -> URL {
     #expect(asides.count == 2)
     let opened = asides.compactMap { name in
         [3, 4].lazy.compactMap { byte in
-            try? Sealer(key: Data(repeating: UInt8(byte), count: 32)).open(Data(contentsOf: dir.appendingPathComponent(name)))
+            try? Store.expand(Sealer(key: Data(repeating: UInt8(byte), count: 32)).open(Data(contentsOf: dir.appendingPathComponent(name))))
         }.first.map { String(decoding: $0, as: UTF8.self) }
     }
     #expect(Set(opened) == [#"{"first":true}"#, #"{"second":true}"#])
@@ -130,3 +130,26 @@ func tempDir(_ name: String) -> URL {
     #expect(mode == 0o600)
 }
 
+
+@Test func theHistoryIsCompressedBeforeItIsSealed() throws {
+    // Text compresses well, sealed bytes never do: compressed first, a history of 1,000 copies
+    // takes a fraction of its JSON on disk.
+    let key = Data(repeating: 3, count: 32)
+    let items = (0..<1000).map { i in
+        #"{"id":"\#(UUID().uuidString)","kind":"text","text":"meeting notes \#(i) deploy the release to the cluster","hash":"\#(i)","createdAt":\#(1_700_000_000_000 + i)}"#
+    }
+    let json = #"{"items":[\#(items.joined(separator: ","))],"boards":[]}"#
+    let dir = tempDir("compressed")
+    try Store(dir: dir, key: key).saveState(json)
+    let size = try Data(contentsOf: dir.appendingPathComponent("state.json")).count
+    #expect(size * 2 < json.utf8.count, "\(size) bytes on disk for \(json.utf8.count) of JSON")
+    #expect(try Store(dir: dir, key: key).loadState() == json)
+}
+
+@Test func aHistorySavedBeforeCompressionStillLoads() throws {
+    let key = Data(repeating: 3, count: 32)
+    let dir = tempDir("uncompressed")
+    let plain = #"{"items":[{"text":"from 0.6"}]}"#
+    try Sealer(key: key).seal(Data(plain.utf8)).write(to: dir.appendingPathComponent("state.json"))
+    #expect(try Store(dir: dir, key: key).loadState() == plain)
+}
