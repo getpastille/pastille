@@ -76,8 +76,19 @@ for part in "$FW/XPCServices/Installer.xpc" "$FW/Autoupdate" "$FW/Updater.app"; 
 done
 "${SIGN[@]}" --preserve-metadata=entitlements "$FW/XPCServices/Downloader.xpc"
 "${SIGN[@]}" "$APP/Contents/Frameworks/Sparkle.framework"
+# Library validation loads only libraries signed by the app's own Apple team. Signed by an identity
+# without a team (a self-signed certificate), Sparkle would be refused and Pastille killed at launch:
+# library validation is then turned off, and the runtime still refuses DYLD_* injection.
+ENTITLEMENTS=Pastille.entitlements
+# (codesign's output read into a variable: grep -q on a pipe kills codesign with SIGPIPE under pipefail.)
+SPARKLE_SIGNATURE=$(codesign -dv "$APP/Contents/Frameworks/Sparkle.framework" 2>&1)
+if ! $DEV && grep -q '^TeamIdentifier=not set' <<<"$SPARKLE_SIGNATURE"; then
+  ENTITLEMENTS="$BUILD/Pastille-no-team.entitlements"
+  cp Pastille.entitlements "$ENTITLEMENTS"
+  /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" "$ENTITLEMENTS"
+fi
 if $DEV; then "${SIGN[@]}" --identifier "$ID" "$APP"
-else "${SIGN[@]}" --entitlements Pastille.entitlements --identifier "$ID" "$APP"; fi
+else "${SIGN[@]}" --entitlements "$ENTITLEMENTS" --identifier "$ID" "$APP"; fi
 $DEV || "$ROOT/scripts/check-macos-signature.sh" "$APP"
 echo "$APP ($VERSION, $(lipo -archs "$APP/Contents/MacOS/Pastille"))"
 

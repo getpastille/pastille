@@ -28,8 +28,15 @@ if ! grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]*\(.*runtime.*\)' <<<"$details";
   echo "error: $APP is not signed with the hardened runtime (codesign --options runtime)" >&2
   exit 1
 fi
-if grep -Eq 'disable-library-validation|allow-dyld-environment-variables|allow-unsigned-executable-memory|get-task-allow' <<<"$entitlements"; then
+if grep -Eq 'allow-dyld-environment-variables|allow-unsigned-executable-memory|get-task-allow' <<<"$entitlements"; then
   echo "error: $APP carries an entitlement that lets other code in" >&2
   exit 1
 fi
-echo "$APP: signed as $identifier, hardened runtime"
+# Library validation off only for an app signed without an Apple team: it would otherwise refuse
+# the app's own Sparkle and kill it at launch. With a team, it stays on.
+team=$(awk -F= '/^TeamIdentifier=/ {print $2}' <<<"$details")
+if grep -q 'disable-library-validation' <<<"$entitlements" && [[ "$team" != "not set" ]]; then
+  echo "error: $APP turns library validation off although it is signed by team $team" >&2
+  exit 1
+fi
+echo "$APP: signed as $identifier, hardened runtime${team:+, team $team}"
