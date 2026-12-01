@@ -26,7 +26,8 @@ export function routeKey(p: Palette, press: Press, where: Where): boolean {
         hasMarks: p.v.marks.ids.size > 0,
         overlay: p.v.overlay,
         overlayQueryEmpty: !p.v.overlayQuery,
-        canUndo: p.store.canUndo,
+        canUndo: p.store.toUndo !== null,
+        canRedo: p.store.toRedo !== null,
         onBoards: p.v.tab === 'boards',
     });
     if (c) {

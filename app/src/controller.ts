@@ -6,7 +6,7 @@ import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
-import {TIPS, words, type Words} from './i18n';
+import {TIPS, plural, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
 import {MOD} from './platform';
 import {PasteQueue} from './queue';
@@ -14,6 +14,7 @@ import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} 
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
 import {TUTORIALS} from './tutorials';
+import type {Gesture} from './undo';
 import type {Item, Settings, SourceApp, Tab} from './types';
 
 /** The modifier of every shortcut, as the palette writes it. */
@@ -510,7 +511,28 @@ export class Palette {
     }
 
     undo(): void {
-        if (this.store.undo()) this.flash(this.w('flash.restored'));
+        const gesture = this.store.undo();
+        if (gesture) this.flash(this.w('flash.undone', {what: this.gestureText(gesture)}));
+    }
+
+    redo(): void {
+        const gesture = this.store.redo();
+        if (gesture) this.flash(this.w('flash.redone', {what: this.gestureText(gesture)}));
+    }
+
+    /** What a gesture did, as ⌘K and the status line say it after Undo or Redo. */
+    gestureText(gesture: Gesture): string {
+        switch (gesture.kind) {
+        case 'delete': case 'forget': return plural(this.w, `gesture.${gesture.kind}`, gesture.n);
+        case 'unpin': case 'pin':
+            return plural(this.w, `gesture.${gesture.kind}`, gesture.n, {board: this.boardName(gesture.board)});
+        case 'removeBoard': return this.w('gesture.removeBoard', {board: this.boardName(gesture.board)});
+        case 'edit': return this.w('gesture.edit');
+        default: {
+            const never: never = gesture;
+            return never;
+        }
+        }
     }
 
     /** ⌘T: the copies go to Favorites at once; ⌘K → « Pin to a board… » picks another board. */
@@ -602,6 +624,7 @@ export class Palette {
         case 'delete': this.remove(); break;
         case 'held': break;
         case 'undo': this.undo(); break;
+        case 'redo': this.redo(); break;
         case 'favourite': this.favourite(); break;
         case 'copy': this.copy(); break;
         case 'open': this.open(c.overlay); break;

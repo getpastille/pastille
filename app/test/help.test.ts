@@ -7,7 +7,7 @@ import {TUTORIALS, filterTutorials, tutorialCard} from '../src/tutorials.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     typingElsewhere: false, queryEmpty: true, queryTextSelected: false, queryAllSelected: false,
-    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, onBoards: false, ...over,
+    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, canRedo: false, onBoards: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
 

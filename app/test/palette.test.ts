@@ -11,7 +11,7 @@ import {IS_MAC} from '../src/platform.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     typingElsewhere: false, queryEmpty: true, queryTextSelected: false, queryAllSelected: false,
-    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, onBoards: false, ...over,
+    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, canRedo: false, onBoards: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
 const cmd = (key: string, over: Partial<Press> = {}) => press(key, {meta: true, ...over});
@@ -51,6 +51,12 @@ test('keys: ⌘A selects all, ⌫ deletes, ⌘Z undoes only when there is someth
     assert.deepEqual(command(cmd('Backspace'), ctx({queryEmpty: false})), {kind: 'delete'});
     assert.deepEqual(command(cmd('z'), ctx({canUndo: true})), {kind: 'undo'});
     assert.equal(command(cmd('z'), ctx()), null);
+});
+
+test('keys: ⇧⌘Z redoes only when something was undone', () => {
+    assert.deepEqual(command(cmd('Z', {shift: true}), ctx({canRedo: true})), {kind: 'redo'});
+    assert.deepEqual(command(cmd('z', {shift: true}), ctx({canRedo: true})), {kind: 'redo'});
+    assert.equal(command(cmd('Z', {shift: true}), ctx({canUndo: true})), null);
 });
 
 test('keys: a held ⌫ never deletes copies; a new press deletes one', () => {

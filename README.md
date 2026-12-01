@@ -291,7 +291,7 @@ with an example.
 | <kbd>⌘</kbd><kbd>O</kbd> | Open the page or the app the copy came from |
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy without pasting |
 | <kbd>⌘</kbd><kbd>A</kbd> · <kbd>⇧</kbd><kbd>↑</kbd><kbd>↓</kbd> · <kbd>⌘</kbd>-click | Select all, extend the selection, pick copies one by one |
-| <kbd>⌫</kbd> · <kbd>⌘</kbd><kbd>Z</kbd> | Delete the selection · undo, as many times as needed |
+| <kbd>⌫</kbd> · <kbd>⌘</kbd><kbd>Z</kbd> · <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd> | Delete the selection · undo a deletion, an edit or a pin, as many times as needed · redo |
 | <kbd>Tab</kbd> | Switch between History and Boards |
 | <kbd>←</kbd> <kbd>→</kbd> | On Boards, go to the previous or next board |
 | <kbd>⌘</kbd><kbd>,</kbd> | Settings |

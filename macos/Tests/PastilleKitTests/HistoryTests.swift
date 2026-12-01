@@ -27,3 +27,55 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
     settle()
     #expect(lastPasted(backend)?["html"] as? String == "<b>Invoice 42</b>")
 }
+
+/// ⌘Z undoes a deletion and says so, without losing a copy made since; ⇧⌘Z deletes again.
+@MainActor @Test func commandZUndoesOnlyTheDeletionAndShiftCommandZRedoesIt() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a", ago: 20), copy("b", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "Backspace")))
+    backend.waiting = [copy("c")]
+    host.emit("clips")
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["c", "a"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    var view = try host.view()
+    #expect(items(view).map(\.title) == ["c", "b", "a"])
+    #expect(view.status == "Undone: delete 1 copy")
+    #expect(host.key(Press(key: "Z", meta: true, shift: true)))
+    view = try host.view()
+    #expect(items(view).map(\.title) == ["c", "a"])
+    #expect(view.status == "Redone: delete 1 copy")
+}
+
+@MainActor @Test func commandZUndoesAnEdit() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("draft")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "e", meta: true)))
+    host.setOverlayQuery("final text")
+    #expect(host.key(Press(key: "Enter", meta: true)))
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["final text"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    let view = try host.view()
+    #expect(items(view).map(\.title) == ["draft"])
+    #expect(view.status == "Undone: edit the copy")
+}
+
+@MainActor @Test func commandZPutsBackACopyTakenOffFavorites() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("address")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "t", meta: true)))
+    host.setTab("boards")
+    #expect(host.key(Press(key: "Backspace")))
+    #expect(items(try host.view()).isEmpty)
+    #expect(host.key(Press(key: "z", meta: true)))
+    let view = try host.view()
+    #expect(items(view).map(\.title) == ["address"])
+    #expect(view.status == "Undone: remove 1 copy from Favorites")
+}

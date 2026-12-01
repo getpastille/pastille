@@ -87,10 +87,41 @@ async function copiedAgain() {
     host.setQuery('');
 }
 
+const titles = () => rows().map(r => r.title).join();
+const status = () => JSON.parse(host.view()).status;
+
+async function undoAndRedo() {
+    await copy({kind: 'text', text: 'doomed', hash: 'h-doomed', copiedAt: Date.now()});
+    host.key(press('Backspace'), where);
+    await copy({kind: 'text', text: 'since', hash: 'h-since', copiedAt: Date.now()});
+    host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z brings back a deleted copy and keeps the copy made since', titles() === 'since,doomed,Invoice 42,other', titles());
+    check('the palette says what Ctrl+Z undid', status() === 'Undone: delete 1 copy', status());
+    host.key(press('Z', {meta: true, shift: true}), where);
+    check('Ctrl+Shift+Z deletes it again', titles() === 'since,Invoice 42,other', titles());
+    check('the palette says what Ctrl+Shift+Z redid', status() === 'Redone: delete 1 copy', status());
+
+    host.key(press('e', {meta: true}), where);
+    host.setOverlayQuery('since, edited');
+    host.key(press('Enter', {meta: true}), where);
+    await wait(50);
+    host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z undoes an edit', rows()[0]?.title === 'since' && status() === 'Undone: edit the copy', `${titles()} ${status()}`);
+
+    host.key(press('t', {meta: true}), where);
+    host.setTab('boards');
+    host.key(press('Backspace'), where);
+    host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z puts back a copy taken off Favorites', titles() === 'since' && status() === 'Undone: remove 1 copy from Favorites',
+        `${titles()} ${status()}`);
+    host.setTab('history');
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
     await copiedAgain();
+    await undoAndRedo();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

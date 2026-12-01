@@ -7,7 +7,7 @@ export type Command =
     | {kind: 'close'} | {kind: 'unmark'} | {kind: 'closeOverlay'}
     | {kind: 'move', step: 1 | -1} | {kind: 'extend', step: 1 | -1}
     | {kind: 'paste', original: boolean} | {kind: 'pasteOneByOne'} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
-    | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'held'} | {kind: 'undo'}
+    | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'held'} | {kind: 'undo'} | {kind: 'redo'}
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
     | {kind: 'board', step: 1 | -1};
@@ -36,6 +36,8 @@ export interface Context {
     /** The open overlay's field is empty, so ← has no caret to move there. */
     overlayQueryEmpty: boolean;
     canUndo: boolean;
+    /** A gesture was undone, and nothing done since: ⇧⌘Z redoes it. */
+    canRedo: boolean;
     /** The Boards tab is shown: ← and → move between boards. */
     onBoards: boolean;
 }
@@ -80,6 +82,8 @@ function arrows(key: string, shift: boolean, c: Context): Command | null {
 }
 
 function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command | null {
+    if (mod && shift && key.toLowerCase() === 'z')
+        return c.canRedo ? {kind: 'redo'} : null;
     if (!mod || shift)
         return null;
     if (/^[1-9]$/.test(key)) return {kind: 'pasteNth', index: Number(key) - 1};
