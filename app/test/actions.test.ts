@@ -71,3 +71,14 @@ test('actions: the rare and destructive ones wait to be typed', () => {
     assert.deepEqual(filterActions(all, 'forget').map(a => a.id), ['forgetDay']);
     assert.deepEqual(filterActions(all, 'clear hist').map(a => a.id), ['clear']);
 });
+
+test('actions: pasting as plain text is found by those words, in English and in French, with ⌥↵', () => {
+    const s: Situation = {
+        copies: [copy('a', {html: '<b>a</b>'})], tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
+        savedSearch: false, boardName: 'Favorites', boardCount: 1, listed: 1, historySize: 1, canUndo: false, paused: false,
+    };
+    const en = filterActions(actionsFor(s, words('en')), 'plain text');
+    assert.deepEqual(en.map(a => [a.id, a.keys]), [['original', '⌥↵']]);
+    assert.deepEqual(filterActions(actionsFor(s, words('fr')), 'texte brut').map(a => a.id), ['original']);
+    assert.deepEqual(filterActions(actionsFor(s, words('en')), 'original').map(a => a.id), ['original'], 'its old name still finds it');
+});

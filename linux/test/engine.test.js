@@ -116,7 +116,7 @@ const run = async () => {
     host.openActions();
     const forFile = JSON.parse(host.view()).overlay.choices.map(c => c.label);
     check('Ctrl+K on a file offers neither the original text nor the editor',
-        forFile[0] === 'Paste' && !forFile.includes('Edit') && !forFile.includes('Paste original'), JSON.stringify(forFile));
+        forFile[0] === 'Paste' && !forFile.includes('Edit') && !forFile.some(l => l.startsWith('Paste original')), JSON.stringify(forFile));
     host.closeOverlay();
     host.key({...press, key: 'y', meta: true}, where);
     const preview = JSON.parse(host.view()).overlay?.preview;
@@ -127,7 +127,21 @@ const run = async () => {
     host.openActions();
     const forText = JSON.parse(host.view()).overlay.choices.map(c => c.label);
     check('Ctrl+K on a text offers its original and the editor',
-        forText.includes('Edit') && forText.includes('Paste original'), JSON.stringify(forText));
+        forText.includes('Edit') && forText.some(l => l.startsWith('Paste original')), JSON.stringify(forText));
+    host.closeOverlay();
+
+    inbox.push({kind: 'text', text: 'Bold words', html: '<b>Bold words</b>', hash: 'h5', copiedAt: Date.now()});
+    host.emit('clips', '');
+    await wait(50);
+    host.hover(0);
+    host.key({...press, key: 'Enter', alt: true}, where);
+    await wait(50);
+    const plain = called.filter(c => c.command === 'paste').at(-1)?.args?.clip;
+    check('Alt+Enter pastes a formatted copy as plain text', plain?.text === 'Bold words' && plain.html === undefined, JSON.stringify(plain));
+    host.openActions();
+    host.setOverlayQuery('plain text');
+    const found = JSON.parse(host.view()).overlay.choices;
+    check('Ctrl+K finds it as plain text, with Alt+↵', found.length === 1 && found[0].keys === 'Alt+↵', JSON.stringify(found));
     host.closeOverlay();
 
     await wait(1100);

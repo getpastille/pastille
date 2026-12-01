@@ -45,6 +45,16 @@ func privateBoard() -> Clipboard { Clipboard(NSPasteboard(name: .init("pastille-
     #expect(pb.board.string(forType: .html) == "<i>pasted</i>")
 }
 
+/// Plain text written after a rich copy leaves no formatting behind for the app it is pasted into (⌥↵).
+@Test func plainTextLeavesNoFormattingOnTheClipboard() throws {
+    let pb = privateBoard()
+    try pb.write(PasteContent(text: "rich", html: "<b>rich</b>", rtf: "{\\rtf1 rich}"))
+    try pb.write(PasteContent(text: "plain"))
+    let types = pb.board.types ?? []
+    #expect(pb.board.string(forType: .string) == "plain")
+    #expect(!types.contains(.html) && !types.contains(.rtf), "\(types)")
+}
+
 @Test func filesGoBackAsFiles() throws {
     let pb = privateBoard()
     try pb.write(PasteContent(text: "a.txt", files: ["/tmp/a.txt"]))

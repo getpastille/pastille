@@ -308,6 +308,22 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(backend.pasted() == ["Facture 42"])
 }
 
+/// ⌥↵ pastes a formatted copy as plain text: no HTML, no RTF reach the app; ↵ keeps the formatting.
+@MainActor @Test func optionEnterPastesAsPlainText() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("Bold words").merging(["html": "<b>Bold words</b>", "rtf": "{\\rtf1 Bold words}"]) { a, _ in a }]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "Enter", alt: true)))
+    settle()
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    let clips = backend.asked.filter { $0.0 == "paste" }.compactMap { $0.1["clip"] as? [String: Any] }
+    #expect(clips.count == 2)
+    #expect(clips.first?["text"] as? String == "Bold words" && clips.first?["html"] == nil && clips.first?["rtf"] == nil)
+    #expect(clips.last?["html"] as? String == "<b>Bold words</b>")
+}
+
 /// ⌘K follows the copy: an image offers its text first, a text offers its original and the editor.
 @MainActor @Test func commandKListsOnlyTheActionsThatFitTheCopy() throws {
     let backend = FakeBackend()
@@ -322,13 +338,13 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(host.key(Press(key: "k", meta: true)))
     guard case .list(_, _, _, _, _, let image) = try host.view().overlay else { Issue.record("no actions"); return }
     #expect(image.first?.label == "Paste the text read in the image")
-    #expect(!image.contains { $0.label == "Edit" || $0.label == "Paste original" })
+    #expect(!image.contains { $0.label == "Edit" || $0.label.hasPrefix("Paste original") })
     #expect(host.key(Press(key: "Escape")))
     #expect(host.key(Press(key: "ArrowDown")))
     #expect(host.key(Press(key: "k", meta: true)))
     guard case .list(_, _, _, _, _, let text) = try host.view().overlay else { Issue.record("no actions"); return }
     #expect(text.first?.label == "Paste")
-    #expect(text.contains { $0.label == "Edit" } && text.contains { $0.label == "Paste original" })
+    #expect(text.contains { $0.label == "Edit" } && text.contains { $0.label.hasPrefix("Paste original") })
     #expect(!text.contains { $0.label == "Paste the text read in the image" })
 }
 
