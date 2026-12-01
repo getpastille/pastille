@@ -19,7 +19,9 @@
     "linux:install": "scripts/install-linux.sh",
     "linux:build": "linux/build.sh",
     "linux:test": "linux/test/run.sh",
-    "linux:test:shell": "linux/test/run.sh --shell"
+    "linux:test:shell": "linux/test/run.sh --shell",
+    "linux:check": "scripts/linux-check.sh",
+    "linux:check:shell": "scripts/linux-check.sh --shell"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
