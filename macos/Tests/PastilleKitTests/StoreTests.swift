@@ -50,6 +50,18 @@ func tempDir(_ name: String) -> URL {
     #expect(try Store(dir: dir, key: Data(repeating: 3, count: 32)).loadState() == #"{"items":[{"text":"kept"}]}"#)
 }
 
+@Test func withoutAKeyTheSealedImagesStayOnDiskForWhenItIsBack() throws {
+    let dir = tempDir("nokey-images")
+    let key = Data(repeating: 3, count: 32)
+    let sealed = try Store(dir: dir, key: key).savePNG(hash: "sealed", png: Data("PNGDATA".utf8))
+    let locked = try Store(dir: dir, key: nil)
+    let inMemory = try locked.savePNG(hash: "memory", png: Data("PNGDATA".utf8))
+    #expect(locked.gcImages(keep: []) == 1)
+    #expect(FileManager.default.fileExists(atPath: sealed))
+    #expect(throws: (any Error).self) { try locked.readPNG(path: inMemory) }
+    #expect(try Store(dir: dir, key: key).readPNG(path: sealed) == Data("PNGDATA".utf8))
+}
+
 @Test func aHistorySetAsideIsNeverReplacedByTheNextOne() throws {
     let dir = tempDir("aside-twice")
     try Store(dir: dir, key: Data(repeating: 3, count: 32)).saveState(#"{"first":true}"#)

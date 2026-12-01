@@ -134,6 +134,8 @@ public final class Store {
         let kept = Set(keep.map { URL(fileURLWithPath: $0).standardizedFileURL.path })
         let forgotten = unsealedImages.keys.filter { !kept.contains($0) }
         unsealedImages = unsealedImages.filter { kept.contains($0.key) }
+        // Without a key the history on disk was never loaded: its sealed images wait for the key.
+        guard persists else { return forgotten.count }
         let files = (try? FileManager.default.contentsOfDirectory(at: imagesDir, includingPropertiesForKeys: nil)) ?? []
         return files.filter { $0.pathExtension == "png" && !kept.contains($0.standardizedFileURL.path) }
             .filter { (try? FileManager.default.removeItem(at: $0)) != nil }

@@ -278,6 +278,51 @@ test('store: without a key a sealed history is left exactly where it is', async 
     }
 });
 
+test('store: without a key the sealed images and the former inbox stay on disk for when it is back', async () => {
+    const dir = tmp('nokey-images');
+    try {
+        const key = new Uint8Array(32).fill(3);
+        const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 2]);
+        const sealedPath = await new Store(dir, new Sealer(key)).savePng('d'.repeat(64), png);
+        GLib.file_set_contents(`${dir}/inbox`, new Sealer(key).seal(new TextEncoder().encode('[{"text":"waiting"}]')));
+        const locked = new Store(dir, new Sealer(null));
+        const memoryPath = await locked.savePng('e'.repeat(64), png);
+        eq(await locked.gcImages([]), 1, 'only the image held in memory');
+        ok(GLib.file_test(sealedPath, GLib.FileTest.EXISTS), 'sealed image kept');
+        eq(await locked.takeLegacyInbox(), [], 'nothing taken without the key');
+        ok(GLib.file_test(`${dir}/inbox`, GLib.FileTest.EXISTS), 'sealed inbox kept');
+        await throwsAsync(() => locked.readPng(memoryPath), 'forgotten from memory');
+        const back = new Store(dir, new Sealer(key));
+        eq([...await back.readPng(sealedPath)], [...png], 'opens once the key is back');
+        eq(await back.takeLegacyInbox(), [{text: 'waiting'}], 'inbox taken once the key is back');
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test('store: a copied file that cannot be read fails without naming its path', async () => {
+    const dir = tmp('copied-file');
+    try {
+        const store = new Store(dir, new Sealer(new Uint8Array(32).fill(3)));
+        const path = `${dir}/scan-ordonnance.png`;
+        let message = null;
+        try {
+            await store.readCopiedFile(path, 1024);
+        } catch (e) {
+            message = e.message;
+        }
+        ok(message !== null, 'a missing file fails');
+        ok(!message.includes('scan-ordonnance'), `the message names the file: ${message}`);
+        GLib.file_set_contents(path, 'png bytes');
+        eq(new TextDecoder().decode(await store.readCopiedFile(path, 1024)), 'png bytes', 'read');
+        eq(await store.readCopiedFile(path, 4), null, 'too big');
+        eq(await store.readCopiedFile(dir, 1024), null, 'not a regular file');
+        eq(await store.readCopiedFile('relative.png', 1024), null, 'not absolute');
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('store: a history set aside is never replaced by the next one', async () => {
     const dir = tmp('aside-twice');
     try {
