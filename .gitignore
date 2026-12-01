@@ -17,3 +17,6 @@ CLAUDE.md
 .claude/
 .agents/
 brain/
+
+# The 4K demo GIFs (tens of MB), drawn by scripts/readme-media.sh
+docs/media/4k/
