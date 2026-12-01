@@ -117,11 +117,22 @@ async function undoAndRedo() {
     host.setTab('history');
 }
 
+async function universalSearch() {
+    await copy({kind: 'text', text: 'npm run build', hash: 'h-npm', app: {name: 'Ptyxis', bundle: 'org.gnome.Ptyxis'}, copiedAt: Date.now()},
+        {kind: 'text', text: 'Lyon Part-Dieu', hash: 'h-lyon', source: {title: 'Train tickets to Lyon'}, copiedAt: Date.now()});
+    host.setQuery('ptyxis');
+    check('a word finds a copy by its app', titles() === 'npm run build', titles());
+    host.setQuery('tickets');
+    check('a word finds a copy by the title of its window', titles() === 'Lyon Part-Dieu', titles());
+    host.setQuery('');
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
     await copiedAgain();
     await undoAndRedo();
+    await universalSearch();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

@@ -79,3 +79,20 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
     #expect(items(view).map(\.title) == ["address"])
     #expect(view.status == "Undone: remove 1 copy from Favorites")
 }
+
+/// One search, no syntax: a word finds a copy by its app, its page title or its link as well as its text.
+@MainActor @Test func aWordFindsACopyByItsAppItsPageOrItsLink() throws {
+    let backend = FakeBackend()
+    let page = ["title": "Train tickets to Lyon", "url": "https://sncf-connect.example/booking"]
+    backend.waiting = [copy("npm run build", ago: 20).merging(["app": ["name": "Ghostty", "bundle": "com.mitchellh.ghostty"]]) { a, _ in a },
+                       copy("Lyon Part-Dieu", ago: 10).merging(["source": page]) { a, _ in a },
+                       copy("unrelated")]
+    let host = try startedHost(backend)
+    settle()
+    host.setQuery("ghostty")
+    #expect(items(try host.view()).map(\.title) == ["npm run build"])
+    host.setQuery("tickets")
+    #expect(items(try host.view()).map(\.title) == ["Lyon Part-Dieu"])
+    host.setQuery("sncf")
+    #expect(items(try host.view()).map(\.title) == ["Lyon Part-Dieu"])
+}

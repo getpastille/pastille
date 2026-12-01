@@ -29,7 +29,8 @@ where you were. Free, open source, and your copies stay on your computer.
 - **The keyboard does everything.** One shortcut opens it, <kbd>⌘</kbd><kbd>K</kbd> lists every
   other action with its key written next to it, and the mouse is optional.
 - **It finds things the way you remember them.** `app:mail yesterday` works, accents and typos are
-  forgiven, and the text inside screenshots is searchable.
+  forgiven, and a word also finds the text inside screenshots, the app, the page title or the link a
+  copy came from.
 - **It pastes clean.** Tracking parameters come off links, PDF text comes back as paragraphs, and
   answers copied from ChatGPT or Claude lose their "Sure! Here it is:".
 - **It keeps secrets out of sight.** Copies from 1Password, API keys, IBANs, card numbers and
