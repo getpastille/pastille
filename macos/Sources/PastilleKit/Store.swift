@@ -56,7 +56,7 @@ public final class Store {
         guard let data = try? Data(contentsOf: statePath) else { return "" }
         if !persists && Sealer.isSealed(data) { return "" }
         do {
-            return String(decoding: try sealer.open(data), as: UTF8.self)
+            return String(decoding: try Store.expand(try sealer.open(data)), as: UTF8.self)
         } catch {
             let aside = setAside(statePath)
             Log.error("history unreadable (\(error)), kept aside as \(aside?.lastPathComponent ?? "nothing")")
@@ -67,7 +67,18 @@ public final class Store {
     /// Without a key, the history stays in memory: nothing is written.
     public func saveState(_ json: String) throws {
         guard persists else { return }
-        try write(try sealer.seal(Data(json.utf8)), to: statePath)
+        try write(try sealer.seal(try Store.compress(Data(json.utf8))), to: statePath)
+    }
+
+    /// The history is compressed before it is sealed: text shrinks several times, sealed bytes never.
+    static func compress(_ json: Data) throws -> Data {
+        try (json as NSData).compressed(using: .lzfse) as Data
+    }
+
+    /// A history saved before compression is its JSON as is, and starts with "{".
+    static func expand(_ data: Data) throws -> Data {
+        if data.isEmpty || data.first == UInt8(ascii: "{") { return data }
+        return try (data as NSData).decompressed(using: .lzfse) as Data
     }
 
     /// Moves a file under the first free name `<name>.unreadable`, `<name>.unreadable-2`…, so that
