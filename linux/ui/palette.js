@@ -159,6 +159,13 @@ export const Palette = GObject.registerClass({
         this.emit('closed');
     }
 
+    /** Lets the rows and the overlay's widgets go while the palette stays closed; opening draws them again. */
+    release() {
+        if (this.isOpen) return;
+        this._list.release();
+        this._overlay.show(null);
+    }
+
     _place(anchor) {
         const monitor = Main.layoutManager.primaryMonitor;
         const panelBottom = Main.panel.get_transformed_position()[1] + Main.panel.height;

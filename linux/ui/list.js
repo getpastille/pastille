@@ -58,6 +58,22 @@ class PastilleRowList extends St.ScrollView {
         this._fill(true);
     }
 
+    /** Lets every row and its widget go, for a palette that stays closed; the next drawing builds them again. */
+    release() {
+        this._dropRowWidgets();
+        this._rows = new Map();
+        this._geometry = new RowGeometry();
+        this._range = [0, 0];
+        this._above.set_height(0);
+        this._below.set_height(0);
+    }
+
+    _dropRowWidgets() {
+        for (const child of this._canvas.get_children()) {
+            if (child !== this._above && child !== this._below) child.destroy();
+        }
+    }
+
     /** The rows to ask for at the next drawing: those in sight, and a page around them. */
     wantedRows() {
         const adj = this.vadjustment;
@@ -101,9 +117,7 @@ class PastilleRowList extends St.ScrollView {
         const [from, to] = g.visibleRange(adj.value, adj.value + page);
         if (!again && from === this._range[0] && to === this._range[1]) return;
         this._range = [from, to];
-        for (const child of this._canvas.get_children()) {
-            if (child !== this._above && child !== this._below) child.destroy();
-        }
+        this._dropRowWidgets();
         const top = from < g.count ? g.top(from) : g.height;
         const bottom = to > 0 ? g.top(to) : 0;
         this._above.set_height(top);
