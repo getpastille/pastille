@@ -56,6 +56,11 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     /// For the key tests: the row of the overlay's list drawn as chosen.
     var debugChosenAction: Int? { overlay.drawnChoice }
     func debugRender() { render() }
+    /// Lays out and draws the whole window, as AppKit does before a frame reaches the screen.
+    func debugDisplay() {
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.display()
+    }
     var debugOverlayContent: NSView? { overlay.subviews.first }
     func debugHover(_ index: Int) { pointed(at: index) }
     var debugPeeked: String? { peeked }
