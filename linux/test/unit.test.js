@@ -3,6 +3,7 @@
 // (shared with the Mac app and the former Linux app), storage and the palette's commands.
 //   gjs -m linux/test/unit.test.js <built extension folder>
 
+import GdkPixbuf from 'gi://GdkPixbuf';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import System from 'system';
@@ -19,6 +20,7 @@ const {Store} = await load('lib/store.js');
 const {expand} = await load('lib/compress.js');
 const {Backend, pasteContent} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
+const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
 const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 
@@ -480,6 +482,59 @@ test('links: pastille://open shows the palette, pastille://search?q=… a search
     eq(parseLink('pastille://search?q=caf%C3%A9+cr%C3%A8me&x=1'), {search: 'café crème'});
     eq(parseLink('pastille://search?q=100%'), {search: '100%'});
     eq(parseLink('https://example.org'), null);
+});
+
+/**
+ * A 200×120 PNG with 8-bit alpha, every pixel at `alpha`, as most apps write a copied image; its
+ * colours are a fixed noise, which compresses as little as a photo does.
+ */
+function noisePng(alpha) {
+    const [width, height] = [200, 120];
+    const bytes = new Uint8Array(width * height * 4);
+    let seed = 7;
+    const next = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed >> 16 & 255;
+    };
+    for (let i = 0; i < width * height; i++) bytes.set([next(), next(), next(), alpha], i * 4);
+    const pixbuf = GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(bytes), GdkPixbuf.Colorspace.RGB, true, 8, width, height, width * 4);
+    return pixbuf.save_to_bufferv('png', [], [])[1];
+}
+
+/** Every pixel as [r, g, b, a], whatever channels the PNG has. */
+function pngPixels(png) {
+    const loader = GdkPixbuf.PixbufLoader.new_with_type('png');
+    loader.write_bytes(new GLib.Bytes(png));
+    loader.close();
+    const p = loader.get_pixbuf();
+    const data = p.read_pixel_bytes().toArray();
+    const channels = p.get_n_channels();
+    const out = [];
+    for (let y = 0; y < p.get_height(); y++) {
+        for (let x = 0; x < p.get_width(); x++) {
+            const at = y * p.get_rowstride() + x * channels;
+            out.push(data[at], data[at + 1], data[at + 2], channels === 4 ? data[at + 3] : 255);
+        }
+    }
+    return out;
+}
+
+test('images: an opaque image is kept without its alpha channel and loses no pixel', async () => {
+    const rgba = noisePng(255);
+    const kept = await compactPng(rgba);
+    ok(kept.length * 10 < rgba.length * 9, `${kept.length} bytes kept for ${rgba.length}`);
+    eq(kept[25], 2, 'colour type RGB');
+    eq(pngPixels(kept), pngPixels(rgba), 'pixels');
+});
+
+test('images: an image with any transparency, or already without alpha, is kept byte for byte', async () => {
+    const translucent = noisePng(128);
+    eq(await compactPng(translucent) === translucent, true, 'translucent');
+    const rgba = noisePng(255);
+    rgba.set([0, 0, 0, 0], rgba.length - 4);  // not a PNG any more
+    eq(await compactPng(rgba) === rgba, true, 'unreadable');
+    const rgb = await compactPng(noisePng(255));
+    eq(await compactPng(rgb) === rgb, true, 'already RGB');
 });
 
 test('ocr: one line per line, without blank lines or the form feed', () => {

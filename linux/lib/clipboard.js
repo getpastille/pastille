@@ -10,6 +10,7 @@ import {
     FILE_TYPES, HTML_TYPE, IMAGE_TYPE, TEXT_TYPES, decodeText, filesClip, firstOf, pathsFromUris, sha256Hex, textClip,
     uriList,
 } from './clips.js';
+import {compactPng} from './png.js';
 
 const CLIPBOARD = Meta.SelectionType.SELECTION_CLIPBOARD;
 /** A copy larger than this is not read (an image of a whole screen at 2× stays well under). */
@@ -111,8 +112,9 @@ export class Clipboard {
             }
         }
         if (types.includes(IMAGE_TYPE)) {
-            const png = await this.transfer(IMAGE_TYPE);
-            if (!png.length) return null;
+            const copied = await this.transfer(IMAGE_TYPE);
+            if (!copied.length) return null;
+            const png = await compactPng(copied);
             const imagePath = await saveImage(png);
             return {kind: 'image', text: '', hash: sha256Hex(png), imagePath};
         }
