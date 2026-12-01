@@ -36,8 +36,6 @@ const MAX_THUMBNAILS = 120;
 /** An image copied as a file is shown where it lies, up to this size. */
 const MAX_IMAGE_FILE = 40 * 1024 * 1024;
 
-Gio._promisify(Gio.File.prototype, 'load_contents_async', 'load_contents_finish');
-
 const log = (level, message) => {
     const line = `pastille: ${message}`;
     if (level === 'error') console.error(line);
@@ -276,11 +274,6 @@ export default class PastilleExtension extends Extension {
         const store = this._backend?.store;
         if (!store) return null;
         if (store.ownsImage(path)) return store.readPng(path);
-        if (!GLib.path_is_absolute(path)) return null;
-        const file = Gio.File.new_for_path(path);
-        const info = file.query_info('standard::size,standard::type', Gio.FileQueryInfoFlags.NONE, null);
-        if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > MAX_IMAGE_FILE) return null;
-        const [bytes] = await file.load_contents_async(null);
-        return bytes;
+        return store.readCopiedFile(path, MAX_IMAGE_FILE);
     }
 }

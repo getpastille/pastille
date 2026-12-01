@@ -135,6 +135,12 @@ copy in Figma shows up there by itself, for as long as it stays in the history.
 - The history and its images are encrypted on disk with a key kept in your keychain. If the keychain
   refuses the key, nothing is written: your copies stay in memory until you quit, Pastille says so,
   and the encrypted history waits untouched for the next launch.
+- What the encryption protects against, and what it does not: a stolen disk or a backup made without
+  your keychain reveals nothing. A program running under your own account is another matter. On
+  macOS the hardened runtime keeps it from loading code into Pastille to read the key; on Linux the
+  GNOME keyring hands the key to any program of your session that asks for it. While Pastille runs,
+  the history is in memory in clear, as in every clipboard manager; a deletion stays there only as
+  long as <kbd>⌘</kbd><kbd>Z</kbd> can bring it back, a quarter of an hour at most.
 
 <details>
 <summary>More: invisible characters, retention, pause</summary>
@@ -174,21 +180,21 @@ Measured on a MacBook Air M1, each app holding the same 1,000 copies (p50; detai
 | | Pastille | Maccy | Clipy | CopyQ |
 |---|---|---|---|---|
 | Startup | **111 ms** | 741 ms | 903 ms | not measured |
-| Palette opening | 85 ms¹ | **81 ms** | 104 ms | 155 ms |
-| Search | being measured again² | | no search field | |
-| Memory at rest · after use | **17** · 32 MB¹ | 48 · 99 MB | 23 · 40 MB | 65 · 85 MB |
-| CPU at rest | 0.03 % | 0.03 % | **0.02 %** | 0.03 % |
-| Disk for 1,000 copies | 4.0 MB | 6.0 MB | 8.1 MB | **3.3 MB** |
+| Palette opening | **78 ms** | 81 ms | 104 ms | 155 ms |
+| Search "185", until the list settles on screen | 79 ms | 706 ms | no search field | **55 ms** |
+| Memory at rest · after use | **17 · 30 MB** | 48 · 99 MB | 23 · 40 MB | 65 · 85 MB |
+| CPU at rest | 0.03 % | 0.03 % | 0.02 % | 0.03 % |
+| Disk for 1,000 copies | **3.1 MB** | 6.0 MB | 8.1 MB | 3.3 MB |
 | App size | **5.7 MB** | 11 MB | 37 MB | 92 MB |
 
-Pastille's column comes from the released app with 1,000 copies (`benchmarks/pastille.sh`).
-¹ Measured with 500 copies, before Pastille kept 1,000; being measured again.
-² The search times published before were wrong: on the French keyboard of the Mac that measured
-them, the tool typed "&!(" instead of "185", for every app. The tool now types with the keys of the
-keyboard in use, and every search is checked on a captured frame before it is published.
+Pastille's column comes from the released app (`benchmarks/pastille.sh`); its disk from the same
+history saved by the current code (compressed history, opaque images without their alpha channel).
+The three searches were measured one after the other, typed with the keys of the keyboard in use, and
+each checked on a captured frame showing the copy found. CPU differences under 0.02 % are below what
+the measure can tell.
 
-Pastille starts fastest, takes the least memory at rest, and is the only one whose history cannot be
-read from the disk. Maccy opens its window a little faster and CopyQ takes a little less disk; Maccy is
+Pastille starts fastest, opens a little faster than Maccy, takes the least memory and disk, and is the
+only one whose history cannot be read from the disk. CopyQ shows a search's results faster; Maccy is
 the most mature, CopyQ by far the most scriptable. Pastille's author ran this comparison: if a cell is
 wrong, please open an issue.
 
@@ -383,6 +389,8 @@ npm run e2e            # the palette in Chromium, the native side faked (Playwri
 npm run macos:test     # the native app's tests
 npm run linux:test     # the extension's logic and the palette's bundle, in GJS
 npm run linux:test:shell  # and the whole extension in a throwaway headless GNOME Shell
+npm run linux:check    # the same two, from a Mac (or any machine with Docker), in Ubuntu 24.04
+npm run linux:check:shell
 scripts/readme-media.sh  # redraws docs/media from the real palette, in memory, never on screen
 ```
 
