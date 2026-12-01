@@ -16,6 +16,7 @@ const S = await load('lib/settings.js');
 const C = await load('lib/clips.js');
 const {Sealer, MAGIC, hexToBytes, bytesToHex} = await load('lib/seal.js');
 const {Store} = await load('lib/store.js');
+const {expand} = await load('lib/compress.js');
 const {Backend, pasteContent} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
 const {parseLink} = await load('lib/dbus.js');
@@ -223,6 +224,23 @@ test('store: the history is sealed, private and atomic; a file the key cannot op
     }
 });
 
+test('store: the history is compressed before it is sealed; one saved before compression still loads', async () => {
+    const dir = tmp('compressed');
+    try {
+        const key = new Uint8Array(32).fill(7);
+        const items = Array.from({length: 1000}, (_, i) => ({text: `copy number ${i} from the terminal`, app: 'Terminal'}));
+        const json = JSON.stringify({items});
+        await new Store(dir, new Sealer(key)).saveState(json);
+        const [, raw] = GLib.file_get_contents(`${dir}/state.json`);
+        ok(raw.length * 3 < json.length, `${raw.length} bytes on disk for ${json.length} of JSON`);
+        eq(await new Store(dir, new Sealer(key)).loadState(), json, 'compressed');
+        GLib.file_set_contents(`${dir}/state.json`, new Sealer(key).seal(new TextEncoder().encode('{"items":[{"text":"before"}]}')));
+        eq(await new Store(dir, new Sealer(key)).loadState(), '{"items":[{"text":"before"}]}', 'saved before');
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('store: without a key the history and its images stay in memory, never on disk', async () => {
     const dir = tmp('nokey');
     try {
@@ -269,7 +287,7 @@ test('store: a history set aside is never replaced by the next one', async () =>
         const opened = ['state.json.unreadable', 'state.json.unreadable-2'].map(name => {
             const [, bytes] = GLib.file_get_contents(`${dir}/${name}`);
             for (const fill of [3, 4]) {
-                try { return new TextDecoder().decode(new Sealer(new Uint8Array(32).fill(fill)).open(bytes)); } catch {}
+                try { return new TextDecoder().decode(expand(new Sealer(new Uint8Array(32).fill(fill)).open(bytes))); } catch {}
             }
             return null;
         });

@@ -262,6 +262,16 @@ else fail 'no boards tab' "$(ev "$VIEW.tab" || true)"; fi
 press Tab; press Escape
 until_true "!$STATE._palette.isOpen" 20 && ok 'Escape closes the palette' || fail 'the palette stayed open'
 
+# A palette closed a moment gives its rows and their widgets back; they come back when it reopens.
+HELD="(() => { const list = $STATE._palette._list; return list._rows.size + list._canvas.get_n_children() - 2 + $STATE._palette._overlay.get_n_children(); })()"
+if until_true "$HELD === 0" 80; then ok 'a closed palette holds no row'
+else fail 'a closed palette still holds its rows' "$(ev "$HELD + ''" || true)"; fi
+press Control_L p
+if until_true "$STATE._palette.isOpen && $ROWS.length > 0" 30; then ok 'its rows come back when it reopens'
+else fail 'no row after reopening'; fi
+press Escape
+until_true "!$STATE._palette.isOpen" 20 || fail 'the palette stayed open'
+
 # An image copied: kept sealed, shown as a thumbnail and in the preview.
 PNG="$(pwd)/macos/Tests/PastilleKitTests/Fixtures/ocr-text.png"
 ev "(() => { const [, png] = GLib.file_get_contents('$PNG'); global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('image/png', new GLib.Bytes(png))); return true; })()" >/dev/null
