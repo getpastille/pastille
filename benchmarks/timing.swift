@@ -123,6 +123,29 @@ func listImage(of window: [String: Any]) -> Data? {
     return data as Data
 }
 
+/// Whether two captures of the list differ in a way a person sees: more than 0.1 % of the pixels
+/// changed by more than 16 levels. A translucent window (Pastille's blurs what lies behind it) shows
+/// faint changes of the desktop behind; counted, they would make it look slower than it is.
+func visiblyDifferent(_ a: Data, _ b: Data) -> Bool {
+    guard a.count == b.count else { return true }
+    var changed = 0
+    let limit = a.count / 4 / 1000
+    return a.withUnsafeBytes { x in
+        b.withUnsafeBytes { y in
+            let p = x.bindMemory(to: UInt8.self), q = y.bindMemory(to: UInt8.self)
+            var i = 0
+            while i + 3 < p.count {
+                if abs(Int(p[i]) - Int(q[i])) > 16 || abs(Int(p[i + 1]) - Int(q[i + 1])) > 16 || abs(Int(p[i + 2]) - Int(q[i + 2])) > 16 {
+                    changed += 1
+                    if changed > limit { return true }
+                }
+                i += 4
+            }
+            return false
+        }
+    }
+}
+
 /// With TRACE_DIR set, each changed frame of a timed search is saved there as `<ms>.png`, the whole
 /// window, to see what changed and when.
 func traceFrame(of window: [String: Any], at ms: Double) {
@@ -212,7 +235,7 @@ case "search" where args.count == 5:
         guard let now = list() else { break }
         captures += 1
         let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e6
-        if now != last {
+        if visiblyDifferent(now, last) {
             lastChange = elapsed
             last = now
             traceFrame(of: window, at: elapsed)
