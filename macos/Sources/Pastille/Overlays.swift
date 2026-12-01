@@ -139,7 +139,8 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
         choicesScroll.autohidesScrollers = true
         body.textColor = .secondaryLabelColor
         body.isSelectable = true
-        image.imageScaling = .scaleProportionallyUpOrDown
+        // An image smaller than the sheet is shown at its size, never blown up.
+        image.imageScaling = .scaleProportionallyDown
         // An image or a text, however large, fits the palette: it never pushes the window out.
         for v in [image, body] as [NSView] {
             v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -147,7 +148,7 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
         }
         swatch.wantsLayer = true
         swatch.layer?.cornerRadius = 8
-        swatch.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        swatch.heightAnchor.constraint(equalToConstant: 120).isActive = true
         note.font = .systemFont(ofSize: 11)
         note.textColor = .tertiaryLabelColor
         editor.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
@@ -183,20 +184,12 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
             arrange("list") { stack([filter, rule(), choicesScroll], fill: choicesScroll, inset: 0) }
             if choices.indices.contains(index) { choicesTable.scrollRowToVisible(index) }
             focusTarget = filter
-        case .preview(let title, let keys, let text, let imagePath, let files, let swatchHex):
+        case .preview(let title, let keys, let preview):
             self.title.stringValue = title
             self.keys.stringValue = keys
-            let color = swatchHex.flatMap(NSColor.init(hex:))
-            swatch.layer?.backgroundColor = color?.cgColor
-            if let path = imagePath {
-                image.image = thumbnail(path)
-            } else {
-                body.stringValue = files?.joined(separator: "\n") ?? text ?? ""
-                body.font = files == nil ? .monospacedSystemFont(ofSize: 12, weight: .regular) : .systemFont(ofSize: 12)
-            }
-            arrange("preview \(color != nil) \(imagePath != nil)") {
-                let views = [header()] + (color != nil ? [swatch] : []) + [imagePath != nil ? image : body]
-                stack(views, fill: views.last!, inset: 14)
+            let views = fill(preview)
+            arrange("preview \(views.map { $0 === image ? "image" : $0 === swatch ? "swatch" : "body" })") {
+                stack([header()] + views, fill: views.last, inset: 14)
             }
             focusTarget = nil
         case .edit(let title, let hint, let text):
@@ -255,6 +248,72 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
     func focus(in window: NSWindow) {
         if let target = focusTarget { window.makeFirstResponder(target) }
     }
+
+    /// Puts `preview` in the sheet's views; returns those it shows under the header.
+    private func fill(_ preview: CopyPreview) -> [NSView] {
+        let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        switch preview {
+        case .text(let text):
+            body.attributedStringValue = NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
+            return [body]
+        case .code(let text, let marks):
+            body.attributedStringValue = Self.coloured(text, marks, font: mono)
+            return [body]
+        case .colour(let colour):
+            swatch.layer?.backgroundColor = NSColor(hex: colour)?.cgColor
+            body.attributedStringValue = NSAttributedString(string: colour, attributes: [.font: mono, .foregroundColor: NSColor.labelColor])
+            return [swatch, body]
+        case .link(let url, let site):
+            body.attributedStringValue = Self.lines([(site, .boldSystemFont(ofSize: 13), .labelColor), (url, mono, .secondaryLabelColor)])
+            return [body]
+        case .image(let path):
+            image.image = thumbnail(path)
+            return [image]
+        case .file(let files):
+            body.attributedStringValue = Self.lines(files.flatMap { file -> [(String, NSFont, NSColor)] in
+                let size = Self.size(of: file.path).map { " · \($0)" } ?? ""
+                return [(file.name, .boldSystemFont(ofSize: 13), .labelColor), (file.folder + size, .systemFont(ofSize: 11), .secondaryLabelColor)]
+            })
+            return [body]
+        }
+    }
+
+    private static func colour(of token: CopyPreview.Token) -> NSColor {
+        switch token {
+        case .keyword: return .systemPink
+        case .string: return .systemRed
+        case .number: return .systemBlue
+        case .comment: return .secondaryLabelColor
+        }
+    }
+
+    private static func coloured(_ text: String, _ marks: [CopyPreview.CodeMark], font: NSFont) -> NSAttributedString {
+        let out = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
+        let length = out.length
+        for mark in marks where mark.from >= 0 && mark.to <= length && mark.from < mark.to {
+            out.addAttribute(.foregroundColor, value: colour(of: mark.token),
+                             range: NSRange(location: mark.from, length: mark.to - mark.from))
+        }
+        return out
+    }
+
+    private static func lines(_ parts: [(String, NSFont, NSColor)]) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        for (i, (text, font, colour)) in parts.enumerated() {
+            out.append(NSAttributedString(string: (i == 0 ? "" : "\n") + text, attributes: [.font: font, .foregroundColor: colour]))
+        }
+        return out
+    }
+
+    /// A file's size as the Finder writes it; nil for a folder or a file no longer there.
+    private static func size(of path: String) -> String? {
+        let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values?.isRegularFile == true, let bytes = values?.fileSize else { return nil }
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+
+    /// For the tests: the text the sheet shows.
+    var debugBodyText: String { body.stringValue }
 
     private func header() -> NSView {
         let row = NSStackView(views: [title, NSView(), keys])

@@ -349,6 +349,18 @@ if until_true "$STATE._thumbnails.size > 0" 30; then ok 'its thumbnail is drawn'
 press Control_L y
 if until_true "$STATE._palette._overlay.kind === 'preview' && $STATE._palette._overlay._body.get_first_child() instanceof imports.gi.St.Icon" 30
 then ok 'Ctrl+Y shows the image'; shot image-preview; else fail 'the image preview is missing'; fi
+if until_true "$STATE._palette._overlay._body.get_first_child().icon_size === Math.min(300, Math.max(...imports.gi.GdkPixbuf.Pixbuf.get_file_info('$SCREEN').slice(1)))" 30
+then ok 'the image is shown no larger than the sheet'; else fail 'the image is not at its size' "$(ev "$STATE._palette._overlay._body.get_first_child().icon_size + ''" || true)"; fi
+press Escape
+press Escape
+# Code copied: the preview colours it.
+ev "global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('const total = 42; return total;')))); true" >/dev/null
+until_true "$VIEW.rows.some(r => r.type === 'item' && r.kind === 'code')" 50 || fail 'the code was not recorded'
+press Control_L p
+until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open'
+press Control_L y
+if until_true "$STATE._palette._overlay.kind === 'preview' && $STATE._palette._overlay._body.get_first_child().clutter_text.use_markup && $STATE._palette._overlay._body.get_first_child().get_text().startsWith('const total')" 30
+then ok 'Ctrl+Y colours code'; shot code-preview; else fail 'the code is not coloured' "$(ev "JSON.stringify($VIEW.overlay)" || true)"; fi
 press Escape
 
 # The shortcut, changed in the settings by typing a new one, opens the palette at once.

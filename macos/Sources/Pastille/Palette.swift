@@ -69,6 +69,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     }
     func debugLayout() { panel.contentView?.layoutSubtreeIfNeeded() }
     var debugOverlayContent: NSView? { overlay.subviews.first }
+    var debugOverlayText: String { overlay.debugBodyText }
     func debugHover(_ index: Int) { pointed(at: index) }
     var debugPeeked: String? { peeked }
     func debugKey(_ press: Press) -> Bool { send(press) }

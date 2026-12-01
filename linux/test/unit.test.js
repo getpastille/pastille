@@ -23,6 +23,7 @@ const {cleanLines} = await load('lib/ocr.js');
 const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
 const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
+const P = await load('ui/preview.js');
 
 let failures = 0;
 let count = 0;
@@ -614,6 +615,33 @@ test('ocr: Tesseract reads the Mac app\'s test image, when it is installed', asy
     const text = await ocr.text(fixture('ocr-text.png'));
     ok(text.length > 0, 'some text read');
     print(`# read: ${JSON.stringify(text.slice(0, 60))}`);
+});
+
+// ── Preview ──────────────────────────────────────────────────────────────
+
+test('preview: code is written in Pango markup, each coloured piece in its colour, the rest escaped', () => {
+    const markup = P.codeMarkup('if (a < b) return "x";', [{from: 0, to: 2, token: 'keyword'}, {from: 11, to: 17, token: 'keyword'},
+        {from: 18, to: 21, token: 'string'}]);
+    ok(/^<span foreground="#[0-9a-f]{6}">if<\/span> \(a &lt; b\) <span[^>]*>return<\/span> <span[^>]*>&quot;x&quot;<\/span>;$/.test(markup), markup);
+});
+
+test('preview: a file is named with its folder and its size; a folder or a file gone, without a size', () => {
+    const dir = tmp('preview');
+    GLib.file_set_contents(`${dir}/report.pdf`, new Uint8Array(2000));
+    eq(P.fileLines({path: `${dir}/report.pdf`, name: 'report.pdf', folder: dir}), ['report.pdf', `${dir} · ${GLib.format_size(2000)}`]);
+    eq(P.fileLines({path: dir, name: 'x', folder: '/tmp'}), ['x', '/tmp']);
+    eq(P.fileLines({path: `${dir}/gone.pdf`, name: 'gone.pdf', folder: dir}), ['gone.pdf', dir]);
+    rmrf(dir);
+});
+
+test('preview: an image is shown at its size, and no larger than the sheet', () => {
+    eq(P.shownSize({width: 40, height: 20}), 40);
+    eq(P.shownSize({width: 5472, height: 3648}), P.PREVIEW_IMAGE_SIZE);
+    eq(P.shownSize(null), P.PREVIEW_IMAGE_SIZE);
+    const png = fixture('ocr-text.png');
+    const [, width, height] = GdkPixbuf.Pixbuf.get_file_info(`${repo}/macos/Tests/PastilleKitTests/Fixtures/ocr-text.png`);
+    eq(P.pngSize(png), {width, height});
+    eq(P.pngSize(new Uint8Array([1, 2, 3])), null);
 });
 
 const loop = GLib.MainLoop.new(null, false);

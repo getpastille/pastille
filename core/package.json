@@ -17,6 +17,7 @@
     "./query": "./src/query.js",
     "./shield": "./src/shield.js",
     "./aitidy": "./src/aitidy.js",
-    "./autotitle": "./src/autotitle.js"
+    "./autotitle": "./src/autotitle.js",
+    "./highlight": "./src/highlight.js"
   }
 }

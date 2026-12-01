@@ -2,7 +2,6 @@
 // What opens over the list, one at a time: actions, boards, preview, editor, settings, permission, help.
 
 import {imageSrc} from './native';
-import {recognize} from '@pastille/core/recognize';
 
 import {actionRows, boardRows, helpRows} from './choices';
 import {MOD, type Palette} from './controller';
@@ -14,7 +13,8 @@ import {shortcutOf} from './shortcut';
 import type {Settings} from './types';
 import {pretty} from './view';
 import {TUTORIALS, tutorialCard} from './tutorials';
-import {previewText, riskWords} from './viewmodel';
+import {previewOf, type Preview} from './preview';
+import {riskWords} from './viewmodel';
 
 export function renderOverlay(p: Palette): HTMLElement | null {
     switch (p.v.overlay) {
@@ -82,21 +82,35 @@ function tutorialSheet(p: Palette): HTMLElement | null {
         h('div', {class: 'sheet-body'}, h('pre', {class: 'preview-text'}, card.text)));
 }
 
-function previewSheet(p: Palette): HTMLElement {
+function previewBody(preview: Preview): HTMLElement {
+    switch (preview.type) {
+    case 'text': return h('pre', {class: 'preview-text prose'}, preview.text);
+    case 'code': {
+        let at = 0;
+        const parts: Array<HTMLElement | string> = [];
+        for (const m of preview.marks) {
+            parts.push(preview.text.slice(at, m.from), h('span', {class: `code-${m.token}`}, preview.text.slice(m.from, m.to)));
+            at = m.to;
+        }
+        return h('pre', {class: 'preview-text'}, ...parts, preview.text.slice(at));
+    }
+    case 'colour': return h('div', {},
+        h('div', {class: 'preview-swatch', style: `background-color: ${preview.colour}`}), h('pre', {class: 'preview-text'}, preview.colour));
+    case 'link': return h('div', {}, h('strong', {class: 'preview-site'}, preview.site), h('pre', {class: 'preview-text'}, preview.url));
+    case 'image': return h('img', {class: 'preview-image', src: imageSrc(preview.path), alt: ''});
+    case 'file': return h('ul', {class: 'preview-files'},
+        ...preview.files.map(f => h('li', {}, h('strong', {}, f.name), h('div', {class: 'muted'}, f.folder))));
+    default: return preview satisfies never;
+    }
+}
+
+function previewSheet(p: Palette): HTMLElement | null {
     const w = p.w;
     const item = p.v.subject;
-    let body: HTMLElement = h('p', {}, '');
-    if (item?.kind === 'image' && item.imagePath)
-        body = h('img', {class: 'preview-image', src: imageSrc(item.imagePath), alt: item.ocrText ?? ''});
-    else if (item?.kind === 'file')
-        body = h('ul', {class: 'preview-files'}, ...(item.files ?? []).map(f => h('li', {}, f)));
-    else if (item)
-        body = h('pre', {class: 'preview-text'}, previewText(item, w));
-    const seen = item ? recognize(item) : {};
+    if (!item) return null;
     return sheet(w('preview.title'),
         h('div', {class: 'sheet-head'}, h('strong', {}, w('preview.title')), h('kbd', {}, `${MOD}Y`)),
-        seen.swatch ? h('div', {class: 'preview-swatch', style: `background-color: ${seen.swatch}`}) : null,
-        h('div', {class: 'sheet-body'}, body));
+        h('div', {class: 'sheet-body'}, previewBody(previewOf(item, w))));
 }
 
 function editor(p: Palette): HTMLElement {

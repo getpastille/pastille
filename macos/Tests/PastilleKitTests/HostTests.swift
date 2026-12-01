@@ -176,10 +176,31 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     let host = try startedHost(backend)
     settle()
     #expect(host.key(Press(key: "y", meta: true)))
-    guard case .preview(_, _, let text, _, _, _) = try host.view().overlay else { Issue.record("no preview"); return }
+    guard case .preview(_, _, .text(let text)) = try host.view().overlay else { Issue.record("no preview"); return }
     #expect(text == "line one\nline two")
     #expect(host.key(Press(key: "Escape")))
     #expect(try host.view().overlay == nil)
+}
+
+/// ⌘Y shows each type of copy its own way: code coloured, a colour, a link with its site, files by name.
+@MainActor @Test func commandYShowsEachTypeOfCopyItsOwnWay() throws {
+    let backend = FakeBackend()
+    let now = Date().timeIntervalSince1970 * 1000
+    backend.waiting = [copy("return 42;", ago: 4), copy("#ff8800", ago: 3), copy("https://www.example.org/a", ago: 2),
+                       ["kind": "file", "text": "report.pdf", "hash": "f", "files": ["/Users/me/report.pdf"], "copiedAt": now]]
+    let host = try startedHost(backend)
+    settle()
+    func preview(_ index: Int) throws -> CopyPreview? {
+        host.hover(index)
+        #expect(host.key(Press(key: "y", meta: true)))
+        defer { _ = host.key(Press(key: "Escape")) }
+        guard case .preview(_, _, let shown) = try host.view().overlay else { return nil }
+        return shown
+    }
+    #expect(try preview(0) == .file([.init(path: "/Users/me/report.pdf", name: "report.pdf", folder: "/Users/me")]))
+    #expect(try preview(1) == .link(url: "https://www.example.org/a", site: "example.org"))
+    #expect(try preview(2) == .colour("#ff8800"))
+    #expect(try preview(3) == .code("return 42;", marks: [.init(from: 0, to: 6, token: .keyword), .init(from: 7, to: 9, token: .number)]))
 }
 
 @MainActor @Test func withoutTheAccessibilityPermissionEnterExplainsAndCanCopyInstead() throws {
@@ -337,7 +358,7 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     settle(0.2)
     #expect(items(try host.view()).map(\.imagePath) == ["/Users/me/CleanShot.png", nil])
     #expect(host.key(Press(key: "y", meta: true)))
-    guard case .preview(_, _, _, let imagePath, _, _) = try host.view().overlay else { Issue.record("no preview"); return }
+    guard case .preview(_, _, .image(let imagePath)) = try host.view().overlay else { Issue.record("no preview"); return }
     #expect(imagePath == "/Users/me/CleanShot.png")
 }
 

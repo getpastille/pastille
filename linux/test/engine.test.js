@@ -105,7 +105,7 @@ const run = async () => {
     host.choose(overlay.choices.findIndex(c => c.label.toLowerCase().includes('favorites')));
     overlay = JSON.parse(host.view()).overlay;
     check('a tutorial is drawn as the preview sheet, with Ctrl as its modifier',
-        overlay?.kind === 'preview' && overlay.keys === 'Ctrl+T' && overlay.text.includes('Ctrl+T'), JSON.stringify(overlay));
+        overlay?.kind === 'preview' && overlay.keys === 'Ctrl+T' && overlay.preview.text.includes('Ctrl+T'), JSON.stringify(overlay));
     host.key({...press, key: 'ArrowLeft'}, where);
     check('← goes back to the list of tutorials', JSON.parse(host.view()).overlay?.kind === 'help');
     host.closeOverlay();
@@ -117,6 +117,11 @@ const run = async () => {
     const forFile = JSON.parse(host.view()).overlay.choices.map(c => c.label);
     check('Ctrl+K on a file offers neither the original text nor the editor',
         forFile[0] === 'Paste' && !forFile.includes('Edit') && !forFile.includes('Paste original'), JSON.stringify(forFile));
+    host.closeOverlay();
+    host.key({...press, key: 'y', meta: true}, where);
+    const preview = JSON.parse(host.view()).overlay?.preview;
+    check('Ctrl+Y shows a file by its name and folder', preview?.type === 'file' &&
+        preview.files[0].name === 'report.pdf' && preview.files[0].folder === '/home/me', JSON.stringify(preview));
     host.closeOverlay();
     host.key({...press, key: 'ArrowDown'}, where);
     host.openActions();
