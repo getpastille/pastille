@@ -173,13 +173,14 @@ if [[ "${BENCH:-}" == 1 ]]; then
             })()" | tr -d "'\"")"
             echo "# bench $1 copies, typed \"$query\": $result"
         done
-        ev "$STATE._palette.close(); true" >/dev/null
+        ev "$STATE._palette.close(); true" >/dev/null || { fail 'the palette did not close' "$(tail -5 "$LOG")"; exit 1; }
     }
     typing 1000
     # Copies arrive one by one into a history of 1,000 at most (core/src/model.js): 10,000, as the
     # Mac's budget test loads them, come from a saved history. The store's class reads this one
     # instead of the disk, and saves nothing, while the extension starts again.
-    ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000; i++) items.push({id: 'b' + i, kind: 'text', hash: 'h' + i, createdAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}, text: 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'}); const json = JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]}); const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {}; $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null
+    ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000; i++) items.push({id: 'b' + i, kind: 'text', hash: 'h' + i, createdAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}, text: 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'}); const json = JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]}); const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {}; $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null ||
+        { fail 'the extension did not start again on 10,000 copies' "$(tail -5 "$LOG")"; exit 1; }
     until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600 ||
         { fail 'the history of 10,000 copies did not load' "$(grep 'pastille:' "$LOG" | tail -5)"; exit 1; }
     typing 10000
