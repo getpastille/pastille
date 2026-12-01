@@ -26,9 +26,9 @@ private func demoHistory(in dir: URL) throws {
     let terminal = ("Terminal", "com.apple.Terminal"), notes = ("Notes", "com.apple.Notes")
     let items: [[String: Any]] = [
         copy("rebase", "code", "git rebase -i HEAD~3", ago: 0.2, app: terminal),
-        copy("pr", "link", "https://github.com/perloudo/pastille/pull/14", ago: 2, app: safari,
+        copy("pr", "link", "https://github.com/getpastille/pastille/pull/14", ago: 2, app: safari,
              extra: ["source": ["title": "Favorites keep at hand what you paste again and again",
-                                "url": "https://github.com/perloudo/pastille/pull/14"]]),
+                                "url": "https://github.com/getpastille/pastille/pull/14"]]),
         copy("accent", "text", "#4F46E5", ago: 6, app: figma),
         copy("reply", "text", "Thanks, I'll get back to you tomorrow with the numbers.", ago: 9, app: mail,
              extra: ["uses": 3, "usedAt": now - 9 * min]),
@@ -40,18 +40,27 @@ private func demoHistory(in dir: URL) throws {
     let favorites: [[String: Any]] = [
         ["id": "f-address", "kind": "text", "text": "12 rue des Lilas, 69003 Lyon", "hash": "f-address", "createdAt": now - 9e8],
         ["id": "f-mail", "kind": "text", "text": "hello@studio-nord.fr", "hash": "f-mail", "createdAt": now - 9e8],
-        ["id": "f-sign", "kind": "text", "text": "Best,\nLouis", "hash": "f-sign", "createdAt": now - 9e8],
+        ["id": "f-sign", "kind": "text", "text": "Best,\nThe Studio Nord team", "hash": "f-sign", "createdAt": now - 9e8],
     ]
     let state: [String: Any] = ["items": items, "boards": [["id": "favoris", "name": "Favoris", "items": favorites]]]
     try JSONSerialization.data(withJSONObject: state).write(to: dir.appendingPathComponent("state.json"))
     try Data(#"{"lang": "en"}"#.utf8).write(to: dir.appendingPathComponent("settings.json"))
 }
 
-/// The palette's content as a PNG, drawn in memory.
+/// Pixels per point of the pictures: 4 draws the palette at 1440 × 1920, enough for a 4K frame.
+private let shotScale = 4.0
+
+/// The palette's content as a PNG, drawn in memory at `shotScale`, whatever the screen's own scale.
 @MainActor private func write(_ palette: Palette, to name: String) throws {
     palette.debugRender()
-    guard let view = palette.panel.contentView,
-          let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw ShotError.noView }
+    guard let view = palette.panel.contentView else { throw ShotError.noView }
+    let size = view.bounds.size
+    guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(size.width * shotScale), pixelsHigh: Int(size.height * shotScale),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ) else { throw ShotError.noImage }
+    rep.size = size
     view.cacheDisplay(in: view.bounds, to: rep)
     guard let png = rep.representation(using: .png, properties: [:]) else { throw ShotError.noImage }
     try png.write(to: URL(fileURLWithPath: shotsDir).appendingPathComponent("\(name).png"))

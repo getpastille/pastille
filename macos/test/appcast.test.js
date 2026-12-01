@@ -36,7 +36,7 @@ test('the feed points at the release .dmg, signed', {skip}, () => {
     assert.match(xml, /<sparkle:version>9\.8\.7<\/sparkle:version>/);
     assert.match(xml, /<sparkle:shortVersionString>9\.8\.7<\/sparkle:shortVersionString>/);
     assert.match(xml, /<sparkle:minimumSystemVersion>12\.0<\/sparkle:minimumSystemVersion>/);
-    assert.match(xml, /url="https:\/\/github\.com\/perloudo\/pastille\/releases\/download\/v9\.8\.7\/Pastille_9\.8\.7_universal\.dmg"/);
+    assert.match(xml, /url="https:\/\/github\.com\/getpastille\/pastille\/releases\/download\/v9\.8\.7\/Pastille_9\.8\.7_universal\.dmg"/);
     assert.match(xml, new RegExp(`length="${readFileSync(dmg).length}"`));
     const signature = xml.match(/sparkle:edSignature="([^"]+)"/)?.[1];
     assert.ok(signature, 'no signature in the feed');

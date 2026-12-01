@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/perloudo/pastille/releases/latest"><img src="https://img.shields.io/github/v/release/perloudo/pastille?label=download&color=4f46e5" alt="Latest release"></a>
+  <a href="https://github.com/getpastille/pastille/releases/latest"><img src="https://img.shields.io/github/v/release/getpastille/pastille?label=download&color=4f46e5" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-12%2B-lightgrey" alt="macOS 12 or later">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
@@ -201,7 +201,7 @@ wrong, please open an issue.
 ## Install
 
 Download `Pastille_<version>_universal.dmg` from the
-[latest release](https://github.com/perloudo/pastille/releases/latest) (Apple silicon and Intel,
+[latest release](https://github.com/getpastille/pastille/releases/latest) (Apple silicon and Intel,
 macOS 12 or later), open it and drag Pastille to Applications.
 It lives in the menu bar, as a small badge: a clip holding a round pastille.
 
@@ -223,7 +223,7 @@ On Linux, Pastille is a GNOME Shell extension (GNOME 46 or later: Ubuntu 24.04 a
 
 ```bash
 sudo apt install tesseract-ocr tesseract-ocr-fra   # optional: lets search read images
-git clone https://github.com/perloudo/pastille && cd pastille
+git clone https://github.com/getpastille/pastille && cd pastille
 scripts/install-linux.sh             # scripts/install-linux.sh --uninstall removes it
 ```
 
@@ -242,7 +242,7 @@ removed by the script; its history, settings and key carry over.
 With Node.js 22 and the Xcode command line tools:
 
 ```bash
-git clone https://github.com/perloudo/pastille && cd pastille
+git clone https://github.com/getpastille/pastille && cd pastille
 npm ci
 APPLE_SIGNING_IDENTITY="<your code-signing identity>" macos/scripts/install.sh
 ```
@@ -401,5 +401,5 @@ scripts/readme-media.sh  # redraws docs/media from the real palette, in memory, 
 MIT, see [LICENSE](LICENSE).
 
 <p align="center">
-  <a href="https://github.com/perloudo/pastille/releases/latest"><strong>Download Pastille for macOS</strong></a>
+  <a href="https://github.com/getpastille/pastille/releases/latest"><strong>Download Pastille for macOS</strong></a>
 </p>
