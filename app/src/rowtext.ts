@@ -47,11 +47,40 @@ function longTitle(item: Item): string | null {
     return needsTitle(item) ? reading(item).title : null;
 }
 
+/** Whether a UTF-16 unit is a space as `\s` means it in a JavaScript pattern. */
+function isSpace(c: number): boolean {
+    return c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a)
+        || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;
+}
+
+/**
+ * `text.replace(/\s+/g, ' ').trim().slice(0, max)`, reading only as far as it needs: a long copy's
+ * row shows its first characters, and collapsing the whole copy at every key went for nothing.
+ */
+export function collapsedStart(text: string, max: number): string {
+    let out = '';
+    let pendingSpace = false;
+    for (let i = 0; i < text.length && out.length < max; i++) {
+        const c = text.charCodeAt(i);
+        if (isSpace(c)) {
+            pendingSpace = out.length > 0;
+            continue;
+        }
+        if (pendingSpace) {
+            out += ' ';
+            pendingSpace = false;
+            if (out.length >= max) break;
+        }
+        out += text[i];
+    }
+    return out;
+}
+
 export function rowTitle(item: Item, s: RowSettings, w: Words): string {
     if (isHidden(item, s)) return maskSecret(item.text);
     if (item.kind === 'image') return imageTitle(item.ocrText) ?? w('kind.image');
     if (item.kind === 'file') return recognize(item).fileNames?.join(', ') || item.text;
-    return longTitle(item) ?? item.text.replace(/\s+/g, ' ').trim().slice(0, 240);
+    return longTitle(item) ?? collapsedStart(item.text, 240);
 }
 
 export function rowDetail(item: Item, s: RowSettings, w: Words, now = Date.now()): string {
