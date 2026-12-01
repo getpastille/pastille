@@ -16,13 +16,21 @@ function expired(item, now, hideSecrets) {
     return looksSecret(item.text) && item.createdAt < now - SECRET_TTL_MS;
 }
 
+/** The copy without the earlier copies made before `oldest`; the same copy when none was. */
+function withoutOlderOrigins(item, oldest) {
+    const origins = item.origins?.filter(origin => origin.copiedAt >= oldest);
+    return origins && origins.length < item.origins.length ? {...item, origins} : item;
+}
+
 /**
  * @param {{items: object[]}} state
  * @param {{now: number, keepDays: number, hideSecrets: boolean}} rules keepDays 0 keeps everything
  */
 export function prune(state, {now, keepDays, hideSecrets}) {
     const oldest = keepDays > 0 ? now - keepDays * DAY_MS : -Infinity;
-    const items = state.items.filter(item => item.starred ||
-        (item.createdAt >= oldest && !expired(item, now, hideSecrets)));
-    return items.length === state.items.length ? state : {...state, items};
+    const items = state.items
+        .filter(item => item.starred || (item.createdAt >= oldest && !expired(item, now, hideSecrets)))
+        .map(item => withoutOlderOrigins(item, oldest));
+    const same = items.length === state.items.length && items.every((item, i) => item === state.items[i]);
+    return same ? state : {...state, items};
 }

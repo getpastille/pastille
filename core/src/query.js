@@ -91,10 +91,21 @@ export function parseQuery(text, now = Date.now()) {
     return {...q, words: words.join(' ').trim()};
 }
 
-function fromApp(item, app) {
-    const name = normalize(item.app?.name ?? '').replace(/\s+/g, '');
-    const bundle = (item.app?.bundle ?? '').toLowerCase();
+function sameApp(sourceApp, app) {
+    const name = normalize(sourceApp?.name ?? '').replace(/\s+/g, '');
+    const bundle = (sourceApp?.bundle ?? '').toLowerCase();
     return name.includes(app) || bundle.endsWith(`.${app}`) || bundle === app;
+}
+
+/** Whether the copy was made in `app`, this time or an earlier one. */
+function fromApp(item, app) {
+    return sameApp(item.app, app) || (item.origins ?? []).some(origin => sameApp(origin.app, app));
+}
+
+/** Whether the copy was made between `from` and `to`, this time or an earlier one. */
+function copiedBetween(item, from, to) {
+    const within = at => at >= from && at < to;
+    return within(item.createdAt) || (item.origins ?? []).some(origin => within(origin.copiedAt));
 }
 
 function ofKind(item, kind) {
@@ -105,7 +116,7 @@ function ofKind(item, kind) {
 export function matchesQuery(item, q) {
     return (!q.app || fromApp(item, q.app)) &&
         (!q.kind || ofKind(item, q.kind)) &&
-        (q.from === null || (item.createdAt >= q.from && item.createdAt < q.to));
+        (q.from === null || copiedBetween(item, q.from, q.to));
 }
 
 // The last search of each list, so that drawing the same query again (each key draws more than
