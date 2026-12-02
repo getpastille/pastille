@@ -114,6 +114,21 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         }
     }
 
+    /// For tests: the rows in sight now, and for each whether it is drawn complete (a cell, and an image
+    /// row with its thumbnail), with the pixels of that thumbnail.
+    var debugRowsInSight: [(complete: Bool, thumbnailPixels: Int?)] {
+        let visible = table.rows(in: table.visibleRect)
+        return (visible.location..<visible.location + visible.length).map { index in
+            guard let view = table.view(atColumn: 0, row: index, makeIfNecessary: false) else { return (false, nil) }
+            guard case .item(let item)? = row(index), item.imagePath != nil, let cell = view as? ItemCell else { return (true, nil) }
+            let pixels = cell.debugThumbnailPixels
+            return (pixels != nil, pixels)
+        }
+    }
+
+    /// The height of the whole list, for tests that scroll it to its end.
+    var debugContentHeight: CGFloat { table.frame.height }
+
     /// The cells on screen now, for tests.
     var debugCells: [NSView] {
         (0..<table.numberOfRows).compactMap { table.view(atColumn: 0, row: $0, makeIfNecessary: false) }

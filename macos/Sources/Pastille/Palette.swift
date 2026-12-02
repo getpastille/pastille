@@ -67,6 +67,8 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     var debugChosenAction: Int? { overlay.drawnChoice }
     func debugRender() { render() }
     var debugCells: [NSView] { list.debugCells }
+    var debugRowsInSight: [(complete: Bool, thumbnailPixels: Int?)] { list.debugRowsInSight }
+    var debugListHeight: CGFloat { list.debugContentHeight }
     /// Lays out and draws the whole window, as AppKit does before a frame reaches the screen.
     func debugDisplay() {
         debugLayout()

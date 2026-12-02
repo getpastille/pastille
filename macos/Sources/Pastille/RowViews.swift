@@ -55,6 +55,13 @@ final class ItemCell: NSTableCellView {
     private let number = NSTextField(labelWithString: "")
     private let dot = NSView()
 
+    /// For the tests: the pixels of the thumbnail drawn on its longer side, nil when the row shows its
+    /// kind's symbol instead.
+    var debugThumbnailPixels: Int? {
+        guard glyph.imageScaling == .scaleProportionallyUpOrDown, let rep = glyph.image?.representations.first else { return nil }
+        return max(rep.pixelsWide, rep.pixelsHigh)
+    }
+
     init() {
         super.init(frame: .zero)
         wantsLayer = true
