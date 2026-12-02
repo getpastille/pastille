@@ -202,6 +202,21 @@ async function everyPastePathCloses() {
     await copy({kind: 'text', text: 'path end', hash: 'h-pend', copiedAt: Date.now()});
 }
 
+/** The images an opening shows first, for the extension to have them ready while closed (TASK-3). */
+async function openingImages() {
+    const now = Date.now();
+    await copy({kind: 'image', text: '', imagePath: '/images/old.png', hash: 'h-old-image', copiedAt: now - 3},
+        {kind: 'file', text: 'shot.png', files: ['/home/me/shot.png'], hash: 'h-shot', copiedAt: now - 2},
+        {kind: 'text', text: 'a note', hash: 'h-note-images', copiedAt: now - 1},
+        {kind: 'image', text: '', imagePath: '/images/new.png', hash: 'h-new-image', copiedAt: now});
+    host.setQuery('a note');
+    const shown = JSON.parse(host.openingImages(3));
+    check('the images of the first rows of an opening, whatever is typed now', shown.join() === '/images/new.png,/home/me/shot.png',
+        JSON.stringify(shown));
+    check('only as many rows as asked', JSON.parse(host.openingImages(1)).join() === '/images/new.png');
+    host.setQuery('');
+}
+
 /**
  * The palette's lock, as the engine runs it in GJS. GNOME itself does not offer the lock yet (its
  * backend has no way to authenticate, TASK-47): this fake one says yes or no as the Mac's does.
@@ -251,6 +266,7 @@ const run = async () => {
     await secretsMasked();
     await copySeveral();
     await everyPastePathCloses();
+    await openingImages();
     await lockedPalette();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };

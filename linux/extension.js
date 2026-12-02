@@ -22,6 +22,7 @@ import {Ocr} from './lib/ocr.js';
 import {Paster} from './lib/paste.js';
 import {PasteKey} from './lib/pastekey.js';
 import {makeSandbox} from './lib/sandbox.js';
+import {rowThumbnail} from './lib/png.js';
 import {Sealer} from './lib/seal.js';
 import {accelerator} from './lib/settings.js';
 import {Store, dataDir} from './lib/store.js';
@@ -36,6 +37,12 @@ const SHORTCUT_KEY = 'open-shortcut';
 const MAX_THUMBNAILS = 120;
 /** An image copied as a file is shown where it lies, up to this size. */
 const MAX_IMAGE_FILE = 40 * 1024 * 1024;
+/** The rows an opening shows (the palette's 480 px of 40 px rows), whose images a closed palette keeps ready. */
+const OPENING_ROWS = 12;
+/** Those images as rows draw them: 28 px, twice for a screen at 2×. */
+const ROW_THUMBNAIL_PX = 56;
+/** How long the copies settle (a burst, the history loading) before the images are made ready. */
+const PRELOAD_DELAY_MS = 500;
 
 const log = (level, message) => {
     const line = `pastille: ${message}`;
@@ -70,6 +77,8 @@ export default class PastilleExtension extends Extension {
 
         this._thumbnails = new Map();
         this._loading = new Set();
+        /** Small thumbnails of the images an opening shows first, kept while the palette is closed. */
+        this._ready = new Map();
         this._settings = this.getSettings();
         const store = new Store(dataDir(), new Sealer(key), log);
         this._paster = new Paster(log);
@@ -94,6 +103,8 @@ export default class PastilleExtension extends Extension {
                 openUri,
                 openApp,
                 applyShortcut: accel => this._applyShortcut(accel),
+                // The history is loaded: the images of the first opening can be made ready.
+                ready: () => this._schedulePreload(),
             },
         });
         await this._backend.load();
@@ -120,6 +131,7 @@ export default class PastilleExtension extends Extension {
         // has stayed closed a moment (a quick reopening keeps them): it costs only the history while it sleeps.
         this._palette.connect('closed', () => {
             this._thumbnails.clear();
+            this._schedulePreload();
             this._cancelRelief();
             this._reliefId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT_IDLE, RELIEF_SECONDS, () => {
                 this._reliefId = 0;
@@ -173,6 +185,30 @@ export default class PastilleExtension extends Extension {
         log('info', `started${key ? '' : ' (no keyring: the history is not encrypted)'}`);
     }
 
+    /** Makes the images of an opening's first rows ready, once the copies settle, while the palette is closed. */
+    _schedulePreload() {
+        if (this._preloadId) GLib.source_remove(this._preloadId);
+        this._preloadId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, PRELOAD_DELAY_MS, () => {
+            this._preloadId = 0;
+            this._preload().catch(e => log('warn', `images not made ready: ${e.message}`));
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    async _preload() {
+        if (!this._host || this._palette?.isOpen) return;
+        const paths = JSON.parse(this._host.openingImages(OPENING_ROWS));
+        const wanted = new Set(paths);
+        for (const path of this._ready.keys()) if (!wanted.has(path)) this._ready.delete(path);
+        for (const path of paths) {
+            if (this._ready.has(path)) continue;
+            const png = await this._readImage(path).catch(() => null);
+            const small = png && await rowThumbnail(png, ROW_THUMBNAIL_PX);
+            // The palette may have gone, or the history moved on, while the image was read.
+            if (small && this._ready && wanted.has(path)) this._ready.set(path, Gio.BytesIcon.new(new GLib.Bytes(small)));
+        }
+    }
+
     _cancelRelief() {
         if (this._reliefId) GLib.source_remove(this._reliefId);
         this._reliefId = 0;
@@ -180,6 +216,9 @@ export default class PastilleExtension extends Extension {
 
     _stop() {
         this._cancelRelief();
+        if (this._preloadId) GLib.source_remove(this._preloadId);
+        this._preloadId = 0;
+        this._ready = null;
         this._bus?.destroy();
         this._bus = null;
         this._clipboard?.stop();
@@ -210,6 +249,8 @@ export default class PastilleExtension extends Extension {
         } catch (e) {
             log('error', `event ${name}: ${e?.stack ?? e}`);
         }
+        // A copy made while the palette is closed may be one of the first rows of the next opening.
+        if (name === 'clips' && !this._palette?.isOpen) this._schedulePreload();
     }
 
     _applyShortcut(accel) {
@@ -257,9 +298,12 @@ export default class PastilleExtension extends Extension {
 
     /** An image of the history, or one copied as a file, as an icon; null while it is read. Its size is kept
      * beside it, from its header, for the preview. */
-    _thumbnail(path, _size) {
+    _thumbnail(path, size) {
         const cached = this._thumbnails.get(path);
         if (cached) return cached.icon;
+        // A row (with a size) draws the small one kept ready at once; the preview needs the image itself.
+        const ready = size ? this._ready?.get(path) : null;
+        if (ready) return ready;
         if (this._loading.has(path)) return null;
         this._loading.add(path);
         this._readImage(path)

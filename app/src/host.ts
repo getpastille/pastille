@@ -12,7 +12,8 @@ import {start} from './startup';
 import type {Tab} from './types';
 import {forgetSearches} from '@pastille/core/query';
 
-import {forgetEntries} from './entries';
+import {forgetEntries, openingItems} from './entries';
+import {shownImage} from './images';
 import {rows, type RowWindow} from './rowlist';
 import {viewModel} from './viewmodel';
 
@@ -65,6 +66,16 @@ export const host = {
     forgetSearches(): void {
         forgetSearches();
         forgetEntries();
+    },
+
+    /**
+     * The images of the first `count` rows an opening shows (History, nothing typed), whatever the
+     * palette shows now: the native side keeps them ready while it is closed, so that it opens with
+     * its thumbnails drawn. None while it is locked.
+     */
+    openingImages(count: number): string {
+        if (p.v.locked || !Number.isInteger(count) || count <= 0) return '[]';
+        return JSON.stringify(openingItems(p.store.state.items, count).map(shownImage).filter(Boolean));
     },
 
     /** Rows `from` to `from + count` of the list as it was last computed, for a list being scrolled. */

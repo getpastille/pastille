@@ -5,7 +5,7 @@ import {command, cycle, type Context, type Press} from '../src/keys.ts';
 import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from '../src/selection.ts';
 import {TIPS, isLang, plural, words} from '../src/i18n.ts';
 import {DEFAULT_SETTINGS, allowApp, excludeApp, isPaused, median, normalizeSettings, pauseEnd} from '../src/settings.ts';
-import {SUGGEST_AFTER, flatten, historySections, itemsOf, worthFavouriting} from '../src/entries.ts';
+import {SUGGEST_AFTER, flatten, historySections, itemsOf, openingItems, worthFavouriting} from '../src/entries.ts';
 import {imageTitle} from '../src/titles.ts';
 import {IS_MAC} from '../src/platform.ts';
 
@@ -256,4 +256,15 @@ test('keys: a Space typed in a search, a filter, the editor or with a modifier s
     assert.equal(command(press(' ', {ctrl: true}), ctx()), null, 'the input source switch');
     assert.equal(command(press(' ', {alt: true}), ctx()), null);
     assert.equal(command(cmd(' '), ctx()), null);
+});
+
+test('entries: the copies an opening shows first are the history\'s first rows, in their order (TASK-3)', () => {
+    const now = new Date(2026, 11, 2, 12).getTime();
+    const day = 24 * 3600_000;
+    // Out of order on purpose: a copy pasted again moves up, its day stays.
+    const items = [3 * day, 0, day, 2 * day, 1000, day + 5, 10 * day].map((ago, i) =>
+        ({id: `c${i}`, kind: 'text' as const, text: `c${i}`, hash: `h${i}`, createdAt: now - ago}));
+    const listed = flatten(historySections(items, {text: '', now})).flatMap(itemsOf).map(i => i.id);
+    for (const count of [0, 1, 3, 5, 7, 20])
+        assert.deepEqual(openingItems(items, count, now).map(i => i.id), listed.slice(0, count), `${count} rows`);
 });

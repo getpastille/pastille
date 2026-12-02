@@ -455,6 +455,11 @@ if until_true "$STATE._palette._overlay._body.get_first_child().icon_size === Ma
 then ok 'the image is shown no larger than the sheet'; else fail 'the image is not at its size' "$(ev "$STATE._palette._overlay._body.get_first_child().icon_size + ''" || true)"; fi
 press Escape
 press Escape
+# Closed, the palette keeps a small thumbnail of the images its next opening shows first, ready to draw (TASK-3).
+READY_BYTES="[...$STATE._ready.values()].reduce((n, icon) => n + icon.get_bytes().get_size(), 0)"
+if until_true "!$STATE._palette.isOpen && $STATE._ready.has($VIEW.rows.find(r => r.kind === 'image').imagePath)" 50
+then ok "closed, it keeps the first image's thumbnail ready, $(ev "$READY_BYTES" | tr -d '"') bytes"
+else fail 'no thumbnail kept ready' "$(ev "$STATE._ready.size + ''" || true)"; fi
 # Code copied: the preview colours it.
 ev "global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('const total = 42; return total;')))); true" >/dev/null
 until_true "$VIEW.rows.some(r => r.type === 'item' && r.kind === 'code')" 50 || fail 'the code was not recorded'

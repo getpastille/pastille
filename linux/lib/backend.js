@@ -152,7 +152,9 @@ export class Backend {
         // The lock is the Mac's for now (Touch ID or the password): GNOME offers no setting for it,
         // so the palette never asks. Which GNOME mechanism to use is still to be chosen (TASK-47).
         case 'authenticate': throw new Error('authenticate: no lock on GNOME yet');
-        case 'ready': return null;
+        case 'ready':
+            this.platform.ready?.();
+            return null;
         default:
             throw new Error(`unknown command ${command}`);
         }

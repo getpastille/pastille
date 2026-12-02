@@ -20,7 +20,7 @@ const {Store} = await load('lib/store.js');
 const {expand} = await load('lib/compress.js');
 const {Backend, pasteContent, queueProgress} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
-const {compactPng} = await load('lib/png.js');
+const {compactPng, rowThumbnail} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
 const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 const P = await load('ui/preview.js');
@@ -604,6 +604,26 @@ function pngPixels(png) {
     }
     return out;
 }
+
+/** A smooth image of any size, quick to make and to encode. */
+function gradientPng(width, height) {
+    const bytes = new Uint8Array(width * height * 3);
+    for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) bytes.set([x % 256, y % 256, 128], (y * width + x) * 3);
+    const pixbuf = GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(bytes), GdkPixbuf.Colorspace.RGB, false, 8, width, height, width * 3);
+    return pixbuf.save_to_bufferv('png', [], [])[1];
+}
+
+test('images: the thumbnail kept ready for a row is a few kilobytes, whatever the image (TASK-3)', async () => {
+    const shot = gradientPng(3024, 1964);
+    const small = await rowThumbnail(shot, 56);
+    const size = P.pngSize(small);
+    ok(size.width === 56 && size.height === 36, JSON.stringify(size));
+    ok(small.length < 16 * 1024, `${small.length} bytes for a ${shot.length}-byte screenshot`);
+    const icon = gradientPng(40, 30);
+    eq(await rowThumbnail(icon, 56) === icon, true, 'an image already small is kept as it is');
+    eq(await rowThumbnail(new Uint8Array([1, 2, 3]), 56), null, 'unreadable');
+});
 
 test('images: an opaque image is kept without its alpha channel and loses no pixel', async () => {
     const rgba = noisePng(255);
