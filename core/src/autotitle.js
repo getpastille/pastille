@@ -61,11 +61,13 @@ const ERROR_LINE = /^(?:[\w.$]+\.)?\w*(?:Error|Exception)\b(?::.*)?$/;
 // Java names the thread before the exception: "Exception in thread "main" java.lang.…Exception: …".
 const JAVA_THREAD = /^Exception in thread "[^"]*"\s+/;
 
+const TRACE_LINE = /^Traceback\b|^\s*at\s+\S+\s*\(|^Exception in thread|^\w*(?:Error|Exception)\b/;
+
 function error(text) {
-    const all = lines(text).map(l => l.replace(JAVA_THREAD, ''));
-    if (!all.some(l => /^Traceback\b|^\s*at\s+\S+\s*\(|^\w*(?:Error|Exception)\b/.test(l)) && !JAVA_THREAD.test(text.trim()))
+    const all = lines(text);
+    if (!all.some(l => TRACE_LINE.test(l)))
         return null;
-    const found = all.filter(l => ERROR_LINE.test(l));
+    const found = all.map(l => l.replace(JAVA_THREAD, '')).filter(l => ERROR_LINE.test(l));
     return found.length ? found[found.length - 1] : null;
 }
 
