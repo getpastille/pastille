@@ -447,7 +447,12 @@ else fail 'the screenshot kept its alpha channel' "$kept"; fi
 
 press Control_L p
 until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open'
-if until_true "$STATE._thumbnails.size > 0" 30; then ok 'its thumbnail is drawn'; else fail 'no thumbnail'; fi
+if until_true "$STATE._thumbnails.rows.size > 0" 30; then ok 'its thumbnail is drawn'; else fail 'no thumbnail'; fi
+# A row draws a small image, never the image itself (TASK-7).
+ROW_PX="Math.max(...[...$STATE._thumbnails.rows.values()].map(icon => { const v = new DataView(icon.get_bytes().toArray().buffer); return Math.max(v.getUint32(16), v.getUint32(20)); }))"
+row_px="$(ev "$ROW_PX + ''" | tr -d '"')"
+if [[ "$row_px" =~ ^[0-9]+$ && "$row_px" -le "$(node -p "require('./benchmarks/budgets.json').rowThumbnailPixels")" ]]
+then ok "its row draws the image at $row_px px"; else fail 'a row draws the image itself' "$row_px"; fi
 press Control_L y
 if until_true "$STATE._palette._overlay.kind === 'preview' && $STATE._palette._overlay._body.get_first_child() instanceof imports.gi.St.Icon" 30
 then ok 'Ctrl+Y shows the image'; shot image-preview; else fail 'the image preview is missing'; fi
@@ -456,10 +461,10 @@ then ok 'the image is shown no larger than the sheet'; else fail 'the image is n
 press Escape
 press Escape
 # Closed, the palette keeps a small thumbnail of the images its next opening shows first, ready to draw (TASK-3).
-READY_BYTES="[...$STATE._ready.values()].reduce((n, icon) => n + icon.get_bytes().get_size(), 0)"
-if until_true "!$STATE._palette.isOpen && $STATE._ready.has($VIEW.rows.find(r => r.kind === 'image').imagePath)" 50
+READY_BYTES="$STATE._thumbnails.heldBytes"
+if until_true "!$STATE._palette.isOpen && $STATE._thumbnails.ready.has($VIEW.rows.find(r => r.kind === 'image').imagePath) && $STATE._thumbnails.rows.has($VIEW.rows.find(r => r.kind === 'image').imagePath)" 50
 then ok "closed, it keeps the first image's thumbnail ready, $(ev "$READY_BYTES" | tr -d '"') bytes"
-else fail 'no thumbnail kept ready' "$(ev "$STATE._ready.size + ''" || true)"; fi
+else fail 'no thumbnail kept ready' "$(ev "$STATE._thumbnails.rows.size + ''" || true)"; fi
 # Code copied: the preview colours it.
 ev "global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('const total = 42; return total;')))); true" >/dev/null
 until_true "$VIEW.rows.some(r => r.type === 'item' && r.kind === 'code')" 50 || fail 'the code was not recorded'
@@ -488,7 +493,7 @@ TIME_20MP="(async () => {
         {typingElsewhere: false, queryTextSelected: false, queryAllSelected: false});
     const runs = [];
     for (let i = 0; i < 7; i++) {
-        S._thumbnails.clear();
+        S._thumbnails.images.clear();
         const t0 = GLib.get_monotonic_time();
         key('y');
         for (let n = 0; n < 5000; n++) {

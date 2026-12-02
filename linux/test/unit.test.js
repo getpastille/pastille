@@ -625,6 +625,53 @@ test('images: the thumbnail kept ready for a row is a few kilobytes, whatever th
     eq(await rowThumbnail(new Uint8Array([1, 2, 3]), 56), null, 'unreadable');
 });
 
+// Scrolling the rows of 10,000 copies, a screenshot every 15 (TASK-7), a page of 12 rows at a time: each
+// row draws its image at row size (budgets.json, rowThumbnailPixels), the thumbnails scrolled past do not
+// pile up (scrollMemoryGrowthMB), the preview still shows the image itself, and a closed palette keeps
+// only what its next opening shows first.
+test('images: scrolling 10,000 copies draws each image at row size and keeps few of them (TASK-7)', async () => {
+    const {Thumbnails} = await load('lib/thumbnails.js');
+    const budgets = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(`${repo}/benchmarks/budgets.json`)[1]));
+    const shot = gradientPng(1440, 900);
+    let redraws = 0;
+    const thumbnails = new Thumbnails({read: async () => shot, changed: () => redraws++, log: () => {}});
+    const images = Array.from({length: Math.ceil(10_000 / 15)}, (_, i) => `/images/img${i * 15}.png`);
+    const pixelsOf = icon => { const size = P.pngSize(icon.get_bytes().toArray()); return Math.max(size.width, size.height); };
+    let largest = 0;
+    let settled = -1;
+    let held = 0;
+    for (let first = 0; first < 10_000; first += 12) {
+        const inSight = images.filter((_, i) => i * 15 >= first && i * 15 < first + 12);
+        for (const path of inSight) thumbnails.row(path);
+        await thumbnails.loaded();
+        for (const path of inSight) {
+            const icon = thumbnails.row(path);
+            ok(icon, `the row of ${path} has no image once read`);
+            largest = Math.max(largest, pixelsOf(icon));
+        }
+        if (settled < 0 && first >= 1000) settled = thumbnails.heldBytes;
+        held = Math.max(held, thumbnails.heldBytes);
+    }
+    const grown = (held - settled) / 1024 / 1024;
+    print(`# scroll: largest row image ${largest} px, at most ${(held / 1024).toFixed(0)} KB held, ${grown.toFixed(2)} MB added after the first tenth`);
+    ok(largest <= budgets.rowThumbnailPixels, `a row draws an image of ${largest} px`);
+    ok(grown <= budgets.scrollMemoryGrowthMB, `scrolling added ${grown.toFixed(1)} MB after the first tenth`);
+    ok(redraws > 0, 'the rows are drawn again once their images are read');
+
+    // The preview needs the image itself.
+    ok(thumbnails.image(images[3]) === null, 'read first');
+    await thumbnails.loaded();
+    eq(P.pngSize(thumbnails.image(images[3]).get_bytes().toArray()), {width: 1440, height: 900});
+    eq(thumbnails.imageSize(images[3]), {width: 1440, height: 900});
+
+    // Closed, it keeps only the first rows' small images, and no image itself.
+    await thumbnails.keepReady(images.slice(0, 1));
+    thumbnails.release();
+    eq(thumbnails.image(images[3]), null, 'the preview image let go');
+    ok(thumbnails.row(images[0]), 'the first row is ready');
+    ok(thumbnails.heldBytes < 16 * 1024, `${thumbnails.heldBytes} bytes kept while closed`);
+});
+
 test('images: an opaque image is kept without its alpha channel and loses no pixel', async () => {
     const rgba = noisePng(255);
     const kept = await compactPng(rgba);

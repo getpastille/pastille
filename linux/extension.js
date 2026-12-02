@@ -4,7 +4,6 @@
 // happens, the paste key pressed in the app in front, a shortcut, an icon in the top bar, and
 // widgets to draw with. As the Mac app does with AppKit and JavaScriptCore.
 
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -22,25 +21,20 @@ import {Ocr} from './lib/ocr.js';
 import {Paster} from './lib/paste.js';
 import {PasteKey} from './lib/pastekey.js';
 import {makeSandbox} from './lib/sandbox.js';
-import {rowThumbnail} from './lib/png.js';
 import {Sealer} from './lib/seal.js';
 import {accelerator} from './lib/settings.js';
 import {Store, dataDir} from './lib/store.js';
+import {Thumbnails} from './lib/thumbnails.js';
 import {Indicator, menuWords, unsealedWords} from './ui/indicator.js';
 import {Palette} from './ui/palette.js';
-import {pngSize} from './ui/preview.js';
 
 /** How long a closed palette keeps its search texts, for a quick reopening. */
 const RELIEF_SECONDS = 3;
 const SHORTCUT_KEY = 'open-shortcut';
-/** Images shown at once at most; the rest are read again when shown. */
-const MAX_THUMBNAILS = 120;
 /** An image copied as a file is shown where it lies, up to this size. */
 const MAX_IMAGE_FILE = 40 * 1024 * 1024;
 /** The rows an opening shows (the palette's 480 px of 40 px rows), whose images a closed palette keeps ready. */
 const OPENING_ROWS = 12;
-/** Those images as rows draw them: 28 px, twice for a screen at 2×. */
-const ROW_THUMBNAIL_PX = 56;
 /** How long the copies settle (a burst, the history loading) before the images are made ready. */
 const PRELOAD_DELAY_MS = 500;
 
@@ -75,10 +69,11 @@ export default class PastilleExtension extends Extension {
         const key = await historyKey({log});
         if (stale()) return;
 
-        this._thumbnails = new Map();
-        this._loading = new Set();
-        /** Small thumbnails of the images an opening shows first, kept while the palette is closed. */
-        this._ready = new Map();
+        this._thumbnails = new Thumbnails({
+            read: path => this._readImage(path),
+            changed: () => this._palette?.setNeedsRender(),
+            log,
+        });
         this._settings = this.getSettings();
         const store = new Store(dataDir(), new Sealer(key), log);
         this._paster = new Paster(log);
@@ -122,15 +117,16 @@ export default class PastilleExtension extends Extension {
 
         this._palette = new Palette({
             host: this._host,
-            thumbnail: (path, size) => this._thumbnail(path, size),
-            imageSize: path => this._thumbnails.get(path)?.size ?? null,
+            // A row (with a size) draws a small image; the preview, the image itself.
+            thumbnail: (path, size) => (size ? this._thumbnails.row(path) : this._thumbnails.image(path)),
+            imageSize: path => this._thumbnails.imageSize(path),
             settingsHooks: this._settingsHooks(),
             log,
         });
         // A closed palette lets its images go at once, and its search texts, rows and widgets once it
         // has stayed closed a moment (a quick reopening keeps them): it costs only the history while it sleeps.
         this._palette.connect('closed', () => {
-            this._thumbnails.clear();
+            this._thumbnails.release();
             this._schedulePreload();
             this._cancelRelief();
             this._reliefId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT_IDLE, RELIEF_SECONDS, () => {
@@ -197,16 +193,9 @@ export default class PastilleExtension extends Extension {
 
     async _preload() {
         if (!this._host || this._palette?.isOpen) return;
-        const paths = JSON.parse(this._host.openingImages(OPENING_ROWS));
-        const wanted = new Set(paths);
-        for (const path of this._ready.keys()) if (!wanted.has(path)) this._ready.delete(path);
-        for (const path of paths) {
-            if (this._ready.has(path)) continue;
-            const png = await this._readImage(path).catch(() => null);
-            const small = png && await rowThumbnail(png, ROW_THUMBNAIL_PX);
-            // The palette may have gone, or the history moved on, while the image was read.
-            if (small && this._ready && wanted.has(path)) this._ready.set(path, Gio.BytesIcon.new(new GLib.Bytes(small)));
-        }
+        await this._thumbnails.keepReady(JSON.parse(this._host.openingImages(OPENING_ROWS)));
+        // The history may have moved on while the images were read: those no longer first go.
+        if (this._palette && !this._palette.isOpen) this._thumbnails.release();
     }
 
     _cancelRelief() {
@@ -218,7 +207,6 @@ export default class PastilleExtension extends Extension {
         this._cancelRelief();
         if (this._preloadId) GLib.source_remove(this._preloadId);
         this._preloadId = 0;
-        this._ready = null;
         this._bus?.destroy();
         this._bus = null;
         this._clipboard?.stop();
@@ -294,28 +282,6 @@ export default class PastilleExtension extends Extension {
                 })
                 .filter(Boolean),
         };
-    }
-
-    /** An image of the history, or one copied as a file, as an icon; null while it is read. Its size is kept
-     * beside it, from its header, for the preview. */
-    _thumbnail(path, size) {
-        const cached = this._thumbnails.get(path);
-        if (cached) return cached.icon;
-        // A row (with a size) draws the small one kept ready at once; the preview needs the image itself.
-        const ready = size ? this._ready?.get(path) : null;
-        if (ready) return ready;
-        if (this._loading.has(path)) return null;
-        this._loading.add(path);
-        this._readImage(path)
-            .then(png => {
-                if (!png || !this._thumbnails) return;
-                if (this._thumbnails.size >= MAX_THUMBNAILS) this._thumbnails.delete(this._thumbnails.keys().next().value);
-                this._thumbnails.set(path, {icon: Gio.BytesIcon.new(new GLib.Bytes(png)), size: pngSize(png)});
-                this._palette?.setNeedsRender();
-            })
-            .catch(e => log('warn', `image not shown: ${e.message}`))
-            .finally(() => this._loading?.delete(path));
-        return null;
     }
 
     async _readImage(path) {
