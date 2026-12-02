@@ -14,7 +14,12 @@ enum Style {
     static let radius: CGFloat = 12
     /// How an appearance shows the palette: dark or light, and whether Increase contrast is on.
     static func tone(_ appearance: NSAppearance) -> (dark: Bool, highContrast: Bool) {
-        let name = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+        tone(appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]))
+    }
+
+    /// The same from the name an appearance matches best. The high-contrast names come only from
+    /// bestMatch, while Increase contrast is on: no NSAppearance can be made with them.
+    static func tone(_ name: NSAppearance.Name?) -> (dark: Bool, highContrast: Bool) {
         let high = name == .accessibilityHighContrastAqua || name == .accessibilityHighContrastDarkAqua
         return (name == .darkAqua || name == .accessibilityHighContrastDarkAqua, high)
     }
@@ -33,16 +38,21 @@ enum Style {
         dark ? NSColor(white: 1, alpha: alpha) : NSColor(red: 0.11, green: 0.106, blue: 0.133, alpha: alpha)
     }
 
-    static let accent = dynamic { dark, high in
+    static func accentColor(dark: Bool, highContrast high: Bool) -> NSColor {
         dark ? NSColor(red: 0.545, green: 0.522, blue: 1, alpha: 1)
             : high ? NSColor(red: 0.216, green: 0.188, blue: 0.639, alpha: 1) : NSColor(red: 0.31, green: 0.275, blue: 0.898, alpha: 1)
     }
-    static let soft = dynamic { dark, high in ink(dark, high ? 0.18 : 0.06) }
-    static let marked = dynamic { dark, high in
+    static func softColor(dark: Bool, highContrast high: Bool) -> NSColor { ink(dark, high ? 0.18 : 0.06) }
+    static func markedColor(dark: Bool, highContrast high: Bool) -> NSColor {
         dark ? NSColor(red: 0.545, green: 0.522, blue: 1, alpha: high ? 0.32 : 0.17)
             : NSColor(red: 0.31, green: 0.275, blue: 0.898, alpha: high ? 0.24 : 0.11)
     }
-    static let line = dynamic { dark, high in ink(dark, high ? 0.55 : 0.09) }
+    static func lineColor(dark: Bool, highContrast high: Bool) -> NSColor { ink(dark, high ? 0.55 : 0.09) }
+
+    static let accent = dynamic(accentColor(dark:highContrast:))
+    static let soft = dynamic(softColor(dark:highContrast:))
+    static let marked = dynamic(markedColor(dark:highContrast:))
+    static let line = dynamic(lineColor(dark:highContrast:))
 
     static func symbol(for kind: String) -> String {
         switch kind {

@@ -5,20 +5,19 @@ import Testing
 // Dark mode and Increase contrast, followed while Pastille runs (TASK-23): the palette's own colours
 // are dynamic, and a layer is painted again in the appearance of its view.
 
-@MainActor private func alpha(_ color: NSColor, in name: NSAppearance.Name) throws -> CGFloat {
-    let appearance = try #require(NSAppearance(named: name))
-    var alpha: CGFloat = 0
-    appearance.performAsCurrentDrawingAppearance { alpha = color.cgColor.alpha }
-    return alpha
-}
-
 @MainActor @Test func increaseContrastDrawsThePalettesLinesAndFocusStronger() throws {
-    for color in [Style.line, Style.soft, Style.marked] {
-        #expect(try alpha(color, in: .accessibilityHighContrastAqua) > alpha(color, in: .aqua))
-        #expect(try alpha(color, in: .accessibilityHighContrastDarkAqua) > alpha(color, in: .darkAqua))
+    let shades: [(Bool, Bool) -> NSColor] = [Style.lineColor(dark:highContrast:), Style.softColor(dark:highContrast:), Style.markedColor(dark:highContrast:)]
+    for shade in shades {
+        for dark in [false, true] {
+            #expect(shade(dark, true).alphaComponent > shade(dark, false).alphaComponent)
+        }
     }
-    let dark = try #require(NSAppearance(named: .accessibilityHighContrastDarkAqua))
-    #expect(Style.tone(dark) == (dark: true, highContrast: true))
+    // The high-contrast names come from bestMatch while Increase contrast is on.
+    #expect(Style.tone(NSAppearance.Name.accessibilityHighContrastDarkAqua) == (dark: true, highContrast: true))
+    #expect(Style.tone(NSAppearance.Name.accessibilityHighContrastAqua) == (dark: false, highContrast: true))
+    #expect(Style.tone(NSAppearance.Name.darkAqua) == (dark: true, highContrast: false))
+    #expect(Style.tone(NSAppearance.Name.aqua) == (dark: false, highContrast: false))
+    #expect(try Style.tone(#require(NSAppearance(named: .darkAqua))) == (dark: true, highContrast: false))
 }
 
 @MainActor @Test func aLayerColourFollowsTheViewsAppearance() throws {
