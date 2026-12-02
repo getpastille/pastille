@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as M from '@pastille/core/model';
 
 import {historySections} from '../src/entries.ts';
+import {DEFAULT_SETTINGS, normalizeSettings} from '../src/settings.ts';
 import {words} from '../src/i18n.ts';
 import {rowDetail, sectionTitle} from '../src/rowtext.ts';
 import type {Item} from '../src/types';
@@ -36,4 +37,19 @@ test('pinning sets or clears the time on the copies, nothing else', () => {
     assert.equal(pinned.items[1].pinnedUntil, now + 1000);
     assert.equal(pinned.items[0], state.items[0]);
     assert.equal(M.pinFor(pinned, ['b'], null).items[1].pinnedUntil, undefined);
+});
+
+test('ranked by use, the history lists the copies pasted most first, the latest first among equals', () => {
+    const items = [copy('new'), copy('twice', {uses: 2}), copy('once', {uses: 1}), copy('often', {uses: 7, createdAt: now - 86_400_000 * 3})];
+    const ranked = historySections(items, {text: '', now}, [], {rankByUse: true});
+    assert.deepEqual(ranked.map(s => [s.key, s.entries.map(e => e.item.id)]), [['byUse', ['often', 'twice', 'once', 'new']]]);
+    assert.equal(sectionTitle(ranked[0], w), 'Most pasted first');
+    assert.deepEqual(historySections(items, {text: '', now}).map(s => s.key), ['today', 'older'], 'chronological by default');
+});
+
+test('ranking by use is a setting, off by default and off when unreadable', () => {
+    assert.equal(DEFAULT_SETTINGS.rankByUse, false);
+    assert.equal(normalizeSettings({}).rankByUse, false);
+    assert.equal(normalizeSettings({rankByUse: 'yes'}).rankByUse, false);
+    assert.equal(normalizeSettings({rankByUse: true}).rankByUse, true);
 });

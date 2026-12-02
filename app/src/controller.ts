@@ -127,10 +127,11 @@ export class Palette {
     refresh(): void {
         const {store, v} = this;
         // Dates (today, yesterday, a day filter) move on with the minute.
-        const key = [store.state, v.tab, v.query, store.activeBoardId, Math.floor(Date.now() / 60_000), v.locked];
+        const key = [store.state, v.tab, v.query, store.activeBoardId, Math.floor(Date.now() / 60_000), v.locked,
+            this.settings.rankByUse];
         if (key.some((part, i) => part !== this.listKey[i])) {
             this.sections = v.locked ? [] : v.tab === 'history'
-                ? historySections(store.state.items, {text: v.query}, store.favouriteItems)
+                ? historySections(store.state.items, {text: v.query}, store.favouriteItems, {rankByUse: this.settings.rankByUse})
                 : plainSection(store.activeItems, v.query);
             this.entries = flatten(this.sections);
             this.entryIds = null;

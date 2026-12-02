@@ -416,6 +416,27 @@ async function recentSearches() {
     palette.dispose();
 }
 
+/** With the setting on, the history lists the copies pasted most first; off by default. */
+async function rankedByUse() {
+    const now = Date.now();
+    const clips = () => [{kind: 'text', text: 'rare', hash: 'h-u1', copiedAt: now - 2000},
+        {kind: 'text', text: 'common', hash: 'h-u2', copiedAt: now - 3000}, {kind: 'text', text: 'new', hash: 'h-u3', copiedAt: now - 1000}];
+    for (const rankByUse of [false, true]) {
+        const palette = await freshPalette(clips(), {load_settings: () => ({...settings, rankByUse})});
+        for (const text of ['common', 'common', 'rare']) {
+            palette.host.setQuery(text);
+            palette.host.key(press('Enter'), where);
+            await wait(30);
+        }
+        palette.host.setQuery('');
+        const view = JSON.parse(palette.host.view());
+        const listed = `${view.rows[0]?.title}: ${palette.rows().map(r => r.title).join()}`;
+        check(rankByUse ? 'with the setting on, the copies pasted most come first' : 'by default, the latest paste comes first, by day',
+            listed === (rankByUse ? 'Most pasted first: common,rare,new' : 'Today: rare,common,new'), listed);
+        palette.dispose();
+    }
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -433,6 +454,7 @@ const run = async () => {
     await recentlyPasted();
     await pinnedForAWhile();
     await recentSearches();
+    await rankedByUse();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

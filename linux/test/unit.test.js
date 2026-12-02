@@ -84,6 +84,12 @@ test('settings: out-of-range values take their default, duplicates go', () => {
     eq(S.parse('', ['en']).lang, 'en');
 });
 
+test('settings: ranking the history by use is kept, off by default and when unreadable (TASK-36)', () => {
+    eq(S.parse('', ['en']).rankByUse, false);
+    eq(S.validated({rankByUse: 'yes'}, ['en']).rankByUse, false);
+    eq(S.validated({rankByUse: true}, ['en']).rankByUse, true);
+});
+
 test('settings: GNOME keeps no lock, so the palette never asks for what it cannot check (TASK-47)', () => {
     eq(S.validated({lockAfterMinutes: 5}, ['en']).lockAfterMinutes, undefined);
 });

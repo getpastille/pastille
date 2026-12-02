@@ -208,6 +208,7 @@ function settingsSheet(p: Palette): HTMLElement {
             toggleField(p, 'cleanLinks', w('settings.cleanLinks')),
             toggleField(p, 'rejoinPdf', w('settings.rejoinPdf')),
             toggleField(p, 'tidyAi', w('settings.tidyAi')),
+            toggleField(p, 'rankByUse', w('settings.rankByUse')),
             toggleField(p, 'hideSecrets', w('settings.hideSecrets')),
             toggleField(p, 'openAtLogin', w('settings.openAtLogin')),
             h('div', {class: 'field stacked'}, h('span', {class: 'label'}, w('settings.excluded')), excluded),

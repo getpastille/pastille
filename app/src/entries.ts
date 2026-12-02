@@ -9,7 +9,7 @@ import type {Item} from './types';
 export type Entry = {type: 'item', item: Item};
 
 export interface Section {
-    key: 'pinned' | 'favourites' | 'today' | 'yesterday' | 'older' | 'results' | 'plain';
+    key: 'pinned' | 'byUse' | 'favourites' | 'today' | 'yesterday' | 'older' | 'results' | 'plain';
     count: number;
     entries: Entry[];
 }
@@ -50,7 +50,18 @@ export function worthFavouriting(item: Item, favouriteHashes: ReadonlySet<string
  * then the history, the copies used most and most lately first (the latest pasted first for
  * « pasted »), without a favourite twice.
  */
-export function historySections(items: Item[], q: Query, favourites: Item[] = []): Section[] {
+/** How the history is listed when nothing is typed: by day (the default), or the copies pasted most first. */
+export interface Listing {
+    rankByUse?: boolean;
+}
+
+/** The copies pasted most first; among copies pasted as often, the history's order (the latest first). */
+function byUse(items: Item[]): Item[] {
+    return items.map((item, at) => ({item, at})).sort((a, b) => (b.item.uses ?? 0) - (a.item.uses ?? 0) || a.at - b.at)
+        .map(({item}) => item);
+}
+
+export function historySections(items: Item[], q: Query, favourites: Item[] = [], listing: Listing = {}): Section[] {
     const now = q.now ?? Date.now();
     if (q.text.trim()) {
         const favoured = findItems(favourites, q.text, now);
@@ -68,6 +79,10 @@ export function historySections(items: Item[], q: Query, favourites: Item[] = []
     const pinned = items.filter(i => i.pinnedUntil !== undefined && i.pinnedUntil > now);
     const sections: Section[] = pinned.length ? [{key: 'pinned', count: pinned.length, entries: asEntries(pinned)}] : [];
     const inPlace = pinned.length ? items.filter(i => !pinned.includes(i)) : items;
+    if (listing.rankByUse) {
+        const ranked = byUse(inPlace);
+        return ranked.length ? [...sections, {key: 'byUse', count: ranked.length, entries: asEntries(ranked)}] : sections;
+    }
     for (const key of ['today', 'yesterday', 'older'] as const) {
         const day = inPlace.filter(i => dayKey(i.createdAt, now) === key);
         if (day.length)

@@ -366,3 +366,25 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(host.key(Press(key: "ArrowUp")))
     #expect(try host.view().query == "")
 }
+
+/// With the setting on, the history lists the copies pasted most first; off by default, and a
+/// settings file from before the setting reads it off.
+@MainActor @Test func theHistoryCanBeRankedByNumberOfPastes() throws {
+    #expect(Settings.restore(#"{"lang":"en"}"#, lang: "en").rankByUse == false)
+    for rankByUse in [false, true] {
+        let backend = FakeBackend()
+        backend.settings = ["lang": "en", "rankByUse": rankByUse]
+        backend.waiting = [copy("common", ago: 30), copy("rare", ago: 20), copy("new", ago: 10)]
+        let host = try startedHost(backend)
+        settle()
+        for text in ["common", "common", "rare"] {
+            host.setQuery(text)
+            #expect(host.key(Press(key: "Enter")))
+            settle()
+        }
+        host.setQuery("")
+        let view = try host.view()
+        if case .section(let title) = view.rows.first { #expect(title == (rankByUse ? "Most pasted first" : "Today")) }
+        #expect(items(view).map(\.title) == (rankByUse ? ["common", "rare", "new"] : ["rare", "common", "new"]))
+    }
+}

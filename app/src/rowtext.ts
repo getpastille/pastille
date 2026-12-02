@@ -111,5 +111,6 @@ export function sectionTitle(section: Section, w: Words): string {
     if (section.key === 'results') return plural(w, 'results', section.count);
     if (section.key === 'plain') return '';
     if (section.key === 'pinned') return w('section.pinned');
+    if (section.key === 'byUse') return w('section.byUse');
     return w(`day.${section.key}`);
 }

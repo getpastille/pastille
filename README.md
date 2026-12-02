@@ -103,7 +103,8 @@ two minutes without pasting.
 Most of the time you paste what you just copied, so the latest copy is always on top. Your address,
 an email, a reply you send every week come back again and again: <kbd>⌘</kbd><kbd>T</kbd> keeps a
 copy in Favorites for good. Type a few letters later, and a matching copy from your boards shows up
-before the history. A copy you have pasted three times gets a nudge in the status line.
+before the history. A copy you have pasted three times gets a nudge in the status line, and Settings → *List the history
+by number of pastes* puts the copies you paste most on top (the history stays by day otherwise).
 
 <p align="center">
   <picture>
