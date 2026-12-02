@@ -45,6 +45,16 @@ export const Palette = GObject.registerClass({
         this._followFocus = false;
         this.isOpen = false;
 
+        // Accessibility → High Contrast, followed as it changes: the stylesheet's .high-contrast rules.
+        const settings = St.Settings.get();
+        const followContrast = () => {
+            if (settings.high_contrast) this.add_style_class_name('high-contrast');
+            else this.remove_style_class_name('high-contrast');
+        };
+        const contrastId = settings.connect('notify::high-contrast', followContrast);
+        this.connect('destroy', () => settings.disconnect(contrastId));
+        followContrast();
+
         const searchRow = new St.BoxLayout({style_class: 'pastille-search-row', x_expand: true});
         searchRow.add_child(new St.Icon({icon_name: 'edit-find-symbolic', icon_size: 16, style_class: 'pastille-lens',
             y_align: Clutter.ActorAlign.CENTER}));

@@ -102,7 +102,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         panel.contentMinSize = Palette.size
         panel.contentMaxSize = Palette.size
 
-        let background = NSVisualEffectView()
+        let background = PaletteBackground()
         background.material = .popover
         background.state = .active
         background.blendingMode = .behindWindow
@@ -113,7 +113,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         background.layer?.cornerRadius = Style.radius
         background.layer?.masksToBounds = true
         background.layer?.borderWidth = 1
-        background.layer?.borderColor = Style.line.cgColor
+        background.viewDidChangeEffectiveAppearance()
         panel.contentView = background
 
         let lens = NSImageView(image: NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)!)
@@ -357,9 +357,9 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     }
 
     private func underline(_ button: NSButton) {
-        let bar = NSView()
+        let bar = AccentBar()
         bar.wantsLayer = true
-        bar.layer?.backgroundColor = Style.accent.cgColor
+        bar.viewDidChangeEffectiveAppearance()
         bar.layer?.cornerRadius = 1
         bar.translatesAutoresizingMaskIntoConstraints = false
         button.addSubview(bar)
@@ -481,6 +481,22 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         case 117: return "Delete"
         default: return event.charactersIgnoringModifiers ?? ""
         }
+    }
+}
+
+/// The palette's blurred background, its border drawn again when the appearance changes.
+final class PaletteBackground: NSVisualEffectView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        layer?.borderColor = layerColor(Style.line)
+    }
+}
+
+/// The accent line under the tab shown, drawn again when the appearance changes.
+final class AccentBar: NSView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        layer?.backgroundColor = layerColor(Style.accent)
     }
 }
 

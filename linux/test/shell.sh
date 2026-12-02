@@ -296,6 +296,22 @@ if until_true "(() => { const list = $STATE._palette._list; const row = $ROWS[0]
 then ok 'a row spans the list and its title shows'
 else fail 'rows are drawn too narrow' "$(ev "(() => { const list = $STATE._palette._list; const row = $ROWS[0]; return [list.width, row.width, row.get_child().get_children()[1].width].join(' '); })()" || true)"; fi
 
+# The system's style and High Contrast are followed as they change, with no restart (TASK-23).
+BG="$STATE._palette.get_theme_node().get_background_color()"
+if until_true "$BG.red < 64" 20; then ok 'the palette is dark in a dark session'
+else fail 'the palette is not dark' "$(ev "$BG.red" || true)"; fi
+gsettings set org.gnome.desktop.interface color-scheme prefer-light
+if until_true "$BG.red > 200" 30; then ok 'the palette turns light with the system'; shot light
+else fail 'the palette did not follow the light style' "$(ev "$BG.red" || true)"; fi
+gsettings reset org.gnome.desktop.interface color-scheme
+until_true "$BG.red < 64" 30 || fail 'the palette did not turn dark again'
+gsettings set org.gnome.desktop.a11y.interface high-contrast true
+if until_true "$STATE._palette.has_style_class_name('high-contrast') && $STATE._palette.get_theme_node().get_border_width(imports.gi.St.Side.TOP) === 2" 30
+then ok 'High Contrast draws the palette with full lines'; shot high-contrast
+else fail 'High Contrast is not followed'; fi
+gsettings reset org.gnome.desktop.a11y.interface high-contrast
+until_true "!$STATE._palette.has_style_class_name('high-contrast')" 30 || fail 'High Contrast stayed on'
+
 # Drawn again, the palette keeps its widgets: no row, tab or filter is made anew.
 WIDGETS="[...$ROWS, ...$STATE._palette._tabs.get_children(), ...$STATE._palette._chips.get_children()]"
 ev "globalThis.__pastilleWidgets = $WIDGETS; $STATE._palette.render(); true" >/dev/null
