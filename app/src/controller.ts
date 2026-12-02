@@ -241,14 +241,14 @@ export class Palette {
         this.redraw();
         this.prepareSearch();
         requestAnimationFrame(() => {
-            // Written once the palette is on screen: the opening waits for nothing.
-            if (this.v.tip) this.saveSettings({...this.settings, tipsSeen: seeing(this.settings.tipsSeen, this.v.tip)});
             const ms = Math.max(0, Date.now() - at);
             this.v.openTimes = [...this.v.openTimes, ms].slice(-OPEN_SAMPLES);
             // The settings may already be open, showing the opening times.
             this.redraw();
             if (ms > SLOW_OPEN_MS)
                 invoke('report_open', {ms}).catch(e => console.error('pastille: report', e));
+            // Written once the palette is on screen and timed: the opening waits for nothing.
+            if (this.v.tip) this.saveSettings({...this.settings, tipsSeen: seeing(this.settings.tipsSeen, this.v.tip)});
         });
     }
 
