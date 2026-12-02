@@ -40,6 +40,9 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     private var peekFollowsKeys = false
     var onSettings: () -> Void = {}
     var onClosed: () -> Void = {}
+    /// Where the menu bar icon is now, for a palette placed again after the screens changed.
+    var iconFrame: () -> NSRect? = { nil }
+    private var openedFromIcon = false
 
     init(host: PaletteHost, backend: Backend) {
         self.host = host
@@ -48,6 +51,8 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
                              styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         super.init()
         build()
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
     /// The palette's size, fixed: the web palette's.
@@ -204,9 +209,12 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     // MARK: Opening and closing
 
-    /// Opens under `anchor` (the menu bar icon), or centred; the palette's code resets its view.
-    func open(under anchor: NSRect?) {
-        place(under: anchor)
+    /// Opens where the person works: on the active window's screen (or the pointer's), under `anchor`
+    /// (the menu bar icon) when it is on that screen; opened `fromIcon`, under the icon. The palette's
+    /// code resets its view.
+    func open(under anchor: NSRect?, fromIcon: Bool = false) {
+        openedFromIcon = fromIcon
+        place(under: anchor, fromIcon: fromIcon)
         present()
     }
 
@@ -233,6 +241,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     /// AppKit may keep the panel a while after it closes: its content goes now, with every view.
     deinit {
+        NotificationCenter.default.removeObserver(self)
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         hidePeek()
         panel.delegate = nil
@@ -245,14 +254,60 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         close()
     }
 
-    private func place(under anchor: NSRect?) {
+    private func place(under anchor: NSRect?, fromIcon: Bool) {
         let size = panel.frame.size
-        guard let anchor, let screen = StatusItem.screen(of: anchor) else {
+        let iconScreen = anchor.flatMap { StatusItem.screen(of: $0) }
+        let screens = NSScreen.screens
+        let active = fromIcon ? iconScreen
+            : Palette.screenIndex(window: Palette.activeWindowFrame(), pointer: NSEvent.mouseLocation, among: screens.map(\.frame))
+                .map { screens[$0] }
+        if let anchor, let iconScreen, active == nil || active == iconScreen {
+            panel.setFrameOrigin(Palette.origin(of: size, under: anchor, screen: iconScreen.frame, visible: iconScreen.visibleFrame,
+                                                bar: StatusItem.bar(on: iconScreen)))
+        } else if let active {
+            panel.setFrameOrigin(Palette.origin(of: size, atTopOf: active.visibleFrame))
+        } else {
             panel.center()
-            return
         }
-        panel.setFrameOrigin(Palette.origin(of: size, under: anchor, screen: screen.frame, visible: screen.visibleFrame,
-                                            bar: StatusItem.bar(on: screen)))
+    }
+
+    /// A screen plugged in or out, or rearranged, while the palette is open: it moves to where it is seen.
+    @objc private func screensChanged() {
+        guard isOpen else { return }
+        place(under: iconFrame(), fromIcon: openedFromIcon)
+    }
+
+    /// Which of `screens` the palette opens on: the one under the active window's centre, or else the
+    /// pointer's (its top edge included); nil when neither is on a screen.
+    static func screenIndex(window: NSRect?, pointer: NSPoint, among screens: [NSRect]) -> Int? {
+        if let window, let index = screens.firstIndex(where: { $0.contains(NSPoint(x: window.midX, y: window.midY)) }) {
+            return index
+        }
+        return screens.firstIndex { $0.insetBy(dx: -1, dy: -1).contains(pointer) }
+    }
+
+    /// At the top of `visible` (a screen less its menu bar and Dock), in the middle.
+    static func origin(of size: NSSize, atTopOf visible: NSRect) -> NSPoint {
+        let gap = min(6, max(0, visible.height - size.height))
+        return NSPoint(x: visible.midX - size.width / 2, y: visible.maxY - size.height - gap)
+    }
+
+    /// The front window of the app in front, in AppKit's screen coordinates. Its bounds need no
+    /// permission (its title would). Nil when that app shows no window.
+    static func activeWindowFrame() -> NSRect? {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              let primary = NSScreen.screens.first,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return nil }
+        for info in windows {
+            guard info[kCGWindowOwnerPID as String] as? Int32 == pid, info[kCGWindowLayer as String] as? Int == 0,
+                  let bounds = info[kCGWindowBounds as String] as? [String: Double],
+                  let x = bounds["X"], let y = bounds["Y"], let width = bounds["Width"], let height = bounds["Height"]
+            else { continue }
+            // Quartz counts from the top of the primary screen, AppKit from its bottom.
+            return NSRect(x: x, y: primary.frame.maxY - y - height, width: width, height: height)
+        }
+        return nil
     }
 
     /// Centred under `icon`, inside the visible area. A hidden menu bar keeps the icon above the

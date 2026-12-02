@@ -133,7 +133,7 @@ export default class PastilleExtension extends Extension {
         });
 
         this._indicator = new Indicator(this.path, {
-            open: () => this._toggle(),
+            open: () => this._toggle(true),
             settings: () => this._openSettings(),
             togglePause: () => this._backend.togglePause().catch(e => log('error', `pause: ${e.message}`)),
             toggleSkipNext: () => this._backend.toggleSkipNextCopy(),
@@ -222,10 +222,11 @@ export default class PastilleExtension extends Extension {
         if (current.length !== 1 || current[0] !== binding) this._settings.set_strv(SHORTCUT_KEY, [binding]);
     }
 
-    _toggle() {
+    /** Opens or closes the palette; `fromIcon` when the top bar icon was clicked: it then hangs under it. */
+    _toggle(fromIcon = false) {
         if (!this._palette) return;
         if (this._palette.isOpen) this._palette.close();
-        else this._palette.open(this._indicator?.anchor());
+        else this._palette.open(this._indicator?.anchor(), {fromIcon});
     }
 
     _openSettings() {

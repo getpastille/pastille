@@ -288,6 +288,12 @@ then ok "Ctrl+P is Pastille's shortcut"; else fail "Ctrl+P is not bound to Pasti
 press Control_L p || fail 'keys not pressed'
 if until_true "$STATE._palette.isOpen && $STATE._palette.visible" 30; then ok 'the palette opens'
 else fail 'the palette did not open'; grep 'pastille:' "$LOG" | tail -5; fi
+# On the focused window's monitor (the only one here), under the top bar, wholly inside the work area (TASK-11).
+PLACED="(() => { const p = $STATE._palette; const [x, y] = p.get_transformed_position();
+    const i = global.display.focus_window.get_monitor(); const a = Main.layoutManager.getWorkAreaForMonitor(i);
+    return y >= Main.panel.height && x >= a.x && y >= a.y && x + p.width <= a.x + a.width && y + p.height <= a.y + a.height; })()"
+if [[ "$(ev "$PLACED")" == true ]]; then ok 'the palette opens on the focused window monitor, under the top bar'
+else fail 'the palette is not inside the work area' "$(ev "JSON.stringify($STATE._palette.get_transformed_position())" || true)"; fi
 ROWS="$STATE._palette._list._canvas.get_children().filter(c => c instanceof imports.gi.St.Button)"
 if until_true "$ROWS.length > 0" 30; then ok 'the palette draws its rows'; shot rows
 else fail 'no row drawn' "$(ev "$STATE._palette._list._rows.length + ''")"; fi

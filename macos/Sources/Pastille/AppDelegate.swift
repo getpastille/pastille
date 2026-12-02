@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         backend.onPasteKey = { [weak self] on in if on { self?.pasteKey.arm() } else { self?.pasteKey.disarm() } }
         backend.onQueue = { [weak self] in self?.status.showQueue($0) }
         backend.onSettings = { [weak self] in self?.apply($0) }
-        status.onOpen = { [weak self] in self?.toggle() }
+        status.onOpen = { [weak self] in self?.toggle(fromIcon: true) }
         status.onSettings = { [weak self] in self?.openSettings() }
         status.onMenu = { [weak self] in self?.palette?.close() }
         settingsWindow.onChange = { [weak self] in self?.palette?.setNeedsRender() }
@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !store.persists { warnUnsealed() }
         // A pastille:// link or the shortcut may have opened the palette during the wait.
         if !CommandLine.arguments.contains("--hidden") {
-            status.whenPlaced { [weak self] in if self?.palette?.isOpen != true { self?.openPalette() } }
+            status.whenPlaced { [weak self] in if self?.palette?.isOpen != true { self?.openPalette(fromIcon: true) } }
         }
         Log.info("ready")
     }
@@ -106,21 +106,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey.register(shortcut)
     }
 
-    private func toggle() {
-        if palette?.isOpen == true { palette?.close() } else { openPalette() }
+    /// `fromIcon` when the menu bar icon was clicked: the palette then hangs under it, on its screen.
+    private func toggle(fromIcon: Bool = false) {
+        if palette?.isOpen == true { palette?.close() } else { openPalette(fromIcon: fromIcon) }
     }
 
-    private func openPalette() {
+    private func openPalette(fromIcon: Bool = false) {
         reliefWork?.cancel()
         let palette = self.palette ?? makePalette()
         self.palette = palette
-        palette.open(under: status.frame)
+        palette.open(under: status.frame, fromIcon: fromIcon)
         status.showOpen(true)
     }
 
     private func makePalette() -> Palette {
         let palette = Palette(host: host, backend: backend)
         palette.onSettings = { [weak self] in self?.openSettings() }
+        palette.iconFrame = { [weak self] in self?.status.frame }
         palette.onClosed = { [weak self] in
             self?.status.showOpen(false)
             self?.scheduleRelief()

@@ -24,6 +24,7 @@ const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
 const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 const P = await load('ui/preview.js');
+const {monitorFor, palettePosition} = await load('ui/placement.js');
 
 let failures = 0;
 let count = 0;
@@ -636,6 +637,29 @@ test('ocr: Tesseract reads the Mac app\'s test image, when it is installed', asy
     const text = await ocr.text(fixture('ocr-text.png'));
     ok(text.length > 0, 'some text read');
     print(`# read: ${JSON.stringify(text.slice(0, 60))}`);
+});
+
+// Two monitors side by side, the top bar on the left one (TASK-11).
+const left = {x: 0, y: 0, width: 1920, height: 1080};
+const right = {x: 1920, y: 0, width: 2560, height: 1440};
+const leftArea = {x: 0, y: 32, width: 1920, height: 1048};
+const icon = {x: 1700, y: 0, width: 32, height: 32};
+
+test('placement: the palette opens on the monitor of the focused window, or else the pointer\'s', () => {
+    eq(monitorFor(2, 1, 0), 1, 'the focused window wins');
+    eq(monitorFor(2, null, 1), 1, 'no focused window: the pointer');
+    eq(monitorFor(2, -1, 1), 1, 'a window on no monitor: the pointer');
+    eq(monitorFor(1, 1, 0), 0, 'a monitor unplugged since: the pointer');
+    eq(monitorFor(1, 3, 2), 0, 'neither left: the first');
+});
+
+test('placement: under the icon on its own monitor, at the top centre of another one, always inside it', () => {
+    eq(palettePosition(left, leftArea, 360, 480, icon), {x: 1536, y: 38}, 'under the icon');
+    eq(palettePosition(left, leftArea, 360, 480, {...icon, x: 1900}), {x: 1554, y: 38}, 'an icon at the edge keeps it inside');
+    eq(palettePosition(right, right, 360, 480, icon), {x: 3020, y: 6}, 'the icon is on the other monitor');
+    eq(palettePosition(right, right, 360, 480, null), {x: 3020, y: 6}, 'no icon');
+    const small = {x: 0, y: 0, width: 800, height: 400};
+    eq(palettePosition(small, small, 360, 480, null), {x: 220, y: 0}, 'a monitor shorter than the palette: from its top');
 });
 
 test('the queue: the label the palette sends is shown as it is, a short one only', () => {
