@@ -9,12 +9,12 @@
     "app"
   ],
   "scripts": {
-    "test": "node --test core/test/*.test.js app/test/*.test.ts engine/test/*.test.js macos/test/*.test.js",
-    "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts engine/test/*.test.js macos/test/*.test.js",
+    "test": "node --test core/test/*.test.js app/test/*.test.ts engine/test/*.test.js macos/test/*.test.js benchmarks/test/*.test.js",
+    "coverage": "node --test --experimental-test-coverage core/test/*.test.js app/test/*.test.ts engine/test/*.test.js macos/test/*.test.js benchmarks/test/*.test.js",
     "lint": "biome lint",
     "deadcode": "knip",
     "e2e": "npm run e2e --workspace app",
-    "macos:test": "macos/scripts/bundle-engine.sh && cd macos && swift test",
+    "macos:test": "macos/scripts/bundle-engine.sh && cd macos && swift build --build-tests && sandbox-exec -f scripts/no-network.sb swift test --skip-build --disable-sandbox --no-parallel",
     "macos:build": "macos/scripts/build-app.sh",
     "linux:install": "scripts/install-linux.sh",
     "linux:build": "linux/build.sh",

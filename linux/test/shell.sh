@@ -72,6 +72,11 @@ if [[ "$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybi
 then ok 'its GNOME shortcut is gone, the others stay'; else fail 'shortcuts' "$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)"; fi
 if [[ -f "$XDG_DATA_HOME/gnome-shell/extensions/$UUID/engine.js" ]]; then ok 'the extension is installed'; else fail 'the extension is not installed'; fi
 cp -r linux/test/helper "$XDG_DATA_HOME/gnome-shell/extensions/$HELPER"
+# The opening guard times main's extension in place of this one (scripts/linux-check.sh).
+if [[ -n "${OPENING_GUARD_BUILD:-}" ]]; then
+    rm -rf "$XDG_DATA_HOME/gnome-shell/extensions/$UUID"
+    cp -r "$OPENING_GUARD_BUILD" "$XDG_DATA_HOME/gnome-shell/extensions/$UUID"
+fi
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "['$HELPER', '$UUID']"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
@@ -117,6 +122,12 @@ press() {
     keys="$(printf "'%s'," "$@")"
     ev "(() => { const C = imports.gi.Clutter; const k = globalThis.__pastilleTestKeyboard ??= C.get_default_backend().get_default_seat().create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE); let t = GLib.get_monotonic_time(); const keys = [${keys%,}].map(n => C['KEY_' + n]); if (keys.some(key => key === undefined)) throw new Error('unknown key'); for (const key of keys) k.notify_keyval(t += 1000, key, C.KeyState.PRESSED); for (const key of keys.reverse()) k.notify_keyval(t += 1000, key, C.KeyState.RELEASED); return true; })()" >/dev/null
 }
+# Types keys one after the other in a single turn of the shell, faster than it draws.
+type_fast() {
+    local keys
+    keys="$(printf "'%s'," "$@")"
+    ev "(() => { const C = imports.gi.Clutter; const k = globalThis.__pastilleTestKeyboard; let t = GLib.get_monotonic_time(); for (const name of [${keys%,}]) { const key = C['KEY_' + name]; if (key === undefined) throw new Error('unknown key ' + name); k.notify_keyval(t += 1000, key, C.KeyState.PRESSED); k.notify_keyval(t += 1000, key, C.KeyState.RELEASED); } return true; })()" >/dev/null
+}
 STATE="$EXT?.stateObj"
 
 if until_true "global.context.unsafe_mode === true" 300; then ok 'a headless GNOME Shell runs, with the test helper'
@@ -128,38 +139,107 @@ press Shift_L
 if until_true "Boolean($STATE?._host && $STATE?._palette)" 100; then ok 'the extension started'
 else fail 'the extension did not start' "$(ev "JSON.stringify($EXT?.error ?? null)")"; grep -i pastille "$LOG" | tail -20; exit 1; fi
 
+# One turn of the opening guard (benchmarks/, opening-guard): the extension in place, on 10,000
+# copies its store's class reads from memory, prints `opening-guard <OPENING_GUARD_SIDE> <ms>`, the
+# median of 20 cold openings (the palette let go before each, as the app does after a while), from
+# open() to the palette painted. OPENING_GUARD_DELAY_MS adds that much to each.
+if [[ -n "${OPENING_GUARD_SIDE:-}" ]]; then
+    ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000; i++) items.push({id: 'b' + i, kind: 'text', hash: 'h' + i, createdAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}, text: 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'}); const json = JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]}); const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {}; $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null ||
+        { fail 'the extension did not start again on 10,000 copies' "$(tail -5 "$LOG")"; exit 1; }
+    until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600 ||
+        { fail 'the history of 10,000 copies did not load' "$(tail -5 "$LOG")"; exit 1; }
+    ms="$(ev "(() => {
+        const p = $STATE._palette;
+        const ms = [];
+        for (let run = 0; run < 23; run++) {
+            p.release();
+            const t = GLib.get_monotonic_time();
+            p.open(null);
+            p.allocate(p.get_allocation_box());
+            const [x, y] = p.get_transformed_position();
+            global.stage.paint_to_content(new imports.gi.Mtk.Rectangle({x: Math.round(x), y: Math.round(y), width: Math.round(p.width), height: Math.round(p.height)}), 1, imports.gi.Clutter.PaintFlag.NO_CURSORS);
+            if (${OPENING_GUARD_DELAY_MS:-0} > 0) GLib.usleep(${OPENING_GUARD_DELAY_MS:-0} * 1000);
+            if (run >= 3) ms.push((GLib.get_monotonic_time() - t) / 1000);
+            p.close();
+        }
+        ms.sort((a, b) => a - b);
+        return ms[10].toFixed(2);
+    })()" | tr -d "'\"")"
+    [[ "$ms" =~ ^[0-9.]+$ ]] || { fail 'no opening timed' "$ms"; exit 1; }
+    echo "opening-guard $OPENING_GUARD_SIDE $ms"
+    exit "$failures"
+fi
+
 # With BENCH=1, a measurement instead of the checks: a person typing "185" key by key on a history
 # of 1,000 copies (the Mac bench's), each key split into the engine (setQuery), the view (host.view),
 # the drawing (the palette's widgets) and the display (layout and paint of the palette). Prints the
-# median and the slowest of 16 runs, in ms.
+# median and the slowest of 16 runs, in ms, and the whole key. The same on 10,000 copies, then the
+# opening, as the Mac's budget test times it (PaletteBudgetTests.swift): from open() to the palette
+# painted, p50 and p95 of 20.
 if [[ "${BENCH:-}" == 1 ]]; then
     ev "(() => { const b = $STATE._backend; const now = Date.now(); for (let i = 999; i >= 0; i--) { const text = 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'; b.waiting.push({kind: 'text', text, hash: GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, text, -1), copiedAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}}); } b.emit('clips'); return true; })()" >/dev/null
     until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 1000" 200 || { fail 'the history did not fill'; exit 1; }
-    ev "$STATE._palette.open(null); true" >/dev/null
-    until_true "$STATE._palette.isOpen" 30 || { fail 'the palette did not open'; exit 1; }
-    sleep 1
-    for query in 1 18 185 '185 '; do
+    # Each key typed on the open palette, on a history of $1 copies.
+    typing() {
+        ev "$STATE._palette.open(null); true" >/dev/null
+        until_true "$STATE._palette.isOpen" 30 || { fail 'the palette did not open'; exit 1; }
+        sleep 1
+        for query in 1 18 185 '185 '; do
+            result="$(ev "(() => {
+                const p = $STATE._palette, h = $STATE._host;
+                const display = () => {
+                    p.allocate(p.get_allocation_box());
+                    const [x, y] = p.get_transformed_position();
+                    global.stage.paint_to_content(new imports.gi.Mtk.Rectangle({x: Math.round(x), y: Math.round(y), width: Math.round(p.width), height: Math.round(p.height)}), 1, imports.gi.Clutter.PaintFlag.NO_CURSORS);
+                };
+                const steps = {engine: [], view: [], draw: [], display: [], key: []};
+                for (let run = 0; run < 16; run++) {
+                    h.setQuery(''); p.render(); display();
+                    let t = GLib.get_monotonic_time();
+                    const typed = t;
+                    const lap = () => { const now = GLib.get_monotonic_time(); const ms = (now - t) / 1000; t = now; return ms; };
+                    h.setQuery('$query'); steps.engine.push(lap());
+                    const vm = p._viewModel(); steps.view.push(lap());
+                    p._draw(vm); steps.draw.push(lap());
+                    display(); steps.display.push(lap());
+                    steps.key.push((t - typed) / 1000);
+                }
+                h.setQuery(''); p.render();
+                return Object.entries(steps).map(([name, ms]) => { ms.sort((a, b) => a - b); return name + ' ' + ms[8].toFixed(2) + ' / ' + ms[15].toFixed(2); }).join(', ');
+            })()" | tr -d "'\"")"
+            echo "# bench $1 copies, typed \"$query\": $result"
+        done
+        ev "$STATE._palette.close(); true" >/dev/null || { fail 'the palette did not close' "$(tail -5 "$LOG")"; exit 1; }
+    }
+    typing 1000
+    # Copies arrive one by one into a history of 1,000 at most (core/src/model.js): 10,000, as the
+    # Mac's budget test loads them, come from a saved history. The store's class reads this one
+    # instead of the disk, and saves nothing, while the extension starts again.
+    ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000; i++) items.push({id: 'b' + i, kind: 'text', hash: 'h' + i, createdAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}, text: 'Copie numéro ' + i + ', un texte de taille moyenne pour ressembler à un vrai historique, éàü.'}); const json = JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]}); const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {}; $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null ||
+        { fail 'the extension did not start again on 10,000 copies' "$(tail -5 "$LOG")"; exit 1; }
+    until_true "JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600 ||
+        { fail 'the history of 10,000 copies did not load' "$(grep 'pastille:' "$LOG" | tail -5)"; exit 1; }
+    typing 10000
+    # Warm: closed and opened again at once, as a person does all day. Cold: after the palette let its
+    # rows and widgets go (extension.js, a moment after closing).
+    for kind in warm cold; do
         result="$(ev "(() => {
-            const p = $STATE._palette, h = $STATE._host;
-            const display = () => {
+            const p = $STATE._palette;
+            const ms = [];
+            for (let run = 0; run < 20; run++) {
+                if ('$kind' === 'cold') p.release();
+                const t = GLib.get_monotonic_time();
+                p.open(null);
                 p.allocate(p.get_allocation_box());
                 const [x, y] = p.get_transformed_position();
                 global.stage.paint_to_content(new imports.gi.Mtk.Rectangle({x: Math.round(x), y: Math.round(y), width: Math.round(p.width), height: Math.round(p.height)}), 1, imports.gi.Clutter.PaintFlag.NO_CURSORS);
-            };
-            const steps = {engine: [], view: [], draw: [], display: []};
-            for (let run = 0; run < 16; run++) {
-                h.setQuery(''); p.render(); display();
-                let t = GLib.get_monotonic_time();
-                const lap = () => { const now = GLib.get_monotonic_time(); const ms = (now - t) / 1000; t = now; return ms; };
-                h.setQuery('$query'); steps.engine.push(lap());
-                const vm = p._viewModel(); steps.view.push(lap());
-                p._draw(vm); steps.draw.push(lap());
-                display(); steps.display.push(lap());
+                ms.push((GLib.get_monotonic_time() - t) / 1000);
+                p.close();
             }
-            h.setQuery(''); p.render();
-            return Object.entries(steps).map(([name, ms]) => { ms.sort((a, b) => a - b); return name + ' ' + ms[8].toFixed(2) + ' / ' + ms[15].toFixed(2); }).join(', ');
+            ms.sort((a, b) => a - b);
+            return ms[10].toFixed(1) + ' / ' + ms[Math.round(19 * 0.95)].toFixed(1);
         })()" | tr -d "'\"")"
-        echo "# bench 1000 copies, typed \"$query\": $result"
+        echo "# bench 10000 copies, $kind opening (p50 / p95 ms): $result"
     done
     # Errors count as in the checks. Clutter may warn that an actor "needs an allocation": the bench
     # paints out of the frame clock's cycle, which a real key never does.
@@ -291,6 +371,11 @@ VIEW="JSON.parse($STATE._host.view())"
 press h; press e; press l
 if until_true "$VIEW.query === 'hel' && $VIEW.rows.every(r => r.type !== 'item' || /hel/i.test(r.title))" 30; then ok 'typing searches'
 else fail 'typing did not search' "$(ev "$VIEW.query" || true)"; fi
+# Keys typed faster than the palette draws: none is lost, and the list is the whole search's.
+type_fast l o space f r o m
+if until_true "$STATE._palette._search.get_text() === 'hello from' && $VIEW.query === 'hello from' && $VIEW.rows.find(r => r.type === 'item')?.title === 'hello from a copy'" 30
+then ok 'keys typed fast are all kept'
+else fail 'keys typed fast were lost' "$(ev "$STATE._palette._search.get_text() + ' / ' + $VIEW.query" || true)"; fi
 press Control_L k
 if until_true "$STATE._palette._overlay.kind === 'actions' && $STATE._palette._overlay._list.get_n_children() > 0" 30; then ok 'Ctrl+K shows the actions'; shot actions
 else fail 'no actions' "$(ev "JSON.stringify($VIEW.overlay)" || true)"; fi

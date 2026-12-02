@@ -64,11 +64,29 @@ such as a CI runner, as much more time as that work takes it there; a faster mac
 | Open the palette ≤ 75 ms at p95, warm and cold, 10,000 copies | `macos/Tests/PastilleTests/PaletteBudgetTests.swift` | 6 to 20 ms |
 | Type a key ≤ 50 ms at p95, the first after an opening included | same | 36 to 40 ms at worst |
 | No code reaches the network but the update check people agree to | `app/test/no-network.test.ts` | — |
+| Nothing the tests run reaches another machine, on macOS and on GNOME | `macos/scripts/no-network.sb`, `linux/test/run.sh` | — |
+| No dependency sends telemetry, analytics or crash reports, npm or Swift | `app/test/no-telemetry.test.ts` | — |
 | No copy is lost: a relaunch, a refused keychain, a damaged file | `StoreTests.swift`, `linux/test/unit.test.js` | — |
+| The history of the benchmark's 1,000 copies ≤ 80 KB on disk | `RestBudgetTests.swift`, `linux/test/unit.test.js` | 61 KB on macOS (LZFSE), 47 KB on GNOME (zlib) |
+| A clipboard check at rest ≤ 0.05 % of the CPU (macOS checks every 0.4 s) | `RestBudgetTests.swift` | 0.8 µs a check |
+| At rest, nothing wakes the palette more than once a minute | `linux/test/engine.test.js` | one timer, every 5 minutes |
+
+The numbers of the resource budgets live in [`budgets.json`](budgets.json), read by these tests and by
+`pastille.sh`, which fails when the released app goes over one: memory at rest (22 MB) and after use
+(40 MB), CPU at rest (0.05 %), disk for 1,000 copies with their images (3.5 MB). Those four need the app
+itself running for minutes, so they are checked by hand with `pastille.sh`, not at every change.
 
 Memory is measured in the app itself, not in a test process (which keeps what the app gives back):
 at rest under 22 MB with 10,000 copies (19 MB on the M1), and a palette let go gives its memory back
 (31 MB after use with 9,900 copies, 42 MB before).
+
+GNOME has the same opening measure, run by hand: `BENCH=1 npm run linux:check:shell` opens the
+palette 20 times on 10,000 copies in a headless GNOME Shell (Ubuntu 24.04 in Docker) and times it
+from `open()` to the palette painted. On the M1 (1 December 2026): warm 13 / 20 ms, cold 23 / 31 ms
+(p50 / p95). The Mac's in-process bench (`PASTILLE_BENCH=1 swift test --filter PaletteOpenBench`)
+gave 2.6 / 2.6 ms warm and 15 / 32 ms cold the same day. Neither is the time to a window on screen,
+which only `pastille.sh` measures, with 1,000 copies. A history takes 1,000 copies at most as they
+are made (`core/src/model.js`, favourites aside): 10,000 come from a saved history.
 
 ## Run it
 

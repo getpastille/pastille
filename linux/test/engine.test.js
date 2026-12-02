@@ -55,6 +55,24 @@ const {sandbox, dispose} = makeSandbox({
     log: (level, message) => logs.push(`${level}: ${message}`),
 });
 
+// The palette's timers still to come, by delay: at rest, they are all the CPU it takes.
+const pending = new Map();
+for (const [add, clear, repeats] of [['setTimeout', 'clearTimeout', false], ['setInterval', 'clearInterval', true]]) {
+    const [addTimer, clearTimer] = [sandbox[add], sandbox[clear]];
+    sandbox[add] = (fn, ms, ...args) => {
+        const id = addTimer((...a) => {
+            if (!repeats) pending.delete(id);
+            fn(...a);
+        }, ms, ...args);
+        pending.set(id, ms);
+        return id;
+    };
+    sandbox[clear] = id => {
+        pending.delete(id);
+        clearTimer(id);
+    };
+}
+
 check('the shell global is left alone', typeof globalThis.navigator === 'undefined' && typeof globalThis.document === 'undefined');
 
 const host = createEngine(sandbox);
@@ -165,6 +183,8 @@ const run = async () => {
 
     await wait(1100);
     check('the history was saved', saved.includes('third copy'));
+    check('at rest, nothing wakes the palette more than once a minute (CPU at rest, benchmarks/budgets.json)',
+        [...pending.values()].every(ms => ms >= 60_000), JSON.stringify([...pending.values()]));
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

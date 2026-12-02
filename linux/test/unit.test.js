@@ -262,6 +262,27 @@ test('store: the history is compressed before it is sealed; one saved before com
     }
 });
 
+// The history of the benchmark's 1,000 copies (benchmarks/copies.js, images left out) on disk, within
+// its budget (benchmarks/budgets.json), as the Mac's RestBudgetTests checks its own.
+test('budget: the history of a thousand copies stays within its disk budget', async () => {
+    const read = name => new TextDecoder().decode(GLib.file_get_contents(`${repo}/benchmarks/${name}`)[1]);
+    // The script is an expression after its comments: returned as one, its final semicolon left out.
+    const copies = new Function(`return (\n${read('copies.js').trim().replace(/;$/, '')}\n)`)();
+    const limit = JSON.parse(read('budgets.json')).historyKBFor1000Copies;
+    const now = Date.now();
+    const items = copies(1000).filter(c => c.kind === 'text').map((c, i) => ({id: `c${i}`, kind: 'text', text: c.text, hash: `h${i}`,
+        createdAt: now - i * 600_000, app: {name: 'Mail', bundle: 'com.apple.mail'}}));
+    const dir = tmp('budget');
+    try {
+        await new Store(dir, new Sealer(new Uint8Array(32).fill(7))).saveState(JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]}));
+        const kb = GLib.file_get_contents(`${dir}/state.json`)[1].length / 1024;
+        print(`# budget: history of ${items.length} copies, ${kb.toFixed(1)} KB on disk (budget ${limit} KB)`);
+        ok(kb <= limit, `the history takes ${kb.toFixed(1)} KB, over its budget of ${limit} KB:`);
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('store: without a key the history and its images stay in memory, never on disk', async () => {
     const dir = tmp('nokey');
     try {

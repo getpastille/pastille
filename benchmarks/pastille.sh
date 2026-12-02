@@ -8,6 +8,7 @@
 #   3. on screen: palette opening and search press keys and capture the screen, so they wait until
 #      nobody has touched the Mac for AWAY_SECONDS, no video holds the screen awake, the screen is
 #      unlocked; at the first key or mouse move they stop, and resume at the next absence.
+#   4. each measure with a budget (budgets.json) is checked: the script fails when one is over.
 #   benchmarks/pastille.sh [--rebuild] [--new-history]
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -28,6 +29,14 @@ mkdir -p out
 
 log() { echo "[$(date '+%H:%M:%S')] $*"; }
 record() { printf '%s\t%s\t%s\t%s\t%s\n' "$STAMP" "Pastille" "$1" "$2" "$3" >> "$OUT"; }
+# Records a measure that has a budget in budgets.json, and says when it is over.
+over_budget=0
+record_within() {  # metric value budget-key
+  local budget
+  budget=$(node -p "require('./budgets.json').$3")
+  record "$1" 1 "$2"
+  if awk -v v="$2" -v b="$budget" 'BEGIN {exit !(v > b)}'; then log "over budget: $1 is $2, the budget $3 is $budget"; over_budget=1; fi
+}
 pids() { pgrep -f "Pastille Bench.app/Contents/MacOS/" || true; }
 launch() { open -g -a "$APP" --args --hidden; for _ in $(seq 50); do [[ -n "$(pids)" ]] && return; sleep 0.2; done; }
 quit() {
@@ -89,11 +98,12 @@ done
 launch
 log "at rest: ${SETTLE_SECONDS:-30} s to settle, ${IDLE_SECONDS:-60} s of CPU"
 sleep "${SETTLE_SECONDS:-30}"
-record idle_memory_mb 1 "$(footprint_mb)"
+record_within idle_memory_mb "$(footprint_mb)" restMemoryMB
 before=$(cpu_seconds); sleep "${IDLE_SECONDS:-60}"; after=$(cpu_seconds)
-record idle_cpu_percent 1 "$(awk -v a="$before" -v b="$after" -v s="${IDLE_SECONDS:-60}" 'BEGIN {printf "%.2f", (b - a) / s * 100}')"
+record_within idle_cpu_percent "$(awk -v a="$before" -v b="$after" -v s="${IDLE_SECONDS:-60}" 'BEGIN {printf "%.2f", (b - a) / s * 100}')" restCpuPercent
 record network_connections 1 "$(lsof -nP -i -a -p "$(pids | paste -sd, -)" 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
 record disk_kb 1 "$(du -sk "$DATA" | cut -f1)"
+record_within disk_mb "$(du -sk "$DATA" | awk '{printf "%.1f", $1 / 1024}')" diskMBFor1000Copies
 record app_kb 1 "$(du -sk "$APP" | cut -f1)"
 
 # --- 3. On screen, only while nobody uses the Mac
@@ -130,5 +140,6 @@ for run in $(seq "$PALETTE_RUNS"); do on_screen palette_ms "$run" out/timing pal
 for query in "${SEARCHES[@]}"; do
   for run in $(seq "$SEARCH_RUNS"); do on_screen "search_ms:$query" "$run" out/timing search "$BUNDLE" "$HOTKEY" "$query"; done
 done
-record active_memory_mb 1 "$(footprint_mb)"
+record_within active_memory_mb "$(footprint_mb)" usedMemoryMB
 log "done: $OUT"
+exit "$over_budget"
