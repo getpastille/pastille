@@ -33,6 +33,8 @@ const PREPARE_SLICE_MS = 8;
 /** A letter found almost everywhere, and a word found nowhere but one typo away from many. */
 const WARM_UP_QUERIES = ['e', 'qwxyzk'];
 const ACCESS_POLL_MS = 1000;
+/** How long after an opening the tip it gave is written down. */
+const TIP_SAVE_MS = 1000;
 
 export interface ViewState {
     tab: Tab;
@@ -96,6 +98,7 @@ export class Palette {
     /** The paste a risk card holds back until the person confirms it. */
     private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
+    private tipTimer = 0;
     /** The app the copies pasted one by one were checked against when the queue started. */
     private queueTarget: string | undefined;
     /** When the palette was last used; null before its first use since Pastille started. */
@@ -238,6 +241,7 @@ export class Palette {
         Object.assign(this.v, {tab: 'history', query: ''});
         this.checkLock();
         this.v.tip = this.chooseTip();
+        if (this.v.tip) this.rememberTip(this.v.tip);
         this.redraw();
         this.prepareSearch();
         requestAnimationFrame(() => {
@@ -247,7 +251,6 @@ export class Palette {
             this.redraw();
             if (ms > SLOW_OPEN_MS)
                 invoke('report_open', {ms}).catch(e => console.error('pastille: report', e));
-            if (this.v.tip) this.rememberTip(this.v.tip);
         });
     }
 
@@ -261,13 +264,17 @@ export class Palette {
     }
 
     /**
-     * The tip given is written down once the palette is on screen and timed: the opening waits for
-     * nothing, and nothing else is redrawn or applied again for it.
+     * The tip given is known as given at once, and written to disk a moment later, once: the opening
+     * waits for no file, and openings in a row write once.
      */
     private rememberTip(tip: TipId): void {
-        const next = {...this.settings, tipsSeen: seeing(this.settings.tipsSeen, tip)};
-        this.settings = next;
-        invoke('save_settings', {settings: next}).catch(e => console.error('pastille: tip not remembered', e));
+        this.settings = {...this.settings, tipsSeen: seeing(this.settings.tipsSeen, tip)};
+        clearTimeout(this.tipTimer);
+        this.tipTimer = window.setTimeout(() => {
+            // The settings may have been read again from disk meanwhile: the tip goes in again.
+            this.settings = {...this.settings, tipsSeen: seeing(this.settings.tipsSeen, tip)};
+            invoke('save_settings', {settings: this.settings}).catch(e => console.error('pastille: tip not remembered', e));
+        }, TIP_SAVE_MS);
     }
 
     showSearch(q: string): void {

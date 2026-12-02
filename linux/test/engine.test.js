@@ -185,11 +185,13 @@ const run = async () => {
 
     host.emit('opened', JSON.stringify({at: Date.now()}));
     await wait(100);
+    check('the tip given is not written while the palette opens', !settings.tipsSeen?.length);
+    await wait(1100);
     const firstTip = JSON.parse(host.view()).status;
     check('the first opening gives the tip that names Ctrl+K', firstTip.startsWith('Tip') && firstTip.includes('Ctrl+K'), firstTip);
     check('and remembers it was given', settings.tipsSeen?.join() === 'tip.actions', JSON.stringify(settings.tipsSeen));
     host.emit('opened', JSON.stringify({at: Date.now()}));
-    await wait(100);
+    await wait(1200);
     const secondTip = JSON.parse(host.view()).status;
     check('the next opening gives another tip that applies, never the same one', secondTip !== firstTip &&
         settings.tipsSeen?.length === 2, `${secondTip} ${JSON.stringify(settings.tipsSeen)}`);

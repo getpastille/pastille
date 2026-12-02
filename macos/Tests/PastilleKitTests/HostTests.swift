@@ -518,12 +518,12 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     let host = try startedHost(backend)
     settle()
     host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
-    settle(0.1)
+    settle(1.2)
     let first = try host.view().status
     #expect(first.hasPrefix("Tip") && first.contains("⌘K"))
     #expect(backend.settings["tipsSeen"] as? [String] == ["tip.actions"])
     host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
-    settle(0.1)
+    settle(1.2)
     #expect(try host.view().status != first)
     #expect((backend.settings["tipsSeen"] as? [String])?.count == 2)
     backend.settings["tips"] = false
