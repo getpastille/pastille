@@ -6,12 +6,13 @@ import {NO_MARKS, extend, keepShown, selectAll, targets, toggle} from '../src/se
 import {TIPS, isLang, plural, words} from '../src/i18n.ts';
 import {DEFAULT_SETTINGS, allowApp, excludeApp, isPaused, median, normalizeSettings, pauseEnd} from '../src/settings.ts';
 import {SUGGEST_AFTER, flatten, historySections, itemsOf, worthFavouriting} from '../src/entries.ts';
+import {RECENT_SEARCHES, remember} from '../src/recent.ts';
 import {imageTitle} from '../src/titles.ts';
 import {IS_MAC} from '../src/platform.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     typingElsewhere: false, queryEmpty: true, queryTextSelected: false, queryAllSelected: false,
-    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, canRedo: false, onBoards: false, ...over,
+    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, canRedo: false, onBoards: false, canRecall: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
 const cmd = (key: string, over: Partial<Press> = {}) => press(key, {meta: true, ...over});
@@ -267,4 +268,20 @@ test('keys: on Boards, ⌥↑ ⌥↓ move the focused copy, ⌥← ⌥→ move t
     assert.equal(command(press('ArrowLeft', {alt: true}), ctx({onBoards: true, queryEmpty: false})), null, 'the caret moves by word');
     assert.deepEqual(command(press('ArrowDown', {alt: true}), ctx()), {kind: 'move', step: 1});
     assert.deepEqual(command(press('ArrowRight'), boards), {kind: 'board', step: 1});
+});
+
+test('keys: ↑ on the first row recalls a recent search, when the field is empty or holds the search recalled', () => {
+    assert.deepEqual(command(press('ArrowUp'), ctx({canRecall: true})), {kind: 'recall'});
+    assert.deepEqual(command(press('ArrowUp'), ctx()), {kind: 'move', step: -1});
+    assert.deepEqual(command(press('ArrowDown'), ctx({canRecall: true})), {kind: 'move', step: 1});
+    assert.deepEqual(command(press('ArrowUp', {shift: true}), ctx({canRecall: true})), {kind: 'extend', step: -1});
+});
+
+test('recent searches: the latest first, once each, and only so many', () => {
+    let recent: string[] = [];
+    for (const q of ['invoice', 'lyon', 'invoice ', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']) recent = remember(recent, q);
+    assert.deepEqual(recent.slice(0, 3), ['i', 'h', 'g']);
+    assert.equal(recent.length, RECENT_SEARCHES);
+    assert.deepEqual(remember(['lyon', 'invoice'], ' invoice'), ['invoice', 'lyon']);
+    assert.deepEqual(remember(['lyon'], '  '), ['lyon']);
 });

@@ -301,6 +301,7 @@ with an example.
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy without pasting |
 | <kbd>⌘</kbd><kbd>A</kbd> · <kbd>⇧</kbd><kbd>↑</kbd><kbd>↓</kbd> · <kbd>⌘</kbd>-click | Select all, extend the selection, pick copies one by one |
 | <kbd>⌫</kbd> · <kbd>⌘</kbd><kbd>Z</kbd> · <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd> | Delete the selection · undo a deletion, an edit or a pin, as many times as needed · redo |
+| <kbd>↑</kbd> in an empty search | Bring back the searches you used lately, the latest first (kept in memory only, cleared with the history) |
 | <kbd>Tab</kbd> | Switch between History and Boards |
 | <kbd>←</kbd> <kbd>→</kbd> | On Boards, go to the previous or next board |
 | <kbd>⌥</kbd><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>⌥</kbd><kbd>←</kbd> <kbd>→</kbd> | On Boards, move the focused copy up or down · move the board itself; <kbd>⌘</kbd><kbd>K</kbd> also creates and renames boards |

@@ -344,3 +344,25 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     try runAction(host, "unpin from the top")
     #expect(items(try host.view()).map(\.title) == ["latest", "other", "ticket 4521"])
 }
+
+/// ↑ in an empty field brings back the searches used lately, the latest first; cleared with the history.
+@MainActor @Test func upInAnEmptyFieldBringsBackTheRecentSearches() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("invoice 42", ago: 20), copy("Lyon Part-Dieu", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    for search in ["invoice", "lyon"] {
+        host.setQuery(search)
+        #expect(host.key(Press(key: "Enter")))
+        settle()
+    }
+    host.setQuery("")
+    #expect(host.key(Press(key: "ArrowUp")))
+    #expect(try host.view().query == "lyon")
+    #expect(host.key(Press(key: "ArrowUp")))
+    #expect(try host.view().query == "invoice")
+    host.setQuery("")
+    try runAction(host, "clear the history")
+    #expect(host.key(Press(key: "ArrowUp")))
+    #expect(try host.view().query == "")
+}

@@ -12,6 +12,7 @@ import {MOD} from './platform';
 import {PasteQueue, queueLabel} from './queue';
 import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
+import {remember} from './recent';
 import {rowTitle} from './rowtext';
 import {Store} from './store';
 import {locksNow} from './lock';
@@ -91,6 +92,10 @@ export class Palette {
     private flashTimer = 0;
     private prepareTimer = 0;
     private accessTimer = 0;
+    /** The searches used lately, the latest first: in memory only, forgotten with the history. */
+    private recentSearches: string[] = [];
+    /** Which recent search ↑ put in the field, while it is still there. */
+    private recalled = -1;
     /** The paste a risk card holds back until the person confirms it. */
     private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
@@ -306,6 +311,35 @@ export class Palette {
         this.redraw();
     }
 
+    /** A search that led to a paste or a copy: ↑ in an empty field brings it back. */
+    private rememberSearch(): void {
+        this.recentSearches = remember(this.recentSearches, this.v.query);
+    }
+
+    /** Whether ↑ would recall a search: on the first row, with the field empty or holding the one recalled. */
+    canRecall(): boolean {
+        const shown = this.recentSearches[this.recalled];
+        const field = this.v.query === '' || (shown !== undefined && this.v.query === shown);
+        return this.v.tab === 'history' && this.v.focus === 0 && field && this.recentSearches.length > (this.v.query === '' ? 0 : this.recalled + 1);
+    }
+
+    /** ↑ in an empty field: the latest search used; ↑ again, the one before. */
+    recall(): void {
+        const next = this.v.query === '' ? 0 : this.recalled + 1;
+        const query = this.recentSearches[next];
+        if (query === undefined) return;
+        this.recalled = next;
+        Object.assign(this.v, {query, focus: 0});
+        this.redraw();
+    }
+
+    /** The history is cleared: the searches made in it go too. */
+    clearHistory(): void {
+        this.store.clearHistory();
+        this.recentSearches = [];
+        this.recalled = -1;
+    }
+
     focusAt(index: number): void {
         if (index !== this.v.focus) {
             this.v.focus = index;
@@ -472,6 +506,7 @@ export class Palette {
 
     async paste(item: Item | undefined, original = false, confirmed = false): Promise<void> {
         if (!item) return;
+        this.rememberSearch();
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(item, original);
         const target = await this.target();
@@ -496,6 +531,7 @@ export class Palette {
     /** ⇧↵: the selected copies go one by one; the first now, each next one at the paste key of any app. */
     async pasteOneByOne(items = queueOrder(this.v.marks, this.targets()), confirmed = false): Promise<void> {
         if (items.length < 2) return this.paste(items[0]);
+        this.rememberSearch();
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(items[0], false);
         const target = await this.target();
@@ -545,6 +581,7 @@ export class Palette {
     async copy(items = this.targets(), original = false): Promise<void> {
         const item = items[0];
         if (!item) return;
+        this.rememberSearch();
         try {
             await this.store.copy(item, this.pasteOptions(original, undefined, item));
             this.flash(this.w('flash.copied'));
@@ -556,6 +593,7 @@ export class Palette {
     /** Several copies, in the order shown, pasted as one block. */
     async pasteJoined(separator: string, original = false, items = this.targets(), confirmed = false): Promise<void> {
         if (!items.length) return;
+        this.rememberSearch();
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(items[0], original);
         const target = await this.target();
@@ -571,6 +609,7 @@ export class Palette {
 
     async pasteRead(item: Item | undefined): Promise<void> {
         if (!item?.ocrText) return;
+        this.rememberSearch();
         if (!(await invoke<boolean>('accessibility_status')))
             return this.askAccess(item, false);
         try {
@@ -758,6 +797,7 @@ export class Palette {
         case 'board': this.stepBoard(c.step); break;
         case 'moveBoard': this.moveBoard(c.step); break;
         case 'moveCopy': this.moveCopy(c.step); break;
+        case 'recall': this.recall(); break;
         }
     }
 }

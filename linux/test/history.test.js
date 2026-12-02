@@ -389,6 +389,33 @@ async function pinnedForAWhile() {
     palette.dispose();
 }
 
+/** Up in an empty field brings back the searches used lately, the latest first; cleared with the history. */
+async function recentSearches() {
+    const now = Date.now();
+    const palette = await freshPalette([{kind: 'text', text: 'invoice 42', hash: 'h-r1', copiedAt: now - 2000},
+        {kind: 'text', text: 'Lyon Part-Dieu', hash: 'h-r2', copiedAt: now - 1000}]);
+    const query = () => JSON.parse(palette.host.view()).query;
+    for (const search of ['invoice', 'lyon']) {
+        palette.host.setQuery(search);
+        palette.host.key(press('Enter'), where);
+        await wait(50);
+    }
+    palette.host.setQuery('');
+    palette.host.key(press('ArrowUp'), where);
+    check('Up in an empty field brings back the latest search used', query() === 'lyon' && palette.rows().length === 1, query());
+    palette.host.key(press('ArrowUp'), where);
+    check('Up again, the one before', query() === 'invoice', query());
+    palette.host.setQuery('');
+    runAction(palette, 'clear the history');
+    palette.host.key(press('ArrowUp'), where);
+    check('the history cleared, no search comes back', query() === '', query());
+    await wait(500);
+    const saved = palette.called.filter(c => c.command === 'save_state').map(c => c.args.json);
+    check('no search is written with the history', saved.length > 0 && !saved.join().includes('"lyon"') && !saved.join().includes('"invoice"'),
+        `${saved.length} saves`);
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -405,6 +432,7 @@ const run = async () => {
     await favouritesInOrder();
     await recentlyPasted();
     await pinnedForAWhile();
+    await recentSearches();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

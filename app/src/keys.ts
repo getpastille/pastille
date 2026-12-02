@@ -10,7 +10,8 @@ export type Command =
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'held'} | {kind: 'undo'} | {kind: 'redo'}
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
-    | {kind: 'board', step: 1 | -1} | {kind: 'moveBoard', step: 1 | -1} | {kind: 'moveCopy', step: 1 | -1};
+    | {kind: 'board', step: 1 | -1} | {kind: 'moveBoard', step: 1 | -1} | {kind: 'moveCopy', step: 1 | -1}
+    | {kind: 'recall'};
 
 export interface Press {
     key: string;
@@ -40,6 +41,8 @@ export interface Context {
     canRedo: boolean;
     /** The Boards tab is shown: ← and → move between boards. */
     onBoards: boolean;
+    /** The first row is focused and the field is empty, or holds the search ↑ recalled: ↑ recalls one (older). */
+    canRecall: boolean;
 }
 
 /** Overlays that the same shortcut opens and closes. */
@@ -81,6 +84,7 @@ function boardArrows(key: string, p: Press, c: Context): Command | null {
 }
 
 function arrows(key: string, shift: boolean, c: Context): Command | null {
+    if (key === 'ArrowUp' && !shift && c.canRecall) return {kind: 'recall'};
     if (key === 'ArrowDown' || key === 'ArrowUp') {
         const step = key === 'ArrowDown' ? 1 : -1;
         return shift ? {kind: 'extend', step} : {kind: 'move', step};

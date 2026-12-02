@@ -155,7 +155,7 @@ const DECLARED: readonly Declared[] = [
     {on: 'copies', id: 'forgetDay', count: 'one', when: s => s.tab === 'history', rare: true,
         label: w => w('action.forgetDay'), keys: '', run: (p, [c]) => p.forgetDay(c)},
     {on: 'palette', id: 'clear', when: s => s.tab === 'history' && s.historySize > 0, rare: true,
-        label: w => w('action.clearHistory'), keys: '', run: p => p.store.clearHistory()},
+        label: w => w('action.clearHistory'), keys: '', run: p => p.clearHistory()},
     {on: 'palette', id: 'removeBoard', when: s => s.tab === 'boards' && s.boardCount > 1, rare: true,
         label: (w, s) => w('action.removeBoard', {board: s.boardName}), keys: '', run: p => p.store.removeBoard(p.store.activeBoard.id)},
 ];
