@@ -176,6 +176,50 @@ async function lockedPalette() {
     locked.dispose();
 }
 
+/**
+ * A palette of its own, started on `clips`, for a test that needs a history no other test touches.
+ * @returns {Promise<{host: object, rows: () => object[], called: object[], dispose: () => void}>}
+ */
+async function freshPalette(clips, extra = {}) {
+    const asked = [];
+    const own = makeSandbox({
+        invoke: async (command, args) => {
+            asked.push({command, args});
+            if (command === 'take_clips') return clips.splice(0);
+            const answer = extra[command] ?? answers[command];
+            if (!answer) throw new Error(`fake backend: unknown command ${command}`);
+            return answer(args);
+        },
+        redraw: () => {},
+        log: (level, message) => logs.push(`${level}: ${message}`),
+    });
+    const fresh = createEngine(own.sandbox);
+    fresh.start();
+    for (let i = 0; i < 100 && !asked.some(c => c.command === 'ready'); i++) await wait(10);
+    await wait(50);
+    return {host: fresh, called: asked, dispose: own.dispose,
+        rows: () => JSON.parse(fresh.view()).rows.filter(r => r.type === 'item')};
+}
+
+/** The typo corpus of core/test, through the palette as GJS runs it: 95 % found first at least. */
+async function typoCorpus() {
+    const repo = GLib.path_get_dirname(GLib.path_get_dirname(GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path())));
+    const {HISTORY, corpus} = await import(Gio.File.new_for_path(`${repo}/core/test/typos-corpus.js`).get_uri());
+    const now = Date.now();
+    const palette = await freshPalette(HISTORY.map((text, i) => ({kind: 'text', text, hash: `typo-${i}`, copiedAt: now - i * 1000}))
+        .reverse());
+    const cases = corpus();
+    const missed = cases.filter(c => {
+        palette.host.setQuery(c.typed);
+        return palette.rows()[0]?.title !== HISTORY[c.index];
+    });
+    const rate = 1 - missed.length / cases.length;
+    print(`# typos found first: ${cases.length - missed.length}/${cases.length}`);
+    check('at least 95 % of the typo corpus finds the right copy first', rate >= 0.95,
+        missed.map(c => `${c.typed} (${c.slip})`).join(', '));
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -184,6 +228,7 @@ const run = async () => {
     await universalSearch();
     await secretsMasked();
     await lockedPalette();
+    await typoCorpus();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

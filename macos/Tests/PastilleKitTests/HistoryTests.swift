@@ -153,3 +153,23 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
     #expect(backend.asked.filter { $0.0 == "authenticate" }.count == 1)
     #expect(items(try host.view()).map(\.title) == ["note"])
 }
+
+/// The slips of the typo corpus (core/test/typos-corpus.js) through the palette as JavaScriptCore
+/// runs it: two letters swapped, one left out, a key next door, accents left out or added.
+@MainActor @Test func aTypoStillFindsTheCopyMeantFirst() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("Meeting notes: budget review with the marketing team", ago: 40),
+                       copy("Bonjour Hélène, voici le récapitulatif de la commande", ago: 30),
+                       copy("The quarterly report is attached", ago: 20),
+                       copy("Kubernetes deployment rollout restart", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    for (typed, meant) in [("meetign", "Meeting notes: budget review with the marketing team"),
+                           ("recapitulatif", "Bonjour Hélène, voici le récapitulatif de la commande"),
+                           ("quartrly", "The quarterly report is attached"),
+                           ("kubernetws", "Kubernetes deployment rollout restart"),
+                           ("méeting", "Meeting notes: budget review with the marketing team")] {
+        host.setQuery(typed)
+        #expect(items(try host.view()).first?.title == meant, "\(typed)")
+    }
+}
