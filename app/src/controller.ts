@@ -247,8 +247,7 @@ export class Palette {
             this.redraw();
             if (ms > SLOW_OPEN_MS)
                 invoke('report_open', {ms}).catch(e => console.error('pastille: report', e));
-            // Written once the palette is on screen and timed: the opening waits for nothing.
-            if (this.v.tip) this.saveSettings({...this.settings, tipsSeen: seeing(this.settings.tipsSeen, this.v.tip)});
+            if (this.v.tip) this.rememberTip(this.v.tip);
         });
     }
 
@@ -256,7 +255,19 @@ export class Palette {
     private chooseTip(): TipId | null {
         if (!this.settings.tips || this.v.locked) return null;
         const {items} = this.store.state;
-        return nextTip(this.settings.tipsSeen, {top: items[0], historySize: items.length, favouriteHashes: this.store.favouriteHashes});
+        const {store} = this;
+        // The favourites are gathered only if a rule asks for them.
+        return nextTip(this.settings.tipsSeen, {top: items[0], historySize: items.length, get favouriteHashes() { return store.favouriteHashes; }});
+    }
+
+    /**
+     * The tip given is written down once the palette is on screen and timed: the opening waits for
+     * nothing, and nothing else is redrawn or applied again for it.
+     */
+    private rememberTip(tip: TipId): void {
+        const next = {...this.settings, tipsSeen: seeing(this.settings.tipsSeen, tip)};
+        this.settings = next;
+        invoke('save_settings', {settings: next}).catch(e => console.error('pastille: tip not remembered', e));
     }
 
     showSearch(q: string): void {
