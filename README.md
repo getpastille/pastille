@@ -327,6 +327,10 @@ The interface speaks English or French (Settings → Language).
 - It runs on macOS 12 or later, and on Linux with GNOME 46 or later (not KDE or other desktops).
 - On Linux, a paste is plain text: the formatting (HTML) of a copy is kept in the history but not
   written back, since GNOME Shell offers one format per paste to an extension.
+- It keeps text, links, code, colours, files, images (as PNG) and the formatting (HTML, RTF) of a
+  copy. It does not keep a PDF as a document (the Mac keeps an image of it), more than the first of
+  several texts or images copied at once, or the private formats of an app. On Linux it reads images
+  in PNG only and no RTF.
 - It is not notarised by Apple yet (see [Install](#install)).
 
 ## Questions
