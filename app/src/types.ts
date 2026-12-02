@@ -42,4 +42,6 @@ export interface Settings {
     tips: boolean;
     /** The tips already given, each given once. */
     tipsSeen: string[];
+    /** Tighter rows, the title alone on one line: more copies in sight at once. */
+    compact: boolean;
 }

@@ -31,6 +31,7 @@ export function defaults(preferred = GLib.get_language_names()) {
         pausedUntil: 0,
         tips: true,
         tipsSeen: [],
+        compact: false,
     };
 }
 
@@ -117,6 +118,7 @@ export function validated(raw, preferred) {
         pausedUntil,
         tips: bool('tips'),
         tipsSeen: Array.isArray(s.tipsSeen) ? [...new Set(s.tipsSeen.filter(t => typeof t === 'string'))] : [],
+        compact: bool('compact'),
     };
 }
 

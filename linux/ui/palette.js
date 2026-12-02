@@ -225,7 +225,7 @@ export const Palette = GObject.registerClass({
         if (this._changed('chips', vm.chips)) this._drawChips(vm.chips);
         if (this._changed('tabs', [vm.tabs, vm.tab])) this._drawTabs(vm.tabs, vm.tab);
         if (this._changed('board', vm.board)) this._drawBoard(vm.board);
-        this._list.show(vm.rows, vm.rowsFrom, vm.rowCount, vm.sectionRows, vm.focusRow, this._followFocus);
+        this._list.show(vm.rows, vm.rowsFrom, vm.rowCount, vm.sectionRows, vm.focusRow, this._followFocus, vm.compact);
         this._followFocus = false;
         // A text or a style set again is laid out again: each is set only when it changes.
         put(this._empty, 'visible', Boolean(vm.empty) && !vm.overlay);

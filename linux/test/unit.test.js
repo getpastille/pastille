@@ -22,7 +22,7 @@ const {Backend, pasteContent, queueProgress} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
 const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
-const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
+const {COMPACT, RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 const P = await load('ui/preview.js');
 
 let failures = 0;
@@ -88,6 +88,11 @@ test('settings: tips are on by default, can be turned off, and those given are k
     eq([S.validated({}, ['en']).tips, S.validated({}, ['en']).tipsSeen], [true, []]);
     const s = S.validated({tips: false, tipsSeen: ['tip.actions', 4, 'tip.actions', 'tip.join']}, ['en']);
     eq([s.tips, s.tipsSeen], [false, ['tip.actions', 'tip.join']]);
+});
+
+test('settings: compact mode is off by default and follows the setting (TASK-22)', () => {
+    eq([S.validated({}, ['en']).compact, S.validated({compact: true}, ['en']).compact, S.validated({compact: 1}, ['en']).compact],
+        [false, true, false]);
 });
 
 test('settings: GNOME keeps no lock, so the palette never asks for what it cannot check (TASK-47)', () => {
@@ -217,6 +222,19 @@ test('list geometry: rows are placed from the count and the section titles alone
         eq(g.top(row), y, `row ${row}`);
         y += g.heightOf(row);
     }
+});
+
+test('list geometry: compact rows are tighter, at least 30 % more of them in the same height (TASK-22)', () => {
+    const normal = new RowGeometry(100, [0, 40]);
+    const compact = new RowGeometry(100, [0, 40], COMPACT);
+    eq(compact.heightOf(1), COMPACT.row);
+    eq(compact.heightOf(40), COMPACT.section);
+    eq(compact.rowHeight, COMPACT.row);
+    eq(normal.rowHeight, ROW_HEIGHT);
+    eq(compact.top(41), 2 * COMPACT.section + 39 * COMPACT.row);
+    const inSight = g => g.visibleRange(0, 400)[1] - g.visibleRange(0, 400)[0];
+    ok(normal.height / compact.height >= 1.3, `${normal.height} / ${compact.height}`);
+    ok(inSight(compact) > inSight(normal), 'more rows in sight');
 });
 
 test('list geometry: the rows in sight of ten thousand are found without visiting the others', () => {

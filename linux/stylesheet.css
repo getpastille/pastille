@@ -65,6 +65,9 @@
 .pastille-thumb { border-radius: 6px; }
 .pastille-swatch { border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.08); }
 .pastille-title { font-size: 13px; }
+/* Compact mode (settings.compact): a lower row, the title alone, a smaller glyph. */
+.pastille-row.compact .pastille-glyph-box { width: 22px; height: 22px; border-radius: 5px; }
+.pastille-row.compact .pastille-thumb { border-radius: 5px; }
 .pastille-title.mono, .mono { font-family: monospace; font-size: 12px; }
 .pastille-detail { font-size: 11px; color: #a09eaf; }
 .pastille-number { font-family: monospace; font-size: 10.5px; color: #75738a; }

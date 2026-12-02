@@ -93,6 +93,14 @@ import Testing
     #expect(!again.tips && again.tipsSeen == ["tip.actions"])
 }
 
+@Test func compactModeIsOffForAnOlderFileAndKeptOnSave() throws {
+    let older = Settings.restore(#"{"lang":"en"}"#, lang: "en")
+    #expect(!older.compact)
+    var compact = older
+    compact.compact = true
+    #expect(try Settings.decode(compact.json()).compact)
+}
+
 @Test func benchAndDevBuildsKeepToThemselves() {
     #expect(Build(bundle: "io.github.perloudo.pastille") == .released)
     #expect(Build(bundle: nil) == .released)

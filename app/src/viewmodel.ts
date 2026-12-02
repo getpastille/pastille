@@ -46,6 +46,8 @@ export interface ViewModel {
     rowCount: number;
     focusRow: number;
     sectionRows: number[];
+    /** Tighter rows, the title alone (settings.compact). */
+    compact: boolean;
     empty: null | {title: string, text: string};
     status: string;
     flash: boolean;
@@ -160,6 +162,7 @@ export function viewModel(p: Palette, window?: RowWindow): ViewModel {
         rowCount: list.rowCount,
         focusRow: list.focusRow,
         sectionRows: list.sectionRows,
+        compact: p.settings.compact,
         empty: p.entries.length ? null : emptyMessage(p),
         status: statusText(p),
         flash: Boolean(p.v.flash),

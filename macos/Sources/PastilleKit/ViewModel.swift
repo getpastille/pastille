@@ -19,6 +19,8 @@ public struct ViewModel: Decodable {
     public let focusRow: Int
     /// The rows that are section titles, so that every row can be sized without being built.
     public let sectionRows: [Int]
+    /// Tighter rows, the title alone (settings.compact).
+    public let compact: Bool
     public let empty: Message?
     public let status: String
     public let flash: Bool

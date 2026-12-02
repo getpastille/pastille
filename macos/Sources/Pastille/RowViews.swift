@@ -8,6 +8,9 @@ import PastilleKit
 enum Style {
     static let rowHeight: CGFloat = 40
     static let sectionHeight: CGFloat = 26
+    /// Compact mode (settings.compact): the title alone on one line, a third more rows in sight.
+    static let compactRowHeight: CGFloat = 30
+    static let compactSectionHeight: CGFloat = 20
     static let radius: CGFloat = 12
     /// How an appearance shows the palette: dark or light, and whether Increase contrast is on.
     static func tone(_ appearance: NSAppearance) -> (dark: Bool, highContrast: Bool) {
@@ -118,7 +121,7 @@ final class ItemCell: NSTableCellView {
             swatch.widthAnchor.constraint(equalToConstant: 18), swatch.heightAnchor.constraint(equalToConstant: 18),
             title.leadingAnchor.constraint(equalTo: glyph.trailingAnchor, constant: 10),
             title.trailingAnchor.constraint(lessThanOrEqualTo: number.leadingAnchor, constant: -8),
-            title.bottomAnchor.constraint(equalTo: centerYAnchor, constant: 1),
+            titleAboveDetail,
             detail.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             detail.trailingAnchor.constraint(lessThanOrEqualTo: number.leadingAnchor, constant: -8),
             detail.topAnchor.constraint(equalTo: centerYAnchor, constant: 2),
@@ -128,6 +131,21 @@ final class ItemCell: NSTableCellView {
     }
 
     required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+    /// The title above the detail, or alone and centred in a compact row.
+    private lazy var titleAboveDetail = title.bottomAnchor.constraint(equalTo: centerYAnchor, constant: 1)
+    private lazy var titleAlone = title.centerYAnchor.constraint(equalTo: centerYAnchor)
+    private var compact = false
+    var debugTitleWidth: CGFloat { title.frame.width }
+    var debugShowsDetail: Bool { !detail.isHidden }
+
+    private func setCompact(_ on: Bool) {
+        guard on != compact else { return }
+        compact = on
+        detail.isHidden = on
+        titleAboveDetail.isActive = !on
+        titleAlone.isActive = on
+    }
 
     private static let monoFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
     private static let textFont = NSFont.systemFont(ofSize: 13)
@@ -142,8 +160,9 @@ final class ItemCell: NSTableCellView {
     }
 
     /// Sets what changed only: a text or a font set again, even unchanged, lays the row out again.
-    func show(_ row: ViewRow.Item, thumbnail: NSImage?) {
+    func show(_ row: ViewRow.Item, thumbnail: NSImage?, compact: Bool = false) {
         let focused = row.focused
+        setCompact(compact)
         if title.stringValue != row.title { title.stringValue = row.title }
         let font = row.mono ? ItemCell.monoFont : ItemCell.textFont
         if title.font != font { title.font = font }

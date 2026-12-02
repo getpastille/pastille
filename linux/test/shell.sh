@@ -312,6 +312,21 @@ else fail 'High Contrast is not followed'; fi
 gsettings reset org.gnome.desktop.a11y.interface high-contrast
 until_true "!$STATE._palette.has_style_class_name('high-contrast')" 30 || fail 'High Contrast stayed on'
 
+# Compact mode: lower rows, the title alone and as wide, a third more rows in sight (TASK-22).
+TITLE="$ROWS[0].get_child().get_children()[1].get_children()[0]"
+LOOK="JSON.stringify([$ROWS[0].height, $TITLE.width, $TITLE.clutter_text.get_layout().is_ellipsized(), $STATE._palette._list._geometry.rowHeight, $STATE._palette._list.height])"
+ev "globalThis.__pastilleNormal = $LOOK; true" >/dev/null
+ev "$STATE._host.saveSettings(JSON.stringify({...$STATE._backend.settings, compact: true})); true" >/dev/null
+if until_true "$ROWS[0].height === 30 && $ROWS[0].has_style_class_name('compact')" 30; then
+    shot compact
+    # [row height, title width, title cut, geometry row height, list height], normal then compact.
+    SAME="(() => { const n = JSON.parse(globalThis.__pastilleNormal), c = JSON.parse($LOOK); const inSight = l => Math.floor(l[4] / l[3]); return c[1] >= n[1] - 1 && c[2] === n[2] && inSight(c) >= 1.3 * inSight(n); })()"
+    if [[ "$(ev "$SAME")" == true ]]; then ok 'compact mode shows a third more rows, titles as wide'
+    else fail 'compact rows do not show more, or cut their titles' "$(ev "globalThis.__pastilleNormal + ' ' + $LOOK" || true)"; fi
+else fail 'compact mode is not drawn' "$(ev "$LOOK" || true)"; fi
+ev "$STATE._host.saveSettings(JSON.stringify({...$STATE._backend.settings, compact: false})); true" >/dev/null
+until_true "$ROWS[0].height === 40" 30 || fail 'compact mode stayed on'
+
 # Drawn again, the palette keeps its widgets: no row, tab or filter is made anew.
 WIDGETS="[...$ROWS, ...$STATE._palette._tabs.get_children(), ...$STATE._palette._chips.get_children()]"
 ev "globalThis.__pastilleWidgets = $WIDGETS; $STATE._palette.render(); true" >/dev/null

@@ -24,6 +24,8 @@ public struct Settings: Codable, Equatable {
     public var tips: Bool
     /// The tips already given, each given once.
     public var tipsSeen: [String]
+    /// Tighter rows, the title alone on one line: more copies in sight at once.
+    public var compact: Bool
 
     public var captureRules: CaptureRules {
         CaptureRules(pausedUntil: pausedUntil, excluded: Set(excludedApps.map(\.bundle)))
@@ -32,7 +34,7 @@ public struct Settings: Codable, Equatable {
     public static func defaults(lang: String) -> Settings {
         Settings(lang: lang, openShortcut: "Cmd+Shift+V", keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
                  hideSecrets: true, excludedApps: protectedApps, defaultAppsAdded: true, openAtLogin: true, pausedUntil: 0,
-                 lockAfterMinutes: 0, tips: true, tipsSeen: [])
+                 lockAfterMinutes: 0, tips: true, tipsSeen: [], compact: false)
     }
 
     /// The settings on disk (empty or damaged: the defaults). A file from before the protected

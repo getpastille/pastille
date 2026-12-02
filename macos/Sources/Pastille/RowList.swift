@@ -13,6 +13,8 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private var rows: [Int: ViewRow] = [:]
     private var rowCount = 0
     private var sectionRows: Set<Int> = []
+    /// Tighter rows, the title alone (settings.compact).
+    private var compact = false
     /// Rows of the list as the palette's script last computed it, for rows scrolled into sight.
     var rowsAt: (Range<Int>) -> [ViewRow] = { _ in [] }
     private static let page = 40
@@ -57,11 +59,12 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
     /// The rows the palette needs drawn: a window of them, from `from`, in a list of `count` rows.
-    func show(_ window: [ViewRow], from: Int, count: Int, sections: [Int], focusRow: Int) {
-        let changedShape = count != rowCount || Set(sections) != sectionRows
+    func show(_ window: [ViewRow], from: Int, count: Int, sections: [Int], focusRow: Int, compact: Bool = false) {
+        let changedShape = count != rowCount || Set(sections) != sectionRows || compact != self.compact
             || window.enumerated().contains { offset, next in rows[from + offset].map { !sameShape($0, next) } ?? true }
         rowCount = count
         sectionRows = Set(sections)
+        self.compact = compact
         rows = Dictionary(uniqueKeysWithValues: window.enumerated().map { (from + $0.offset, $0.element) })
         if changedShape {
             table.reloadData()
@@ -70,6 +73,9 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         }
         if followsFocus, focusRow >= 0, focusRow < rowCount { table.scrollRowToVisible(focusRow) }
     }
+
+    /// How many rows the list shows at once.
+    var rowsInSight: Int { table.rows(in: table.visibleRect).length }
 
     /// The rows to ask for at the next drawing: those on screen, and a page around them.
     var wantedRows: Range<Int> {
@@ -133,7 +139,8 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     func numberOfRows(in tableView: NSTableView) -> Int { rowCount }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        sectionRows.contains(row) ? Style.sectionHeight : Style.rowHeight
+        sectionRows.contains(row) ? (compact ? Style.compactSectionHeight : Style.sectionHeight)
+            : (compact ? Style.compactRowHeight : Style.rowHeight)
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
@@ -149,7 +156,7 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
             return cell
         case .item(let item)?:
             let cell = spareCells.popLast() ?? ItemCell()
-            cell.show(item, thumbnail: item.imagePath.flatMap(thumbnail))
+            cell.show(item, thumbnail: item.imagePath.flatMap(thumbnail), compact: compact)
             return cell
         }
     }

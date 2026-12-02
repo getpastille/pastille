@@ -72,6 +72,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             check(w("settings.hideSecrets"), s.hideSecrets) { on in self.apply { $0.hideSecrets = on } },
             check(w("settings.openAtLogin"), s.openAtLogin) { on in self.apply { $0.openAtLogin = on } },
             check(w("settings.tips"), s.tips) { on in self.apply { $0.tips = on } },
+            check(w("settings.compact"), s.compact) { on in self.apply { $0.compact = on } },
         ] + updateCheck(w("settings.autoUpdate"))
         let excluded = [heading(w("settings.excluded"))] + ExcludedAppsList.views(
             s.excludedApps, host: host, width: SettingsWindow.inner,

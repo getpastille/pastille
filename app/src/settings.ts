@@ -12,6 +12,7 @@ export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 export const DEFAULT_SETTINGS: Settings = {
     lang: 'en', openShortcut: IS_MAC ? 'Cmd+Shift+V' : 'Ctrl+P', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
     hideSecrets: true, excludedApps: [], defaultAppsAdded: false, openAtLogin: true, pausedUntil: 0, lockAfterMinutes: 0, tips: true, tipsSeen: [],
+    compact: false,
 };
 
 export const PAUSES = ['5min', '1h', 'tomorrow'] as const;
@@ -54,6 +55,7 @@ export function normalizeSettings(raw: unknown): Settings {
             ? r.lockAfterMinutes as number : DEFAULT_SETTINGS.lockAfterMinutes,
         tips: bool('tips'),
         tipsSeen: Array.isArray(r.tipsSeen) ? [...new Set(r.tipsSeen.filter((t): t is string => typeof t === 'string'))] : [],
+        compact: bool('compact'),
     };
 }
 

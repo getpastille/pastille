@@ -8,7 +8,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {ItemCell, SectionCell} from './rowcells.js';
-import {ROW_HEIGHT, SECTION_HEIGHT, RowGeometry} from './rowgeometry.js';
+import {COMPACT, RowGeometry} from './rowgeometry.js';
 
 /** Rows asked for at once when they scroll into sight. */
 const PAGE = 40;
@@ -54,11 +54,12 @@ class PastilleRowList extends St.ScrollView {
 
     /**
      * Shows a window of rows, from `from`, of a list of `count` rows whose section titles are at
-     * `sections`; `follow` scrolls to keep the focused row in sight (a key moved it).
+     * `sections`; `follow` scrolls to keep the focused row in sight (a key moved it); `compact`
+     * draws tighter rows, the title alone.
      */
-    show(rows, from, count, sections, focusRow, follow) {
+    show(rows, from, count, sections, focusRow, follow, compact = false) {
         this._rows = new Map(rows.map((row, i) => [from + i, row]));
-        this._geometry = new RowGeometry(count, sections);
+        this._geometry = new RowGeometry(count, sections, compact ? COMPACT : undefined);
         this._focusRow = focusRow;
         if (follow) this._follow();
         this._fill(true);
@@ -106,10 +107,11 @@ class PastilleRowList extends St.ScrollView {
         const i = this._focusRow;
         if (i < 0) return;
         const adj = this.vadjustment;
-        const top = this._geometry.top(i);
-        const bottom = top + ROW_HEIGHT;
+        const g = this._geometry;
+        const top = g.top(i);
+        const bottom = top + g.rowHeight;
         // The section title above the first row stays in sight with it.
-        const above = i > 0 && this._geometry.isSection(i - 1) ? SECTION_HEIGHT : 0;
+        const above = i > 0 && g.isSection(i - 1) ? g.sectionHeight : 0;
         if (top - above < adj.value) adj.value = Math.max(0, top - above);
         else if (bottom > adj.value + adj.page_size) adj.value = bottom - adj.page_size;
     }
@@ -136,7 +138,7 @@ class PastilleRowList extends St.ScrollView {
             if (!row) continue;
             const kind = row.type === 'section' ? 'section' : 'item';
             const cell = spare[kind].shift() ?? this._newCell(kind);
-            cell.update(row);
+            cell.update(row, g);
             if (!cell.actor.visible) cell.actor.show();
             // Index 0 is the spacer above the rows.
             if (this._canvas.get_child_at_index(drawn.length + 1) !== cell.actor) this._canvas.set_child_at_index(cell.actor, drawn.length + 1);

@@ -62,6 +62,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     var debugChosenAction: Int? { overlay.drawnChoice }
     func debugRender() { render() }
     var debugCells: [NSView] { list.debugCells }
+    var debugRowsInSight: Int { list.rowsInSight }
     /// Lays out and draws the whole window, as AppKit does before a frame reaches the screen.
     func debugDisplay() {
         debugLayout()
@@ -287,7 +288,8 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         drawChips(vm.chips)
         drawTabs(vm.tabs, active: vm.tab)
         boardBar.show(vm.board)
-        list.show(vm.rows, from: vm.rowsFrom, count: vm.rowCount, sections: vm.sectionRows, focusRow: vm.focusRow)
+        list.show(vm.rows, from: vm.rowsFrom, count: vm.rowCount, sections: vm.sectionRows, focusRow: vm.focusRow,
+                  compact: vm.compact)
         empty.isHidden = vm.empty == nil
         empty.stringValue = vm.empty.map { "\($0.title)\n\($0.text)" } ?? ""
         // An empty line keeps its height (a space): the list above it never grows or shrinks for a tip.

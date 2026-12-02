@@ -84,6 +84,16 @@ test('the first opening gives one tip, naming ⌘K, and never the same one again
     await expect(status(page)).not.toContainText('K shows every action');
 });
 
+test('compact mode draws lower rows, the title alone, a third more of them in sight', async ({page}) => {
+    await start(page, {settings: {compact: true}});
+    await copy(page, {text: 'hello'}, {text: 'another copy'});
+    const row = rows(page).first();
+    await expect(row).toContainText('another copy');
+    await expect(row.locator('.detail')).toBeHidden();
+    const compact = (await row.boundingBox())!.height;
+    expect(compact * 1.3).toBeLessThanOrEqual(40);
+});
+
 test('a search link opens the palette on that search', async ({page}) => {
     await start(page);
     await copy(page, {text: 'facture 42'}, {text: 'other'});

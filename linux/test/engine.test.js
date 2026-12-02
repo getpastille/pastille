@@ -203,6 +203,15 @@ const run = async () => {
     check('with tips turned off, the status line gives none', JSON.parse(host.view()).status === '' && settings.tipsSeen.length === 2,
         JSON.parse(host.view()).status);
 
+    check('the palette is not compact by default', JSON.parse(host.view()).compact === false);
+    settings.compact = true;
+    host.emit('settings-changed', '');
+    await wait(50);
+    check('compact mode is in the view the palette draws', JSON.parse(host.view()).compact === true);
+    settings.compact = false;
+    host.emit('settings-changed', '');
+    await wait(50);
+
     const bold = JSON.parse(host.view()).rows.find(r => r.type === 'item' && r.title === 'Bold words');
     host.hover(bold.index);
     host.key({...press, key: 'e', meta: true}, where);
