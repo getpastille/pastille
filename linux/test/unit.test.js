@@ -628,6 +628,44 @@ test('images: an image with any transparency, or already without alpha, is kept 
     eq(await compactPng(rgb) === rgb, true, 'already RGB');
 });
 
+/**
+ * Each format kept, offered on the clipboard, read as GNOME Shell reads it, prepared for a paste by
+ * the palette's own code (core/src/tidy.js) and written back: the bytes are those that went in. The
+ * HTML is kept in the history but not written back (README: a paste is plain text on Linux).
+ */
+test('round trip: text, files and images come back out byte for byte (TASK-32)', async () => {
+    const {prepareForPaste} = await import(Gio.File.new_for_path(`${repo}/core/src/tidy.js`).get_uri());
+    const enc = new TextEncoder();
+    const translucent = noisePng(128);
+    const opaque = noisePng(255);
+    const offers = [
+        {'text/plain;charset=utf-8': enc.encode('Café crème — 3 €\nligne 2'), 'text/html': enc.encode('<p>Café <b>crème</b></p>')},
+        {'text/uri-list': enc.encode('file:///tmp/a.txt\r\nfile:///tmp/pastille%20b%C3%A9.pdf\r\n')},
+        {'image/png': translucent},
+        {'image/png': opaque},
+    ];
+    const images = new Map();
+    for (const offer of offers) {
+        const saveImage = async png => {
+            const path = `/images/${images.size}.png`;
+            images.set(path, png);
+            return path;
+        };
+        const clip = await C.readClip(Object.keys(offer), async type => offer[type], saveImage);
+        const content = pasteContent(prepareForPaste(clip));
+        const [type, bytes] = C.formatFor(content, content.imagePath ? images.get(content.imagePath) : null);
+        const [offered, sent] = Object.entries(offer)[0];
+        if (offer['text/html']) eq(clip.html, '<p>Café <b>crème</b></p>', 'html kept in the history');
+        if (sent === opaque) {
+            eq(type, 'image/png');
+            eq(pngPixels(bytes), pngPixels(opaque), 'every pixel of an opaque image');
+        } else {
+            eq(type, offered, 'format');
+            eq([...bytes], [...sent], `bytes of ${offered}`);
+        }
+    }
+});
+
 test('ocr: one line per line, without blank lines or the form feed', () => {
     eq(cleanLines('  Hello \n\n world\n\f'), 'Hello\nworld');
 });
