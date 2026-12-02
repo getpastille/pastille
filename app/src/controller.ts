@@ -6,6 +6,7 @@ import {toggleKind} from '@pastille/core/query';
 import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
 
+import {editHistory, redoEdit, typed, undoEdit, type EditHistory} from './edits';
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
 import {TIPS, plural, words, type Words} from './i18n';
 import type {Command, Overlay, QuickFilter} from './keys';
@@ -86,6 +87,10 @@ export class Palette {
     private flashTimer = 0;
     private prepareTimer = 0;
     private accessTimer = 0;
+    /** ⌘Z and ⇧⌘Z in the editor. */
+    private edits: EditHistory = editHistory('');
+    /** What was typed in the editor and left unsaved, kept for the next ⌘E on the same copy. */
+    private draft: {id: string, text: string} | null = null;
     /** The paste a risk card holds back until the person confirms it. */
     private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
@@ -154,6 +159,7 @@ export class Palette {
     }
 
     reset(): void {
+        this.keepDraft();
         Object.assign(this.v, {focus: 0, marks: NO_MARKS, overlay: null, overlayQuery: '', subject: null});
     }
 
@@ -333,8 +339,43 @@ export class Palette {
         // Back from a tutorial, the list of tutorials opens on the one just read.
         const back = overlay === 'help' && this.v.overlay === 'tutorial';
         const overlayIndex = back ? Math.max(0, TUTORIALS.findIndex(t => t.id === this.v.tutorial)) : 0;
-        Object.assign(this.v, {overlay, overlayIndex, subject, overlayQuery: overlay === 'edit' ? subject?.text ?? '' : ''});
+        let overlayQuery = '';
+        if (overlay === 'edit') {
+            // A draft left on this copy comes back, and ⌘Z goes back from it to the copy as it was.
+            const text = subject?.text ?? '';
+            const draft = this.draft?.id === subject?.id ? this.draft?.text : undefined;
+            this.edits = draft === undefined ? editHistory(text) : typed(editHistory(text), draft, 0);
+            overlayQuery = draft ?? text;
+        }
+        Object.assign(this.v, {overlay, overlayIndex, subject, overlayQuery});
         this.redraw();
+    }
+
+    /** Typing in the editor. */
+    editText(text: string): void {
+        this.edits = typed(this.edits, text, Date.now());
+        this.v.overlayQuery = text;
+    }
+
+    /** ⌘Z or ⇧⌘Z in the editor: the text as it was before or after a burst of typing. */
+    private stepEdit(back: boolean): void {
+        const [text, edits] = back ? undoEdit(this.edits) : redoEdit(this.edits);
+        if (text === null) return;
+        this.edits = edits;
+        this.v.overlayQuery = text;
+        this.redraw();
+    }
+
+    /** Leaving the editor without saving: what was typed is kept, and the status line says where. */
+    private keepDraft(): void {
+        const {overlay, subject, overlayQuery} = this.v;
+        if (overlay !== 'edit' || !subject) return;
+        if (overlayQuery === subject.text) {
+            if (this.draft?.id === subject.id) this.draft = null;
+            return;
+        }
+        this.draft = {id: subject.id, text: overlayQuery};
+        this.flash(this.w('flash.draftKept', {mod: MOD}));
     }
 
     /** ⌘K « Help », then a tutorial: its card, which ← leaves for the list. */
@@ -368,6 +409,7 @@ export class Palette {
     }
 
     closeOverlay(): void {
+        this.keepDraft();
         clearInterval(this.accessTimer);
         this.heldPaste = null;
         Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false, boardGoto: false});
@@ -624,6 +666,8 @@ export class Palette {
         const item = this.v.subject;
         if (!item) return;
         const edited = await this.store.edit(item, text);
+        this.draft = null;
+        this.v.overlay = null;
         this.closeOverlay();
         await this.paste(edited);
     }
@@ -692,6 +736,8 @@ export class Palette {
         }
         case 'board': this.stepBoard(c.step); break;
         case 'filter': this.filter(c.type); break;
+        case 'editUndo': this.stepEdit(true); break;
+        case 'editRedo': this.stepEdit(false); break;
         }
     }
 }

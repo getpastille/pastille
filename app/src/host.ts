@@ -84,7 +84,8 @@ export const host = {
 
     /** Typing in an overlay's field: the filter of a list, or the text being edited. */
     setOverlayQuery: whenUnlocked((text: string) => {
-        p.v.overlayQuery = text;
+        if (p.v.overlay === 'edit') p.editText(text);
+        else p.v.overlayQuery = text;
         if (p.v.overlay === 'actions' || p.v.overlay === 'boards' || p.v.overlay === 'help') {
             p.v.overlayIndex = 0;
             p.redraw();

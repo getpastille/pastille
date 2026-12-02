@@ -11,7 +11,8 @@ export type Command =
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
     | {kind: 'board', step: 1 | -1}
-    | {kind: 'filter', type: QuickFilter};
+    | {kind: 'filter', type: QuickFilter}
+    | {kind: 'editUndo'} | {kind: 'editRedo'};
 
 /** The types one gesture filters the list by, in the order of their keys: ⌥⌘1 to ⌥⌘4. */
 export const QUICK_FILTERS = ['image', 'text', 'link', 'file'] as const;
@@ -61,6 +62,8 @@ export function command(p: Press, c: Context): Command | null {
     if (c.overlay) {
         // From a tutorial, ← goes back to the list of tutorials it was picked from.
         if (c.overlay === 'tutorial' && key === 'ArrowLeft' && !mod && !p.shift) return {kind: 'open', overlay: 'help'};
+        // In the editor, ⌘Z and ⇧⌘Z take back the typing, not a gesture on the history.
+        if (c.overlay === 'edit' && mod && key.toLowerCase() === 'z') return {kind: p.shift ? 'editRedo' : 'editUndo'};
         const back = key === 'ArrowLeft' && !mod && !p.shift && c.overlayQueryEmpty && LEFT_CLOSES.has(c.overlay);
         const glance = c.overlay === 'preview' && isSpace(key, p);
         return back || glance || (mod && TOGGLES[key] === c.overlay) ? {kind: 'closeOverlay'} : null;

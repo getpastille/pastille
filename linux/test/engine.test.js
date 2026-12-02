@@ -181,6 +181,24 @@ const run = async () => {
     check('a Space typed in a search is a space', host.key({...press, key: ' '}, where) === false && JSON.parse(host.view()).overlay === null);
     host.setQuery('');
 
+    const bold = JSON.parse(host.view()).rows.find(r => r.type === 'item' && r.title === 'Bold words');
+    host.hover(bold.index);
+    host.key({...press, key: 'e', meta: true}, where);
+    host.setOverlayQuery('Bold words, edited');
+    check('Ctrl+Z in the editor takes back the typing, not a gesture on the history',
+        host.key({...press, key: 'z', meta: true}, where) === true && JSON.parse(host.view()).overlay?.text === 'Bold words');
+    host.key({...press, key: 'z', meta: true, shift: true}, where);
+    check('Ctrl+Shift+Z types it again', JSON.parse(host.view()).overlay?.text === 'Bold words, edited');
+    host.key({...press, key: 'Escape'}, where);
+    check('Escape leaves the editor and says the edit is kept', JSON.parse(host.view()).overlay === null &&
+        JSON.parse(host.view()).status.includes('kept'), JSON.parse(host.view()).status);
+    host.key({...press, key: 'e', meta: true}, where);
+    check('Ctrl+E on the same copy brings the edit back', JSON.parse(host.view()).overlay?.text === 'Bold words, edited');
+    host.key({...press, key: 'z', meta: true}, where);
+    check('and Ctrl+Z from there goes back to the copy as it was', JSON.parse(host.view()).overlay?.text === 'Bold words');
+    host.key({...press, key: 'Escape'}, where);
+    check('the history was not touched', JSON.parse(host.view()).rows.some(r => r.type === 'item' && r.title === 'Bold words'));
+
     host.key({...press, key: '3', meta: true, alt: true}, where);
     let filtered = JSON.parse(host.view());
     check('Ctrl+Alt+3 keeps only the links, shown as a pastille',
@@ -190,7 +208,8 @@ const run = async () => {
     filtered = JSON.parse(host.view());
     check('Ctrl+Alt+3 again shows every type', filtered.chips.length === 0 && filtered.query === '', JSON.stringify(filtered.chips));
 
-    await wait(1100);
+    // Long enough for the history to be saved and the last confirmation to leave the status line.
+    await wait(1900);
     check('the history was saved', saved.includes('third copy'));
     check('at rest, nothing wakes the palette more than once a minute (CPU at rest, benchmarks/budgets.json)',
         [...pending.values()].every(ms => ms >= 60_000), JSON.stringify([...pending.values()]));

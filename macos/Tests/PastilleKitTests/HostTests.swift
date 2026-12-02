@@ -486,3 +486,28 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(try host.view().chips.isEmpty)
     #expect(try host.view().query == "")
 }
+
+/// The text the editor shows, or nil when it is not open.
+@MainActor func editorText(_ host: PaletteHost) throws -> String? {
+    if case .edit(_, _, let text) = try host.view().overlay { return text }
+    return nil
+}
+
+@MainActor @Test func commandZInTheEditorTakesBackTheTypingAndEscapeKeepsTheEdit() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("draft me")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "e", meta: true)))
+    host.setOverlayQuery("draft me, edited")
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(try editorText(host) == "draft me")
+    #expect(host.key(Press(key: "z", meta: true, shift: true)))
+    #expect(try editorText(host) == "draft me, edited")
+    #expect(host.key(Press(key: "Escape")))
+    #expect(try editorText(host) == nil)
+    #expect(try host.view().status.contains("kept"))
+    #expect(host.key(Press(key: "e", meta: true)))
+    #expect(try editorText(host) == "draft me, edited")
+    #expect(try items(host.view()).map(\.title) == ["draft me"])
+}
