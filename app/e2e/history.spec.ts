@@ -73,11 +73,15 @@ test('typing finds a favourite before the history', async ({page}) => {
     await expect(rows(page)).toHaveCount(2);
 });
 
-test('the status line gives one tip at a time and names ⌘K', async ({page}) => {
+test('the first opening gives one tip, naming ⌘K, and never the same one again', async ({page}) => {
     await start(page);
     await copy(page, {text: 'hello'});
+    await page.evaluate(() => window.pastille.open());
     await expect(status(page)).toContainText('Tip');
+    await expect(status(page)).toContainText('K shows every action');
     await expect(page.locator('footer')).toContainText('Actions');
+    await page.evaluate(() => window.pastille.open());
+    await expect(status(page)).not.toContainText('K shows every action');
 });
 
 test('a search link opens the palette on that search', async ({page}) => {

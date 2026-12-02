@@ -105,7 +105,7 @@ two minutes without pasting.
 Most of the time you paste what you just copied, so the latest copy is always on top. Your address,
 an email, a reply you send every week come back again and again: <kbd>⌘</kbd><kbd>T</kbd> keeps a
 copy in Favorites for good. Type a few letters later, and a matching copy from your boards shows up
-before the history. A copy you have pasted three times gets a nudge in the status line.
+before the history. The first copy you paste three times gets a nudge in the status line.
 
 <p align="center">
   <picture>
@@ -279,7 +279,8 @@ Open the palette with <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> (or <kbd>⌘</kbd
 <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>, <kbd>⌃</kbd><kbd>⌘</kbd><kbd>V</kbd> in the settings), or click
 the menu bar icon. You never need to learn this table: <kbd>⌘</kbd><kbd>K</kbd> lists every action
 with its key, the most used first, and <kbd>⌘</kbd><kbd>K</kbd> → *Help* walks through each feature
-with an example.
+with an example. The status line also gives a tip when one fits what you are doing, each tip once
+(Settings → Tips turns them off).
 
 <p align="center">
   <picture>

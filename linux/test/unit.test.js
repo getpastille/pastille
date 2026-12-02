@@ -84,6 +84,12 @@ test('settings: out-of-range values take their default, duplicates go', () => {
     eq(S.parse('', ['en']).lang, 'en');
 });
 
+test('settings: tips are on by default, can be turned off, and those given are kept (TASK-24)', () => {
+    eq([S.validated({}, ['en']).tips, S.validated({}, ['en']).tipsSeen], [true, []]);
+    const s = S.validated({tips: false, tipsSeen: ['tip.actions', 4, 'tip.actions', 'tip.join']}, ['en']);
+    eq([s.tips, s.tipsSeen], [false, ['tip.actions', 'tip.join']]);
+});
+
 test('settings: GNOME keeps no lock, so the palette never asks for what it cannot check (TASK-47)', () => {
     eq(S.validated({lockAfterMinutes: 5}, ['en']).lockAfterMinutes, undefined);
 });

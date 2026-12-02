@@ -29,6 +29,8 @@ export function defaults(preferred = GLib.get_language_names()) {
         defaultAppsAdded: false,
         openAtLogin: true,
         pausedUntil: 0,
+        tips: true,
+        tipsSeen: [],
     };
 }
 
@@ -113,6 +115,8 @@ export function validated(raw, preferred) {
         defaultAppsAdded: true,
         openAtLogin: bool('openAtLogin'),
         pausedUntil,
+        tips: bool('tips'),
+        tipsSeen: Array.isArray(s.tipsSeen) ? [...new Set(s.tipsSeen.filter(t => typeof t === 'string'))] : [],
     };
 }
 

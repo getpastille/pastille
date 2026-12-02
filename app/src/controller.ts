@@ -8,7 +8,7 @@ import {needsWarning} from '@pastille/core/shield';
 
 import {editHistory, redoEdit, typed, undoEdit, type EditHistory} from './edits';
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
-import {TIPS, plural, words, type Words} from './i18n';
+import {plural, words, type Words} from './i18n';
 import type {Command, Overlay, QuickFilter} from './keys';
 import {MOD} from './platform';
 import {PasteQueue, queueLabel} from './queue';
@@ -16,6 +16,7 @@ import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} 
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
 import {locksNow} from './lock';
+import {nextTip, seeing, type TipId} from './tips';
 import {TUTORIALS} from './tutorials';
 import type {Gesture} from './undo';
 import type {Item, Settings, SourceApp, Tab} from './types';
@@ -54,7 +55,8 @@ export interface ViewState {
     /** The tutorial shown by ⌘K « Help », by id. */
     tutorial: string | null;
     flash: string | null;
-    tip: number;
+    /** The tip given at this opening, if one applies and was never given (tips.ts). */
+    tip: TipId | null;
     ignored: {day: string, secret: number, excluded: number};
     openTimes: number[];
     /** The shortcut that opens the palette. */
@@ -75,7 +77,7 @@ export class Palette {
     v: ViewState = {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
-        flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
+        flash: null, tip: null, ignored: {day: today(), secret: 0, excluded: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision', locked: false,
     };
     sections: Section[] = [];
@@ -235,10 +237,12 @@ export class Palette {
         this.reset();
         Object.assign(this.v, {tab: 'history', query: ''});
         this.checkLock();
-        this.v.tip += 1;
+        this.v.tip = this.chooseTip();
         this.redraw();
         this.prepareSearch();
         requestAnimationFrame(() => {
+            // Written once the palette is on screen: the opening waits for nothing.
+            if (this.v.tip) this.saveSettings({...this.settings, tipsSeen: seeing(this.settings.tipsSeen, this.v.tip)});
             const ms = Math.max(0, Date.now() - at);
             this.v.openTimes = [...this.v.openTimes, ms].slice(-OPEN_SAMPLES);
             // The settings may already be open, showing the opening times.
@@ -246,6 +250,13 @@ export class Palette {
             if (ms > SLOW_OPEN_MS)
                 invoke('report_open', {ms}).catch(e => console.error('pastille: report', e));
         });
+    }
+
+    /** The tip for this opening: none when tips are off, the palette is locked, or every tip that applies was given. */
+    private chooseTip(): TipId | null {
+        if (!this.settings.tips || this.v.locked) return null;
+        const {items} = this.store.state;
+        return nextTip(this.settings.tipsSeen, {top: items[0], historySize: items.length, favouriteHashes: this.store.favouriteHashes});
     }
 
     showSearch(q: string): void {

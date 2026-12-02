@@ -41,6 +41,8 @@ const answers = {
     paste: () => null,
     hide_window: () => null,
     tray_state: () => null,
+    save_settings: args => Object.assign(settings, args.settings),
+    report_open: () => null,
 };
 let redraws = 0;
 const logs = [];
@@ -180,6 +182,24 @@ const run = async () => {
     host.setQuery('bold');
     check('a Space typed in a search is a space', host.key({...press, key: ' '}, where) === false && JSON.parse(host.view()).overlay === null);
     host.setQuery('');
+
+    host.emit('opened', JSON.stringify({at: Date.now()}));
+    await wait(100);
+    const firstTip = JSON.parse(host.view()).status;
+    check('the first opening gives the tip that names Ctrl+K', firstTip.startsWith('Tip') && firstTip.includes('Ctrl+K'), firstTip);
+    check('and remembers it was given', settings.tipsSeen?.join() === 'tip.actions', JSON.stringify(settings.tipsSeen));
+    host.emit('opened', JSON.stringify({at: Date.now()}));
+    await wait(100);
+    const secondTip = JSON.parse(host.view()).status;
+    check('the next opening gives another tip that applies, never the same one', secondTip !== firstTip &&
+        settings.tipsSeen?.length === 2, `${secondTip} ${JSON.stringify(settings.tipsSeen)}`);
+    settings.tips = false;
+    host.emit('settings-changed', '');
+    await wait(50);
+    host.emit('opened', JSON.stringify({at: Date.now()}));
+    await wait(100);
+    check('with tips turned off, the status line gives none', JSON.parse(host.view()).status === '' && settings.tipsSeen.length === 2,
+        JSON.parse(host.view()).status);
 
     const bold = JSON.parse(host.view()).rows.find(r => r.type === 'item' && r.title === 'Bold words');
     host.hover(bold.index);

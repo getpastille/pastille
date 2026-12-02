@@ -200,6 +200,7 @@ function settingsSheet(p: Palette): HTMLElement {
             toggleField(p, 'tidyAi', w('settings.tidyAi')),
             toggleField(p, 'hideSecrets', w('settings.hideSecrets')),
             toggleField(p, 'openAtLogin', w('settings.openAtLogin')),
+            toggleField(p, 'tips', w('settings.tips')),
             h('div', {class: 'field stacked'}, h('span', {class: 'label'}, w('settings.excluded')), excluded),
             h('div', {class: 'field stacked'}, h('span', {class: 'label'}, w('settings.ocr')),
                 h('p', {class: 'muted'}, w(`ocr.${p.v.ocrEngine}`))),

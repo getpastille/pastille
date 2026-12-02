@@ -8,7 +8,7 @@ import {actionRows, boardRows, helpRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {ALT} from './platform';
 import {itemsOf, worthFavouriting} from './entries';
-import {TIPS, plural, type Words} from './i18n';
+import {plural, type Words} from './i18n';
 import {previewOf, type Preview} from './preview';
 import {rows, type RowWindow, type ViewRow} from './rowlist';
 import type {Tab} from './types';
@@ -65,7 +65,7 @@ export function emptyMessage(p: Palette): {title: string, text: string} {
     return {title: w('empty.board'), text: w('empty.boardText', {key: `${MOD}T`, mod: MOD})};
 }
 
-/** One line, the most useful thing to say now: a confirmation, the selection, what was protected, or a tip. */
+/** One line, the most useful thing to say now: a confirmation, the selection, what was protected, or this opening's tip. */
 export function statusText(p: Palette): string {
     const w = p.w;
     const {v} = p;
@@ -76,11 +76,14 @@ export function statusText(p: Palette): string {
         if (v.ignored.secret) return plural(w, 'status.ignored', v.ignored.secret);
         if (v.ignored.excluded) return plural(w, 'status.excluded', v.ignored.excluded);
     }
-    const focused = v.tab === 'history' ? itemsOf(p.focused)[0] : undefined;
-    if (focused && worthFavouriting(focused, p.store.favouriteHashes))
-        return w('status.favourite', {n: focused.uses ?? 0, mod: MOD});
-    const tip = w(TIPS[v.tip % TIPS.length], {mod: MOD, alt: ALT});
-    return w('status.tip', {tip});
+    if (!v.tip) return '';
+    if (v.tip === 'favourite') {
+        // The nudge speaks of the copy it was given for, and goes when the focus leaves it.
+        const focused = v.tab === 'history' ? itemsOf(p.focused)[0] : undefined;
+        return focused && worthFavouriting(focused, p.store.favouriteHashes)
+            ? w('status.favourite', {n: focused.uses ?? 0, mod: MOD}) : '';
+    }
+    return w('status.tip', {tip: w(v.tip, {mod: MOD, alt: ALT})});
 }
 
 function board(p: Palette): ViewModel['board'] {

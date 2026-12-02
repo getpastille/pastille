@@ -511,3 +511,25 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(try editorText(host) == "draft me, edited")
     #expect(try items(host.view()).map(\.title) == ["draft me"])
 }
+
+@MainActor @Test func eachTipIsGivenOnceWhenItAppliesAndTheSettingsTurnThemOff() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("one", ago: 1), copy("two")]
+    let host = try startedHost(backend)
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle(0.1)
+    let first = try host.view().status
+    #expect(first.hasPrefix("Tip") && first.contains("⌘K"))
+    #expect(backend.settings["tipsSeen"] as? [String] == ["tip.actions"])
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle(0.1)
+    #expect(try host.view().status != first)
+    #expect((backend.settings["tipsSeen"] as? [String])?.count == 2)
+    backend.settings["tips"] = false
+    host.emit("settings-changed")
+    settle()
+    host.emit("opened", ["at": Date().timeIntervalSince1970 * 1000])
+    settle(0.1)
+    #expect(try host.view().status == "")
+}
