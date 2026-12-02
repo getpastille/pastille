@@ -290,7 +290,8 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         list.show(vm.rows, from: vm.rowsFrom, count: vm.rowCount, sections: vm.sectionRows, focusRow: vm.focusRow)
         empty.isHidden = vm.empty == nil
         empty.stringValue = vm.empty.map { "\($0.title)\n\($0.text)" } ?? ""
-        status.stringValue = vm.status
+        // An empty line keeps its height (a space): the list above it never grows or shrinks for a tip.
+        status.stringValue = vm.status.isEmpty ? " " : vm.status
         status.textColor = vm.flash ? .secondaryLabelColor : .tertiaryLabelColor
         let actions = "\(vm.actionsKeys)  \(vm.actionsLabel)"
         if actions != drawnActions {
