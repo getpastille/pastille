@@ -13,7 +13,7 @@ import {shortcutOf} from './shortcut';
 import type {Settings} from './types';
 import {pretty} from './view';
 import {TUTORIALS, tutorialCard} from './tutorials';
-import {previewOf, type Preview} from './preview';
+import {previewOf, previewTitle, type Preview} from './preview';
 import {riskWords} from './viewmodel';
 
 export function renderOverlay(p: Palette): HTMLElement | null {
@@ -110,7 +110,7 @@ function previewSheet(p: Palette): HTMLElement | null {
     const item = p.v.subject;
     if (!item) return null;
     return sheet(w('preview.title'),
-        h('div', {class: 'sheet-head'}, h('strong', {}, w('preview.title')), h('kbd', {}, `${MOD}Y`)),
+        h('div', {class: 'sheet-head'}, h('strong', {}, previewTitle(item, w, p.settings.lang)), h('kbd', {}, `${MOD}Y`)),
         h('div', {class: 'sheet-body'}, previewBody(previewOf(item, w))));
 }
 

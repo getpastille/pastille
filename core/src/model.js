@@ -20,6 +20,14 @@ export function emptyState() {
 /** The earlier copies of one content a copy remembers, the most recent first; its count goes on. */
 export const ORIGINS_KEPT = 10;
 
+/**
+ * When a copy was made. A paste or « Bring to the top » moves it up with a new `createdAt`; the time
+ * it was copied stays in `copiedAt`. Copies saved before that was kept have only `createdAt`.
+ */
+export function copiedAt(item) {
+    return item.copiedAt ?? item.createdAt;
+}
+
 /** The fields of `fields` that hold a value. */
 const present = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
@@ -30,9 +38,9 @@ const present = fields => Object.fromEntries(Object.entries(fields).filter(([, v
  * brings its own.
  */
 function copiedAgain(existing, item) {
-    const {html, rtf, app, source, ...rest} = existing;
+    const {html, rtf, app, source, copiedAt: _copiedAt, ...rest} = existing;
     const rich = item.html !== undefined || item.rtf !== undefined;
-    const origin = present({copiedAt: existing.createdAt, app, source});
+    const origin = present({copiedAt: copiedAt(existing), app, source});
     return {
         ...rest,
         ...present(rich ? {html: item.html, rtf: item.rtf} : {html, rtf}),
@@ -72,7 +80,7 @@ export function recordPaste(state, id, now, {forgetOneTime = true} = {}) {
     const rest = state.items.filter(i => i.id !== id);
     if (forgetOneTime && looksOneTime(pasted.text) && !pasted.starred)
         return {...state, items: rest};
-    const used = {...pasted, createdAt: now, usedAt: now, uses: (pasted.uses ?? 0) + 1};
+    const used = {...pasted, copiedAt: copiedAt(pasted), createdAt: now, usedAt: now, uses: (pasted.uses ?? 0) + 1};
     return {...state, items: [used, ...rest]};
 }
 

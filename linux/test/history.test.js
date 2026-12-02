@@ -250,6 +250,24 @@ async function renameByHand() {
     palette.dispose();
 }
 
+/** The preview says when a copy was made, and when it was last pasted. */
+async function copyAndPasteDates() {
+    const copied = new Date();
+    copied.setHours(0, 30, 0, 0);
+    const palette = await freshPalette([{kind: 'text', text: 'Invoice 42', hash: 'h-dates', copiedAt: copied.getTime()}]);
+    const title = () => JSON.parse(palette.host.view()).overlay?.title;
+    palette.host.key(press('y', {meta: true}), where);
+    check('the preview says when the copy was made, and that it was never pasted', title() === 'Copied today at 00:30 · never pasted',
+        title());
+    palette.host.key(press('Escape'), where);
+    palette.host.key(press('Enter'), where);
+    await wait(50);
+    palette.host.key(press('y', {meta: true}), where);
+    check('after a paste, it still says when the copy was made, and when it was pasted',
+        /^Copied today at 00:30 · pasted today at \d\d:\d\d$/.test(title() ?? ''), title());
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -260,6 +278,7 @@ const run = async () => {
     await lockedPalette();
     await typoCorpus();
     await renameByHand();
+    await copyAndPasteDates();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

@@ -3,10 +3,11 @@
 // link with its site, an image, files by name. Pure: the web, macOS and GNOME palettes draw it.
 
 import {type CodeMark, highlight} from '@pastille/core/highlight';
+import {copiedAt} from '@pastille/core/model';
 import {recognize} from '@pastille/core/recognize';
 import {hiddenChars} from '@pastille/core/shield';
 
-import type {Words} from './i18n.ts';
+import {plural, type Lang, type Words} from './i18n.ts';
 import {shownImage} from './images.ts';
 import type {Item} from './types';
 
@@ -40,4 +41,27 @@ export function previewOf(item: Item, w: Words): Preview {
     const text = previewText(item, w);
     // A hidden message is read first: its warning is not code to colour.
     return item.kind === 'code' && text === item.text ? {type: 'code', text, marks: highlight(text)} : {type: 'text', text};
+}
+
+const DAY_MS = 86_400_000;
+const startOfDay = (ts: number): number => new Date(ts).setHours(0, 0, 0, 0);
+
+/** A moment as the preview says it: today at 14:30, yesterday at 09:12, Nov 28, 09:12. */
+function when(ts: number, w: Words, lang: Lang, now: number): string {
+    const date = new Date(ts);
+    const time = date.toLocaleTimeString(lang, {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+    const days = Math.round((startOfDay(now) - startOfDay(ts)) / DAY_MS);
+    if (days === 0) return w('when.today', {time});
+    if (days === 1) return w('when.yesterday', {time});
+    const sameYear = date.getFullYear() === new Date(now).getFullYear();
+    return w('when.date', {date: date.toLocaleString(lang, {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+        hourCycle: 'h23', ...(sameYear ? {} : {year: 'numeric'})})});
+}
+
+/** The preview's title: when the copy was made, and when it was last pasted. */
+export function previewTitle(item: Item, w: Words, lang: Lang, now = Date.now()): string {
+    const copied = w('preview.copied', {when: when(copiedAt(item), w, lang, now)});
+    const pasted = item.usedAt === undefined ? w('preview.never')
+        : plural(w, 'preview.pasted', item.uses ?? 1, {when: when(item.usedAt, w, lang, now)});
+    return `${copied} · ${pasted}`;
 }

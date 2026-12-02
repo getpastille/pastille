@@ -6,7 +6,10 @@ export interface Item {
     kind: Kind;
     text: string;
     hash: string;
+    /** Its place in time: when it was copied, or last moved to the top (a paste, « Bring to the top »). */
     createdAt: number;
+    /** When it was copied, once a paste has moved it to the top since (absent: `createdAt`). */
+    copiedAt?: number;
     imagePath?: string;
     ocrText?: string;
     /** A name given by hand: the row shows it instead of the automatic title. */

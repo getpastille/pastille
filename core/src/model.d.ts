@@ -6,6 +6,8 @@ export const DEFAULT_BOARD_ID: string;
 export const HISTORY_SIZE: number;
 export const ORIGINS_KEPT: number;
 export function emptyState(): State;
+/** When a copy was made: a paste moves it up without making it a newer copy. */
+export function copiedAt(item: Item): number;
 export function addItem(state: State, item: Item, maxSize?: number): State;
 export function recordPaste(state: State, id: string, now: number, options?: {forgetOneTime?: boolean}): State;
 export function forgetApp(state: State, bundle: string): State;

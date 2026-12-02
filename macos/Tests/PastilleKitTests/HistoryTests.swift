@@ -206,3 +206,30 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(host.key(Press(key: "z", meta: true)))
     #expect(items(try host.view()).first?.title == "SELECT public.users")
 }
+
+/// The preview says when a copy was made, and when it was last pasted: a paste moves it to the top
+/// without making it a newer copy.
+@MainActor @Test func thePreviewSaysWhenACopyWasMadeAndLastPasted() throws {
+    let backend = FakeBackend()
+    var copied = Calendar.current.startOfDay(for: Date()).addingTimeInterval(30 * 60)
+    if copied > Date() { copied = Date() }
+    let time = { (d: Date) -> String in
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: d)
+    }
+    backend.waiting = [copy("Invoice 42", ago: Date().timeIntervalSince(copied))]
+    let host = try startedHost(backend)
+    settle()
+    func title() throws -> String? {
+        if case .preview(let title, _, _) = try host.view().overlay { return title }
+        return nil
+    }
+    #expect(host.key(Press(key: "y", meta: true)))
+    #expect(try title() == "Copied today at \(time(copied)) · never pasted")
+    #expect(host.key(Press(key: "Escape")))
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    #expect(host.key(Press(key: "y", meta: true)))
+    #expect(try title()?.hasPrefix("Copied today at \(time(copied)) · pasted today at ") == true)
+}
