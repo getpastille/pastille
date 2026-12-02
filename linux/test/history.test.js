@@ -35,6 +35,7 @@ const answers = {
     accessibility_status: () => true,
     target_app: () => null,
     paste: () => null,
+    copy: () => null,
     hide_window: () => null,
     tray_state: () => null,
 };
@@ -136,6 +137,27 @@ async function secretsMasked() {
     check('a token, alone or as a setting, is masked; an IMEI is not', top === 'npm_••••••••,NPM_••••••••,490154203237518', top);
 }
 
+/** Ctrl+C on several copies: one block on the clipboard, in the block paste's order, nothing pasted (TASK-9). */
+async function copySeveral() {
+    const now = Date.now();
+    await copy({kind: 'text', text: 'zebra one', hash: 'h-z1', copiedAt: now - 2},
+        {kind: 'text', text: 'zebra two', hash: 'h-z2', copiedAt: now - 1},
+        {kind: 'text', text: 'zebra three', hash: 'h-z3', copiedAt: now});
+    host.setQuery('zebra');
+    const pastes = called.filter(c => c.command === 'paste').length;
+    // The search is typed: a first Ctrl+A selects its text, the next the copies.
+    host.key(press('a', {meta: true}), {...where, queryAllSelected: true});
+    host.key(press('c', {meta: true}), where);
+    await wait(50);
+    const copied = called.filter(c => c.command === 'copy').at(-1)?.args?.clip?.text;
+    check('Ctrl+C copies the selected copies as one block, in the order shown', copied === 'zebra three\nzebra two\nzebra one',
+        JSON.stringify(copied));
+    check('Ctrl+C pastes nothing', called.filter(c => c.command === 'paste').length === pastes);
+    const label = called.filter(c => c.command === 'tray_state' && 'queue' in c.args).at(-1)?.args?.queue;
+    check('the top bar says how many copies were copied', label === '3 copied', JSON.stringify(label));
+    host.setQuery('');
+}
+
 /**
  * The palette's lock, as the engine runs it in GJS. GNOME itself does not offer the lock yet (its
  * backend has no way to authenticate, TASK-47): this fake one says yes or no as the Mac's does.
@@ -183,6 +205,7 @@ const run = async () => {
     await undoAndRedo();
     await universalSearch();
     await secretsMasked();
+    await copySeveral();
     await lockedPalette();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };

@@ -104,6 +104,23 @@ func copy(_ text: String, ago: Double = 0) -> [String: Any] {
     #expect(backend.pasted() == ["c\nb"])
 }
 
+/// ⌘C on several copies puts them on the clipboard as one block, in the block paste's order, without
+/// pasting; the menu bar says how many (TASK-9).
+@MainActor @Test func commandCCopiesTheSelectionAsOneBlockWithoutPasting() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("a", ago: 2), copy("b", ago: 1), copy("c")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "a", meta: true)))
+    #expect(host.key(Press(key: "c", meta: true)))
+    settle()
+    let copied = backend.asked.filter { $0.0 == "copy" }.compactMap { ($0.1["clip"] as? [String: Any])?["text"] as? String }
+    #expect(copied == ["c\nb\na"])
+    #expect(backend.pasted().isEmpty)
+    let labels = backend.asked.filter { $0.0 == "tray_state" && $0.1.keys.contains("queue") }.map { QueueProgress(json: $0.1["queue"])?.label }
+    #expect(labels == ["3 copied"])
+}
+
 @MainActor @Test func aKeyTypedInTheSearchFieldStaysThere() throws {
     let host = try startedHost(FakeBackend())
     settle()

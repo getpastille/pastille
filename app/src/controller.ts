@@ -9,7 +9,7 @@ import {flatten, historySections, itemsOf, plainSection, type Entry, type Sectio
 import {TIPS, plural, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
 import {MOD} from './platform';
-import {PasteQueue, queueLabel} from './queue';
+import {END_SHOWN_MS, PasteQueue, queueLabel} from './queue';
 import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {Store} from './store';
@@ -88,6 +88,7 @@ export class Palette {
     /** The paste a risk card holds back until the person confirms it. */
     private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
+    private saidTimer = 0;
     /** The app the copies pasted one by one were checked against when the queue started. */
     private queueTarget: string | undefined;
     /** When the palette was last used; null before its first use since Pastille started. */
@@ -476,15 +477,37 @@ export class Palette {
         if (item) await this.copy([item], this.v.pendingOriginal);
     }
 
+    /**
+     * ⌘C: the copy on the clipboard without pasting it; several go as one block, one per line, in the
+     * order of the block paste. The native palette closes on a copy: how many were copied is also said
+     * beside the menu bar icon for a moment, unless copies pasted one by one are counted there.
+     */
     async copy(items = this.targets(), original = false): Promise<void> {
         const item = items[0];
         if (!item) return;
         try {
-            await this.store.copy(item, this.pasteOptions(original, undefined, item));
-            this.flash(this.w('flash.copied'));
+            if (items.length === 1) {
+                await this.store.copy(item, this.pasteOptions(original, undefined, item));
+                this.flash(this.w('flash.copied'));
+                return;
+            }
+            const n = await this.store.copyJoined(items, '\n', this.pasteOptions(original));
+            this.v.marks = NO_MARKS;
+            const said = this.w('flash.copiedMany', {n});
+            this.flash(said);
+            if (!this.queue.active) this.sayInMenuBar(said);
         } catch (e) {
             this.flash(this.w('flash.pasteFailed', {error: String(e)}));
         }
+    }
+
+    /** A few words beside the menu bar icon, as the end of a paste queue is said, gone after a moment. */
+    private sayInMenuBar(text: string): void {
+        const tray = (queue: string | null) =>
+            invoke('tray_state', {queue}).catch(e => console.error('pastille: tray state', e));
+        clearTimeout(this.saidTimer);
+        tray(text);
+        this.saidTimer = window.setTimeout(() => { if (!this.queue.active) tray(null); }, END_SHOWN_MS);
     }
 
     /** Several copies, in the order shown, pasted as one block. */
