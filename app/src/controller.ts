@@ -2,6 +2,7 @@
 // The palette's state and every operation on it; the keyboard, ⌘K and the mouse all come here.
 
 import {invoke} from './native';
+import {shiftPeriod} from '@pastille/core/query';
 import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
 
@@ -332,6 +333,17 @@ export class Palette {
         this.recalled = next;
         Object.assign(this.v, {query, focus: 0});
         this.redraw();
+    }
+
+    /** Whether the history search names a day, a week or a month that ⌥← ⌥→ can step. */
+    canShiftPeriod(): boolean {
+        return this.v.tab === 'history' && shiftPeriod(this.v.query, 1) !== null;
+    }
+
+    /** ⌥← ⌥→: the day, week or month of the search before or after, written out (TASK-34). */
+    shiftPeriod(step: 1 | -1): void {
+        const query = shiftPeriod(this.v.query, step);
+        if (query !== null) this.setQuery(query);
     }
 
     /** The history is cleared: the searches made in it go too. */
@@ -799,6 +811,7 @@ export class Palette {
         case 'moveBoard': this.moveBoard(c.step); break;
         case 'moveCopy': this.moveCopy(c.step); break;
         case 'recall': this.recall(); break;
+        case 'shiftPeriod': this.shiftPeriod(c.step); break;
         }
     }
 }

@@ -367,6 +367,23 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(try host.view().query == "")
 }
 
+/// A week typed in the search keeps its copies; ⌥← goes to the week before, ⌥→ back (TASK-34).
+@MainActor @Test func optionArrowsStepThroughTheWeeks() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("last week", ago: 7 * 86_400), copy("this week", ago: 1)]
+    let host = try startedHost(backend)
+    settle()
+    host.setQuery("week")
+    #expect(items(try host.view()).map(\.title) == ["this week"])
+    #expect(host.key(Press(key: "ArrowLeft", alt: true)))
+    #expect(try host.view().query.hasPrefix("week:"))
+    #expect(items(try host.view()).map(\.title) == ["last week"])
+    #expect(host.key(Press(key: "ArrowRight", alt: true)))
+    #expect(items(try host.view()).map(\.title) == ["this week"])
+    host.setQuery("lyon")
+    #expect(!host.key(Press(key: "ArrowLeft", alt: true)))
+}
+
 /// With the setting on, the history lists the copies pasted most first; off by default, and a
 /// settings file from before the setting reads it off.
 @MainActor @Test func theHistoryCanBeRankedByNumberOfPastes() throws {

@@ -11,7 +11,7 @@ export type Command =
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
     | {kind: 'board', step: 1 | -1} | {kind: 'moveBoard', step: 1 | -1} | {kind: 'moveCopy', step: 1 | -1}
-    | {kind: 'recall'};
+    | {kind: 'recall'} | {kind: 'shiftPeriod', step: 1 | -1};
 
 export interface Press {
     key: string;
@@ -43,6 +43,8 @@ export interface Context {
     onBoards: boolean;
     /** The first row is focused and the field is empty, or holds the search ↑ recalled: ↑ recalls one (older). */
     canRecall: boolean;
+    /** The search names a day, a week or a month: ⌥← ⌥→ step to the one before or after. */
+    canShiftPeriod: boolean;
 }
 
 /** Overlays that the same shortcut opens and closes. */
@@ -65,7 +67,7 @@ export function command(p: Press, c: Context): Command | null {
     }
     if (c.typingElsewhere)
         return null;
-    const found = boardArrows(key, p, c) ?? arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
+    const found = boardArrows(key, p, c) ?? periodArrows(key, p, c) ?? arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
     // Copies go one per press: a held ⌫ that has just emptied the search stops there.
     return found?.kind === 'delete' && p.repeat ? {kind: 'held'} : found;
 }
@@ -81,6 +83,12 @@ function boardArrows(key: string, p: Press, c: Context): Command | null {
     if (key === 'ArrowUp' || key === 'ArrowDown') return {kind: 'moveCopy', step: key === 'ArrowDown' ? 1 : -1};
     if (c.queryEmpty && (key === 'ArrowLeft' || key === 'ArrowRight')) return {kind: 'moveBoard', step: key === 'ArrowRight' ? 1 : -1};
     return null;
+}
+
+/** ⌥← ⌥→ with a period in the search: the day, week or month before or after (TASK-34). */
+function periodArrows(key: string, p: Press, c: Context): Command | null {
+    if (!c.canShiftPeriod || !p.alt || p.meta || p.shift || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return null;
+    return {kind: 'shiftPeriod', step: key === 'ArrowRight' ? 1 : -1};
 }
 
 function arrows(key: string, shift: boolean, c: Context): Command | null {

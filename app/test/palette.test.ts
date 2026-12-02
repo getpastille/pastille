@@ -12,7 +12,7 @@ import {IS_MAC} from '../src/platform.ts';
 
 const ctx = (over: Partial<Context> = {}): Context => ({
     typingElsewhere: false, queryEmpty: true, queryTextSelected: false, queryAllSelected: false,
-    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, canRedo: false, onBoards: false, canRecall: false, ...over,
+    hasMarks: false, overlay: null, overlayQueryEmpty: true, canUndo: false, canRedo: false, onBoards: false, canRecall: false, canShiftPeriod: false, ...over,
 });
 const press = (key: string, over: Partial<Press> = {}): Press => ({key, meta: false, ctrl: false, alt: false, shift: false, ...over});
 const cmd = (key: string, over: Partial<Press> = {}) => press(key, {meta: true, ...over});
@@ -275,6 +275,14 @@ test('keys: ↑ on the first row recalls a recent search, when the field is empt
     assert.deepEqual(command(press('ArrowUp'), ctx()), {kind: 'move', step: -1});
     assert.deepEqual(command(press('ArrowDown'), ctx({canRecall: true})), {kind: 'move', step: 1});
     assert.deepEqual(command(press('ArrowUp', {shift: true}), ctx({canRecall: true})), {kind: 'extend', step: -1});
+});
+
+test('keys: with a day, a week or a month in the search, ⌥← ⌥→ step to the one before or after', () => {
+    const dated = ctx({queryEmpty: false, canShiftPeriod: true});
+    assert.deepEqual(command(press('ArrowLeft', {alt: true}), dated), {kind: 'shiftPeriod', step: -1});
+    assert.deepEqual(command(press('ArrowRight', {alt: true}), dated), {kind: 'shiftPeriod', step: 1});
+    assert.equal(command(press('ArrowLeft', {alt: true}), ctx({queryEmpty: false})), null, 'without one, the caret moves by word');
+    assert.equal(command(press('ArrowLeft'), dated), null, 'a plain ← moves the caret');
 });
 
 test('recent searches: the latest first, once each, and only so many', () => {

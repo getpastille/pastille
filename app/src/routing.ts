@@ -32,6 +32,7 @@ export function routeKey(p: Palette, press: Press, where: Where): boolean {
         canRedo: p.store.toRedo !== null,
         onBoards: p.v.tab === 'boards',
         canRecall: p.canRecall(),
+        canShiftPeriod: p.canShiftPeriod(),
     });
     if (c) {
         p.run(c);

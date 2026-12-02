@@ -437,6 +437,25 @@ async function rankedByUse() {
     }
 }
 
+/** A week typed in the search keeps its copies; ⌥← goes to the week before, ⌥→ back (TASK-34). */
+async function weekByWeek() {
+    const now = Date.now();
+    const day = 86_400_000;
+    const palette = await freshPalette([{kind: 'text', text: 'last week', hash: 'h-w1', copiedAt: now - 7 * day},
+        {kind: 'text', text: 'this week', hash: 'h-w2', copiedAt: now - 1000}]);
+    const query = () => JSON.parse(palette.host.view()).query;
+    const titles = () => palette.rows().map(r => r.title).join();
+    palette.host.setQuery('week');
+    check('week keeps the copies of this week', titles() === 'this week', titles());
+    check('Option-Left goes to the week before', palette.host.key(press('ArrowLeft', {alt: true}), where) &&
+        /^week:\d{4}-\d{2}-\d{2}$/.test(query()) && titles() === 'last week', `${query()}: ${titles()}`);
+    palette.host.key(press('ArrowRight', {alt: true}), where);
+    check('Option-Right comes back to this week', titles() === 'this week', `${query()}: ${titles()}`);
+    palette.host.setQuery('lyon');
+    check('without a period, Option-Left is left to the field', !palette.host.key(press('ArrowLeft', {alt: true}), where));
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -455,6 +474,7 @@ const run = async () => {
     await pinnedForAWhile();
     await recentSearches();
     await rankedByUse();
+    await weekByWeek();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 
