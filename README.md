@@ -331,6 +331,8 @@ The interface speaks English or French (Settings → Language).
   copy. It does not keep a PDF as a document (the Mac keeps an image of it), more than the first of
   several texts or images copied at once, or the private formats of an app. On Linux it reads images
   in PNG only and no RTF.
+- On Linux, a copy remembers its app and its window's title but not the address of a page:
+  <kbd>Ctrl</kbd><kbd>O</kbd> opens the app, not the page.
 - It is not notarised by Apple yet (see [Install](#install)).
 
 ## Questions
