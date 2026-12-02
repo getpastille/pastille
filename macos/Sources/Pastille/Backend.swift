@@ -24,6 +24,12 @@ final class Backend: HostBackend {
     private(set) var skipsNextCopy = false
     private let ocrQueue = DispatchQueue(label: "pastille.ocr", qos: .utility)
     private let thumbnails = NSCache<NSString, NSImage>()
+    /// Rows' images, a few kilobytes each: those of a few pages around the rows in sight (TASK-7).
+    private let rowThumbnails: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 120
+        return cache
+    }()
 
     init(store: Store, clipboard: Clipboard = Clipboard()) throws {
         self.store = store
@@ -72,14 +78,29 @@ final class Backend: HostBackend {
         host?.emit("clips")
     }
 
-    func forgetThumbnails() { thumbnails.removeAllObjects() }
+    func forgetThumbnails() {
+        thumbnails.removeAllObjects()
+        rowThumbnails.removeAllObjects()
+    }
 
-    /// An image of the history, or an image file copied as a file (a capture), read where it lies.
-    func thumbnail(_ path: String) -> NSImage? {
-        if let cached = thumbnails.object(forKey: path as NSString) { return cached }
-        guard let data = (try? store.readPNG(path: path)) ?? ImageFile.read(path), let shown = ImageFile.downsampled(data) else { return nil }
-        let image = NSImage(cgImage: shown.image, size: shown.size)
-        thumbnails.setObject(image, forKey: path as NSString)
+    /// An image of the history, or an image file copied as a file (a capture), read where it lies, as
+    /// the preview shows it.
+    func thumbnail(_ path: String) -> NSImage? { image(path, maxPixels: ImageFile.shownPixels, in: thumbnails) }
+
+    /// The same image as its row shows it: decoded at the row's size, never the preview's 1024 pixels
+    /// (4 MB for a screenshot) for 24 points.
+    func rowThumbnail(_ path: String) -> NSImage? { image(path, maxPixels: ImageFile.rowPixels, in: rowThumbnails) }
+
+    private func image(_ path: String, maxPixels: Int, in cache: NSCache<NSString, NSImage>) -> NSImage? {
+        if let cached = cache.object(forKey: path as NSString) { return cached }
+        guard let data = (try? store.readPNG(path: path)) ?? ImageFile.read(path),
+              let shown = ImageFile.downsampled(data, maxPixels: maxPixels) else { return nil }
+        // A bitmap of the decoded pixels, drawn at the image's own size: its pixels are what it costs.
+        let pixels = NSBitmapImageRep(cgImage: shown.image)
+        pixels.size = shown.size
+        let image = NSImage(size: shown.size)
+        image.addRepresentation(pixels)
+        cache.setObject(image, forKey: path as NSString)
         return image
     }
 

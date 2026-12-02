@@ -12,6 +12,11 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     /// The rows built so far, by row, and how many rows the whole list has.
     private var rows: [Int: ViewRow] = [:]
     private var rowCount = 0
+    /// The rows the palette sent with its drawing, kept; and the pages asked for since, oldest first,
+    /// a few kept: scrolling 10,000 copies keeps the rows around those in sight, not all of them (TASK-7).
+    private var sent = 0..<0
+    private var pages: [Int] = []
+    private static let keptPages = 6
     private var sectionRows: Set<Int> = []
     /// Rows of the list as the palette's script last computed it, for rows scrolled into sight.
     var rowsAt: (Range<Int>) -> [ViewRow] = { _ in [] }
@@ -63,6 +68,8 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         rowCount = count
         sectionRows = Set(sections)
         rows = Dictionary(uniqueKeysWithValues: window.enumerated().map { (from + $0.offset, $0.element) })
+        sent = from..<from + window.count
+        pages = []
         if changedShape {
             table.reloadData()
         } else if !window.isEmpty {
@@ -84,6 +91,13 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         if let built = rows[row] { return built }
         let start = row / RowList.page * RowList.page
         for (offset, fetched) in rowsAt(start..<min(rowCount, start + RowList.page)).enumerated() { rows[start + offset] = fetched }
+        pages.append(start)
+        if pages.count > RowList.keptPages {
+            let oldest = pages.removeFirst()
+            for index in oldest..<oldest + RowList.page where !sent.contains(index) && !pages.contains(index / RowList.page * RowList.page) {
+                rows[index] = nil
+            }
+        }
         return rows[row]
     }
 

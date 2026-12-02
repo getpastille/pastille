@@ -139,7 +139,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         list.onHover = { [weak self] index, cell in self?.hovered(index, cell) }
         list.onClick = { [weak self] index, shift, command in self?.host.click(index, shift: shift, command: command) }
         list.onLeave = { [weak self] in self?.hidePeek() }
-        list.thumbnail = { [weak self] in self?.backend.thumbnail($0) }
+        list.thumbnail = { [weak self] in self?.backend.rowThumbnail($0) }
         list.rowsAt = { [weak self] window in (try? self?.host.rows(window)) ?? [] }
         boardBar.onPick = { [weak self] in self?.host.setBoard($0) }
         boardBar.onNew = { [weak self] in self?.host.newBoard() }
