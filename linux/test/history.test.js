@@ -36,6 +36,8 @@ const answers = {
     target_app: () => null,
     paste: () => null,
     copy: () => null,
+    paste_key: () => null,
+    press_paste: () => null,
     hide_window: () => null,
     tray_state: () => null,
 };
@@ -159,6 +161,48 @@ async function copySeveral() {
 }
 
 /**
+ * Every way to paste ends in one `paste` command, which closes the palette and gives the keyboard back
+ * to the app in front (Backend.paste: hide, then the paste key; linux/test/unit.test.js) (TASK-8).
+ */
+async function everyPastePathCloses() {
+    const now = Date.now();
+    await copy({kind: 'text', text: 'path one', hash: 'h-p1', copiedAt: now - 2},
+        {kind: 'text', text: 'path two', hash: 'h-p2', copiedAt: now - 1},
+        {kind: 'text', text: 'path three', hash: 'h-p3', html: '<b>path three</b>', copiedAt: now});
+    const pastes = () => called.filter(c => c.command === 'paste').map(c => c.args.clip);
+    // Each path is checked against the list as it is just before it: a paste moves its copy to the top.
+    const paths = [
+        ['Enter', () => host.key(press('Enter'), where), (clip, top) => clip.text === top[0] && Boolean(clip.html)],
+        ['Alt+Enter', () => host.key(press('Enter', {alt: true}), where), (clip, top) => clip.text === top[0] && !clip.html],
+        ['Ctrl+2', () => host.key(press('2', {meta: true}), where), (clip, top) => clip.text === top[1]],
+        ['Shift+Enter', () => {
+            host.key(press('ArrowDown', {shift: true}), where);
+            host.key(press('Enter', {shift: true}), where);
+        }, (clip, top) => top.slice(0, 2).includes(clip.text)],
+        ['Ctrl+Enter in the editor', () => {
+            host.key(press('e', {meta: true}), where);
+            host.setOverlayQuery('path three, edited');
+            host.key(press('Enter', {meta: true}), where);
+        }, clip => clip.text === 'path three, edited'],
+    ];
+    host.setQuery('path');
+    for (const [name, run, expected] of paths) {
+        host.emit('opened', JSON.stringify({at: Date.now()}));
+        host.setQuery('path');
+        const top = rows().map(r => r.title);
+        const before = pastes().length;
+        run();
+        await wait(50);
+        const sent = pastes().slice(before);
+        check(`${name} pastes once, which closes the palette`, sent.length === 1 && Boolean(expected(sent[0], top)),
+            JSON.stringify({sent, top}));
+    }
+    host.setQuery('');
+    // The queue of Shift+Enter ends with its next copy, so that it does not take the paste key of later checks.
+    await copy({kind: 'text', text: 'path end', hash: 'h-pend', copiedAt: Date.now()});
+}
+
+/**
  * The palette's lock, as the engine runs it in GJS. GNOME itself does not offer the lock yet (its
  * backend has no way to authenticate, TASK-47): this fake one says yes or no as the Mac's does.
  */
@@ -206,6 +250,7 @@ const run = async () => {
     await universalSearch();
     await secretsMasked();
     await copySeveral();
+    await everyPastePathCloses();
     await lockedPalette();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
