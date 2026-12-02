@@ -344,6 +344,30 @@ async function favouritesInOrder() {
     palette.dispose();
 }
 
+/** "pasted" lists what was pasted, the latest pasted first, even when copies were made since. */
+async function recentlyPasted() {
+    const now = Date.now();
+    const inbox = [{kind: 'text', text: 'first', hash: 'h-p1', copiedAt: now - 3000},
+        {kind: 'text', text: 'second', hash: 'h-p2', copiedAt: now - 2000}, {kind: 'text', text: 'third', hash: 'h-p3', copiedAt: now - 1000}];
+    const palette = await freshPalette(inbox);
+    const titles = () => palette.rows().map(r => r.title).join();
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('Enter'), where);
+    await wait(50);
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('Enter'), where);
+    await wait(50);
+    inbox.push({kind: 'text', text: 'made since', hash: 'h-p4', copiedAt: Date.now()});
+    palette.host.emit('clips', '');
+    await wait(50);
+    check('the history shows the copy made since on top', titles() === 'made since,second,first,third', titles());
+    palette.host.setQuery('pasted');
+    check('"pasted" lists the copies pasted, the latest pasted first', titles() === 'second,first', titles());
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -358,6 +382,7 @@ const run = async () => {
     await bringBackToTop();
     await boardsFromTheKeyboard();
     await favouritesInOrder();
+    await recentlyPasted();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

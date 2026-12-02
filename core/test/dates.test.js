@@ -41,3 +41,15 @@ test('brought back to the top, copies keep their content, their boards and when 
     assert.deepEqual(top.items.slice(0, 2).map(i => [i.text, i.createdAt, M.copiedAt(i), i.uses]), [['b', 10, 2, undefined], ['a', 10, 1, undefined]]);
     assert.equal(top.boards, s.boards, 'the boards are untouched');
 });
+
+test('"pasted" keeps the copies pasted, the latest pasted first, even when copies were made since', async () => {
+    const {findItems, describeFilters, parseQuery} = await import('../src/query.js');
+    const items = [copy('new', {createdAt: 50}), copy('b', {createdAt: 40, usedAt: 40, uses: 1}),
+        copy('never', {createdAt: 30}), copy('a', {copiedAt: 1, createdAt: 45, usedAt: 45, uses: 2})];
+    assert.deepEqual(findItems(items, 'pasted').map(i => i.id), ['a', 'b']);
+    assert.deepEqual(findItems(items, 'collés').map(i => i.id), ['a', 'b'], 'in French too');
+    assert.deepEqual(findItems(items, 'pasted b').map(i => i.id), ['b'], 'with words to find');
+    assert.deepEqual(findItems(items, '"pasted"').map(i => i.id), [], 'in quotes, it is a word');
+    assert.equal(parseQuery('pasted').pasted, true);
+    assert.deepEqual(describeFilters('pasted b').map(f => f.type), ['pasted']);
+});

@@ -7,11 +7,13 @@ export interface ParsedQuery {
     kind: string | null;
     from: number | null;
     to: number | null;
+    /** Only the copies pasted, the latest pasted first. */
+    pasted: boolean;
 }
 
 export interface FilterChip {
     token: string;
-    type: 'app' | 'kind' | 'day';
+    type: 'app' | 'kind' | 'day' | 'pasted';
     without: string;
 }
 

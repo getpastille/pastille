@@ -2,7 +2,7 @@
 // What the list shows, in order: sections and copies, one row each. Pure: no DOM, no IPC.
 
 import {dayKey, rankByUse} from '@pastille/core/search';
-import {findItems} from '@pastille/core/query';
+import {findItems, parseQuery} from '@pastille/core/query';
 
 import type {Item} from './types';
 
@@ -47,14 +47,17 @@ export function worthFavouriting(item: Item, favouriteHashes: ReadonlySet<string
 /**
  * History: one section per day, the latest copy first, each copy on its own row (with its source
  * and its ⌘ number); nothing ever sits above it. A search shows the matching favourites first,
- * then the history, the copies used most and most lately first, without a favourite twice.
+ * then the history, the copies used most and most lately first (the latest pasted first for
+ * « pasted »), without a favourite twice.
  */
 export function historySections(items: Item[], q: Query, favourites: Item[] = []): Section[] {
     const now = q.now ?? Date.now();
     if (q.text.trim()) {
         const favoured = findItems(favourites, q.text, now);
         const hashes = new Set(favoured.map(i => i.hash));
-        const ranked = rankByUse(findItems(items, q.text, now), now);
+        // « pasted » orders the copies by their last paste itself.
+        const matched = findItems(items, q.text, now);
+        const ranked = parseQuery(q.text, now).pasted ? matched : rankByUse(matched, now);
         const found = hashes.size ? ranked.filter(i => !hashes.has(i.hash)) : ranked;
         return [
             ...(favoured.length ? [{key: 'favourites' as const, count: favoured.length, entries: asEntries(favoured)}] : []),

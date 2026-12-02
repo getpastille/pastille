@@ -59,6 +59,7 @@ pastille under the field, and a click takes it away.
 | `app:safari` | what came from Safari |
 | `type:link`, `type:image`, `type:code`, `type:file`, `type:colour` (or `lien`, `fichier`, `couleur`…) | one kind of copy |
 | `today`, `yesterday`, `monday`… (or `aujourd'hui`, `hier`, `lundi`…) | what you copied that day |
+| `pasted` (or `collé`) | what you pasted, the latest pasted first, even if you copied more since |
 | `"hier soir"` | the words themselves, quotes and all |
 
 </details>

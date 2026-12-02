@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// One filter grammar for every search: app:Mail, type:lien, a day (hier, lundi, today), and the
-// words to find. Words in quotes are searched as they are, never read as a filter.
+// One filter grammar for every search: app:Mail, type:lien, a day (hier, lundi, today), pasted
+// (collé), and the words to find. Words in quotes are searched as they are, never read as a filter.
 
 import {forgetSearchTexts, normalize, search} from './search.js';
 import {recognize} from './recognize.js';
@@ -15,6 +15,9 @@ const KIND_WORDS = {
     file: 'file', files: 'file', fichier: 'file', fichiers: 'file',
     colour: 'colour', colours: 'colour', color: 'colour', colors: 'colour', couleur: 'colour', couleurs: 'colour',
 };
+
+/** The word that keeps the copies pasted, the latest pasted first (TASK-59.4). */
+const PASTED_WORDS = new Set(['pasted', 'colle', 'colles', 'collee', 'collees']);
 
 const WEEKDAYS = [
     ['sunday', 'dimanche'], ['monday', 'lundi'], ['tuesday', 'mardi'], ['wednesday', 'mercredi'],
@@ -59,6 +62,8 @@ function readFilter(token, now) {
         const kind = KIND_WORDS[word.slice(5)];
         return kind ? {type: 'kind', kind} : {type: 'unknown'};
     }
+    if (PASTED_WORDS.has(word))
+        return {type: 'pasted'};
     const back = daysBack(word, now);
     if (back >= 0) {
         const from = startOfDay(now) - back * DAY_MS;
@@ -70,10 +75,10 @@ function readFilter(token, now) {
 /**
  * @param {string} text what was typed
  * @param {number} [now]
- * @returns {{words: string, app: string|null, kind: string|null, from: number|null, to: number|null}}
+ * @returns {{words: string, app: string|null, kind: string|null, from: number|null, to: number|null, pasted: boolean}}
  */
 export function parseQuery(text, now = Date.now()) {
-    const q = {words: '', app: null, kind: null, from: null, to: null};
+    const q = {words: '', app: null, kind: null, from: null, to: null, pasted: false};
     const words = [];
     for (const token of tokenize(text ?? '')) {
         const f = readFilter(token, now);
@@ -86,6 +91,8 @@ export function parseQuery(text, now = Date.now()) {
         } else if (f.type === 'day') {
             q.from = f.from;
             q.to = f.to;
+        } else if (f.type === 'pasted') {
+            q.pasted = true;
         }
     }
     return {...q, words: words.join(' ').trim()};
@@ -114,7 +121,8 @@ function ofKind(item, kind) {
 
 /** Whether an item passes the filters of a parsed query (its words are matched by `search`). */
 export function matchesQuery(item, q) {
-    return (!q.app || fromApp(item, q.app)) &&
+    return (!q.pasted || item.usedAt !== undefined) &&
+        (!q.app || fromApp(item, q.app)) &&
         (!q.kind || ofKind(item, q.kind)) &&
         (q.from === null || copiedBetween(item, q.from, q.to));
 }
@@ -129,8 +137,9 @@ export function findItems(items, text, now = Date.now()) {
     const known = found.get(items);
     if (known && known.text === text && known.minute === minute) return known.result;
     const q = parseQuery(text, now);
-    const filtered = q.app || q.kind || q.from !== null;
-    const result = search(filtered ? items.filter(i => matchesQuery(i, q)) : items, q.words);
+    const filtered = q.app || q.kind || q.from !== null || q.pasted;
+    const matched = search(filtered ? items.filter(i => matchesQuery(i, q)) : items, q.words);
+    const result = q.pasted ? [...matched].sort((a, b) => b.usedAt - a.usedAt) : matched;
     found.set(items, {text, minute, result});
     return result;
 }

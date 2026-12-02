@@ -306,3 +306,24 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     settle()
     #expect(backend.pasted().last == "address")
 }
+
+/// "pasted" lists what was pasted, the latest pasted first, even when copies were made since.
+@MainActor @Test func pastedListsTheCopiesPastedLatestFirst() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("first", ago: 30), copy("second", ago: 20), copy("third", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    host.setQuery("first")
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    host.setQuery("second")
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    host.setQuery("")
+    backend.waiting = [copy("made since")]
+    host.emit("clips")
+    settle()
+    #expect(items(try host.view()).map(\.title) == ["made since", "second", "first", "third"])
+    host.setQuery("pasted")
+    #expect(items(try host.view()).map(\.title) == ["second", "first"])
+}
