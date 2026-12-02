@@ -61,6 +61,10 @@ pastille under the field, and a click takes it away.
 | `today`, `yesterday`, `monday`… (or `aujourd'hui`, `hier`, `lundi`…) | what you copied that day |
 | `"hier soir"` | the words themselves, quotes and all |
 
+The four common types are one gesture away: <kbd>⌥</kbd><kbd>⌘</kbd><kbd>1</kbd> images,
+<kbd>⌥</kbd><kbd>⌘</kbd><kbd>2</kbd> text, <kbd>⌥</kbd><kbd>⌘</kbd><kbd>3</kbd> links, <kbd>⌥</kbd><kbd>⌘</kbd><kbd>4</kbd> files
+(<kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>1</kbd>… on GNOME). The same keys again show every type.
+
 </details>
 
 Each row says what it is at a glance: a colour shows its swatch, a link its site, a file its name.
@@ -293,6 +297,7 @@ with an example.
 | <kbd>⇧</kbd><kbd>↵</kbd> | Paste the selected copies one by one: the first now, the next at each <kbd>⌘</kbd><kbd>V</kbd> |
 | <kbd>⌥</kbd><kbd>↵</kbd> | Paste the original, without formatting or tidying |
 | <kbd>⌘</kbd><kbd>T</kbd> | Add to Favorites |
+| <kbd>⌥</kbd><kbd>⌘</kbd><kbd>1</kbd>…<kbd>4</kbd> | Only images, text, links or files; again, every type |
 | <kbd>⌘</kbd><kbd>K</kbd> | Every action, with its shortcut; *Help* explains each feature |
 | <kbd>⌘</kbd><kbd>Y</kbd> · <kbd>⌘</kbd><kbd>E</kbd> | Show the copy in full · edit it (<kbd>⌘</kbd><kbd>↵</kbd> saves and pastes) |
 | <kbd>⌘</kbd><kbd>O</kbd> | Open the page or the app the copy came from |

@@ -472,3 +472,17 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     settle(0.5)
     #expect(backend.asked.count == saves, "no timer of the host ran after it was let go")
 }
+
+@MainActor @Test func optionCommandThreeKeepsOnlyTheLinksAndAgainShowsEveryType() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("https://example.org/page", ago: 1), copy("plain words")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "3", meta: true, alt: true)))
+    let filtered = try host.view()
+    #expect(filtered.chips.map(\.token) == ["type:link"])
+    #expect(items(filtered).map(\.title).allSatisfy { $0.contains("example.org") })
+    #expect(host.key(Press(key: "3", meta: true, alt: true)))
+    #expect(try host.view().chips.isEmpty)
+    #expect(try host.view().query == "")
+}

@@ -181,6 +181,15 @@ const run = async () => {
     check('a Space typed in a search is a space', host.key({...press, key: ' '}, where) === false && JSON.parse(host.view()).overlay === null);
     host.setQuery('');
 
+    host.key({...press, key: '3', meta: true, alt: true}, where);
+    let filtered = JSON.parse(host.view());
+    check('Ctrl+Alt+3 keeps only the links, shown as a pastille',
+        filtered.chips.map(c => c.token).join() === 'type:link' &&
+        filtered.rows.filter(r => r.type === 'item').every(r => r.title.includes('example.org')), JSON.stringify(filtered.chips));
+    host.key({...press, key: '3', meta: true, alt: true}, where);
+    filtered = JSON.parse(host.view());
+    check('Ctrl+Alt+3 again shows every type', filtered.chips.length === 0 && filtered.query === '', JSON.stringify(filtered.chips));
+
     await wait(1100);
     check('the history was saved', saved.includes('third copy'));
     check('at rest, nothing wakes the palette more than once a minute (CPU at rest, benchmarks/budgets.json)',

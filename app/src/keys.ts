@@ -10,7 +10,12 @@ export type Command =
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'held'} | {kind: 'undo'} | {kind: 'redo'}
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
-    | {kind: 'board', step: 1 | -1};
+    | {kind: 'board', step: 1 | -1}
+    | {kind: 'filter', type: QuickFilter};
+
+/** The types one gesture filters the list by, in the order of their keys: ⌥⌘1 to ⌥⌘4. */
+export const QUICK_FILTERS = ['image', 'text', 'link', 'file'] as const;
+export type QuickFilter = typeof QUICK_FILTERS[number];
 
 export interface Press {
     key: string;
@@ -62,7 +67,7 @@ export function command(p: Press, c: Context): Command | null {
     }
     if (c.typingElsewhere)
         return null;
-    const found = arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
+    const found = arrows(key, p.shift, c) ?? withMod(key, mod, p, c) ?? plain(key, mod, p, c);
     // Copies go one per press: a held ⌫ that has just emptied the search stops there.
     return found?.kind === 'delete' && p.repeat ? {kind: 'held'} : found;
 }
@@ -82,11 +87,16 @@ function arrows(key: string, shift: boolean, c: Context): Command | null {
     return null;
 }
 
-function withMod(key: string, mod: boolean, shift: boolean, c: Context): Command | null {
-    if (mod && shift && key.toLowerCase() === 'z')
+function withMod(key: string, mod: boolean, p: Press, c: Context): Command | null {
+    if (mod && p.shift && key.toLowerCase() === 'z')
         return c.canRedo ? {kind: 'redo'} : null;
-    if (!mod || shift)
+    if (!mod || p.shift)
         return null;
+    // ⌥ with a digit sets a type filter; the digit alone pastes the numbered copy.
+    if (p.alt && /^[1-9]$/.test(key)) {
+        const type = QUICK_FILTERS[Number(key) - 1];
+        return type ? {kind: 'filter', type} : null;
+    }
     if (/^[1-9]$/.test(key)) return {kind: 'pasteNth', index: Number(key) - 1};
     if (TOGGLES[key]) return {kind: 'open', overlay: TOGGLES[key]};
     switch (key) {

@@ -2,12 +2,13 @@
 // The palette's state and every operation on it; the keyboard, ⌘K and the mouse all come here.
 
 import {invoke} from './native';
+import {toggleKind} from '@pastille/core/query';
 import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
 import {TIPS, plural, words, type Words} from './i18n';
-import type {Command, Overlay} from './keys';
+import type {Command, Overlay, QuickFilter} from './keys';
 import {MOD} from './platform';
 import {PasteQueue, queueLabel} from './queue';
 import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
@@ -298,6 +299,11 @@ export class Palette {
         if (this.v.locked) return;
         Object.assign(this.v, {query, focus: 0});
         this.redraw();
+    }
+
+    /** ⌥⌘1 to ⌥⌘4, or ⌘K: the list keeps only this type of copy, shown as a pastille; again, every type. */
+    filter(type: QuickFilter): void {
+        this.setQuery(toggleKind(this.v.query, type));
     }
 
     focusAt(index: number): void {
@@ -685,6 +691,7 @@ export class Palette {
             break;
         }
         case 'board': this.stepBoard(c.step); break;
+        case 'filter': this.filter(c.type); break;
         }
     }
 }

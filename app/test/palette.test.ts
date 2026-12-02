@@ -22,6 +22,15 @@ test('keys: ↵ pastes, ⌥↵ pastes the original; ⇧↵ needs a selection', (
     assert.equal(command(press('Enter', {shift: true}), ctx()), null);
 });
 
+test('keys: ⌥⌘1 to ⌥⌘4 filter images, text, links and files; ⌘1 still pastes', () => {
+    assert.deepEqual(command(cmd('1', {alt: true}), ctx()), {kind: 'filter', type: 'image'});
+    assert.deepEqual(command(cmd('2', {alt: true}), ctx({queryEmpty: false})), {kind: 'filter', type: 'text'});
+    assert.deepEqual(command(cmd('3', {alt: true}), ctx()), {kind: 'filter', type: 'link'});
+    assert.deepEqual(command(cmd('4', {alt: true}), ctx()), {kind: 'filter', type: 'file'});
+    assert.equal(command(cmd('5', {alt: true}), ctx()), null);
+    assert.deepEqual(command(cmd('1'), ctx()), {kind: 'pasteNth', index: 0});
+});
+
 test('keys: ⌘O opens where the copy came from', () => {
     assert.deepEqual(command(cmd('o'), ctx()), {kind: 'openSource'});
 });
