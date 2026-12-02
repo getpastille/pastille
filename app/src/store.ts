@@ -223,6 +223,12 @@ export class Store {
             this.change(renamed, {kind: 'rename'});
     }
 
+    /** Brings history copies back to the top, as they are; ⌘Z puts them back in their place. */
+    bringToTop(ids: string[]): void {
+        const lifted = M.bringToTop(this.state, ids, Date.now());
+        if (lifted !== this.state) this.change(lifted, {kind: 'toTop', n: ids.length});
+    }
+
     removeItems = (ids: string[]) => this.change(M.removeItems(this.state, ids), {kind: 'delete', n: ids.length});
     clearHistory = () => this.removeCopies(M.clearHistory(this.state), 'delete');
     forgetApp = (bundle: string) => this.removeCopies(M.forgetApp(this.state, bundle), 'forget');

@@ -374,6 +374,14 @@ export class Palette {
         this.redraw();
     }
 
+    /** ⌘K « Bring to the top »: the copies go back to the top of the history, the focus with them. */
+    bringToTop(items = this.targets()): void {
+        if (!items.length) return;
+        this.store.bringToTop(items.map(i => i.id));
+        Object.assign(this.v, {marks: NO_MARKS, focus: 0});
+        this.flash(plural(this.w, 'flash.toTop', items.length, {mod: MOD}));
+    }
+
     /** ⌘K « Rename… »: a sheet with the name the row shows now, to change it. */
     rename(item: Item | undefined): void {
         if (!item) return;
@@ -601,6 +609,7 @@ export class Palette {
         case 'removeBoard': return this.w('gesture.removeBoard', {board: this.boardName(gesture.board)});
         case 'edit': return this.w('gesture.edit');
         case 'rename': return this.w('gesture.rename');
+        case 'toTop': return plural(this.w, 'gesture.toTop', gesture.n);
         default: {
             const never: never = gesture;
             return never;

@@ -10,6 +10,7 @@ export function emptyState(): State;
 export function copiedAt(item: Item): number;
 export function addItem(state: State, item: Item, maxSize?: number): State;
 export function recordPaste(state: State, id: string, now: number, options?: {forgetOneTime?: boolean}): State;
+export function bringToTop(state: State, ids: string[], now: number): State;
 export function forgetApp(state: State, bundle: string): State;
 export function forgetDay(state: State, ts: number): State;
 export function addSavedSearch(state: State, id: string, name: string, query: string): State;

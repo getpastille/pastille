@@ -268,6 +268,26 @@ async function copyAndPasteDates() {
     palette.dispose();
 }
 
+/** An old copy brought back to the top from Ctrl+K, as it was; Ctrl+Z puts it back in its place. */
+async function bringBackToTop() {
+    const now = Date.now();
+    const palette = await freshPalette([{kind: 'text', text: 'oldest', hash: 'h-1', copiedAt: now - 3000},
+        {kind: 'text', text: 'middle', hash: 'h-2', copiedAt: now - 2000}, {kind: 'text', text: 'latest', hash: 'h-3', copiedAt: now - 1000}]);
+    const titles = () => palette.rows().map(r => r.title).join();
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('t', {meta: true}), where);
+    const chosen = runAction(palette, 'top');
+    check('Ctrl+K "Bring back to the top" puts the copy on top', chosen === 'Bring back to the top' && titles() === 'oldest,latest,middle',
+        `${chosen} ${titles()}`);
+    palette.host.setTab('boards');
+    check('it stays on its board', titles() === 'oldest', titles());
+    palette.host.setTab('history');
+    palette.host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z puts it back in its place', titles() === 'latest,middle,oldest', titles());
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -279,6 +299,7 @@ const run = async () => {
     await typoCorpus();
     await renameByHand();
     await copyAndPasteDates();
+    await bringBackToTop();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

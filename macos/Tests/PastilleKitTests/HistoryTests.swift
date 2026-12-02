@@ -233,3 +233,22 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(host.key(Press(key: "y", meta: true)))
     #expect(try title()?.hasPrefix("Copied today at \(time(copied)) · pasted today at ") == true)
 }
+
+/// An old copy brought back to the top from ⌘K, as it was and still on its board; ⌘Z puts it back.
+@MainActor @Test func anOldCopyBroughtBackToTheTopGoesBackWithCommandZ() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("oldest", ago: 30), copy("middle", ago: 20), copy("latest", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    let titles = { try items(host.view()).map(\.title) }
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(host.key(Press(key: "t", meta: true)))
+    #expect(try runAction(host, "top") == "Bring back to the top")
+    #expect(try titles() == ["oldest", "latest", "middle"])
+    host.setTab("boards")
+    #expect(try titles() == ["oldest"])
+    host.setTab("history")
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(try titles() == ["latest", "middle", "oldest"])
+}

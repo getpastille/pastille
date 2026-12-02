@@ -84,6 +84,16 @@ export function recordPaste(state, id, now, {forgetOneTime = true} = {}) {
     return {...state, items: [used, ...rest]};
 }
 
+/**
+ * Brings copies back to the top of the history, in their order, as if just made: their content,
+ * their boards and the date they were copied stay; no use is counted.
+ */
+export function bringToTop(state, ids, now) {
+    const lift = new Set(ids);
+    const lifted = state.items.filter(i => lift.has(i.id)).map(i => ({...i, copiedAt: copiedAt(i), createdAt: now}));
+    return lifted.length ? {...state, items: [...lifted, ...state.items.filter(i => !lift.has(i.id))]} : state;
+}
+
 /** Forgets every copy that came from one app; kept copies stay. */
 export function forgetApp(state, bundle) {
     return {...state, items: state.items.filter(i => i.starred || i.app?.bundle !== bundle)};
