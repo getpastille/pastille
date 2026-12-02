@@ -116,6 +116,18 @@ export const host = {
         else p.paste(entry.item);
     }),
 
+    /** A row dropped on a board (TASK-16). */
+    pinToBoard: whenUnlocked((index: number, boardId: string) => {
+        p.refresh();
+        p.pinToBoard(index, boardId);
+    }),
+
+    /** A row of the board shown dropped at the place of row `to`. */
+    moveInBoard: whenUnlocked((index: number, to: number) => {
+        p.refresh();
+        p.moveInBoard(index, to);
+    }),
+
     setTab: whenUnlocked((tab: Tab) => {
         p.setTab(tab);
     }),

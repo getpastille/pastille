@@ -212,6 +212,25 @@ const run = async () => {
     host.emit('settings-changed', '');
     await wait(50);
 
+    // Dragged: a copy dropped on a board is pinned there, and a board's copies reorder (TASK-16).
+    const titles = () => JSON.parse(host.view()).rows.filter(r => r.type === 'item').map(r => r.title);
+    const history = titles();
+    for (const index of [0, 1, 2]) host.pinToBoard(index, 'favoris');
+    host.setTab('boards');
+    host.setBoard('favoris');
+    await wait(20);
+    check('copies dropped on a board are pinned there', titles().join('|') === history.slice(0, 3).join('|'), titles().join('|'));
+    host.moveInBoard(2, 0);
+    await wait(20);
+    const moved = [history[2], history[0], history[1]].join('|');
+    check('a copy dragged in a board goes where it was dropped', titles().join('|') === moved, titles().join('|'));
+    host.key({...press, key: 'z', meta: true}, where);
+    await wait(20);
+    check('Ctrl+Z puts it back', titles().join('|') === history.slice(0, 3).join('|'), titles().join('|'));
+    check('and says what it undid', JSON.parse(host.view()).status.includes('move'), JSON.parse(host.view()).status);
+    host.setTab('history');
+    await wait(20);
+
     const bold = JSON.parse(host.view()).rows.find(r => r.type === 'item' && r.title === 'Bold words');
     host.hover(bold.index);
     host.key({...press, key: 'e', meta: true}, where);

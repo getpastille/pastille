@@ -348,6 +348,28 @@ export class Palette {
         }
     }
 
+    /** A copy dropped on a board (dragged there): pinned to it, the board shown stays. */
+    pinToBoard(index: number, boardId: string): void {
+        const item = this.entries[index]?.item;
+        const board = this.store.state.boards.find(b => b.id === boardId && typeof b.query !== 'string');
+        if (!item || !board) return;
+        this.store.pinTo(boardId, [item]);
+        this.flash(this.w('flash.pinned', {board: this.boardName(board)}));
+    }
+
+    /**
+     * A copy of the board shown dragged to the place of another (`to`, as the list counts them).
+     * Only the whole board reorders: in a search or a saved search, the places are not the board's.
+     */
+    moveInBoard(index: number, to: number): void {
+        const board = this.store.activeBoard;
+        const item = this.entries[index]?.item;
+        if (this.v.tab !== 'boards' || typeof board.query === 'string' || this.v.query.trim() || !item || !this.entries[to]) return;
+        this.store.moveInBoard(board.id, item.id, to);
+        this.v.focus = to;
+        this.redraw();
+    }
+
     mark(index: number, how: 'toggle' | 'extend'): void {
         if (!this.entries[index]) return;
         this.v.marks = how === 'extend' ? this.markRange(this.v.focus, index)
@@ -653,6 +675,7 @@ export class Palette {
         case 'unpin': case 'pin':
             return plural(this.w, `gesture.${gesture.kind}`, gesture.n, {board: this.boardName(gesture.board)});
         case 'removeBoard': return this.w('gesture.removeBoard', {board: this.boardName(gesture.board)});
+        case 'move': return this.w('gesture.move', {board: this.boardName(gesture.board)});
         case 'edit': return this.w('gesture.edit');
         default: {
             const never: never = gesture;
