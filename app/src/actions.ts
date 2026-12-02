@@ -107,6 +107,8 @@ const DECLARED: readonly Declared[] = [
         label: w => w('action.preview'), keys: `${MOD}Y`, run: p => p.open('preview')},
     {on: 'copies', id: 'edit', count: 'one', fits: textual,
         label: w => w('action.edit'), keys: `${MOD}E`, run: p => p.open('edit')},
+    {on: 'copies', id: 'rename', count: 'one', rare: true,
+        label: w => w('action.rename'), keys: '', run: (p, [c]) => p.rename(c)},
     {on: 'copies', id: 'openSource', count: 'one', fits: c => Boolean(c.source?.url || c.app?.bundle),
         label: w => w('action.openSource'), keys: `${MOD}O`, run: (p, [c]) => p.openSource(c)},
     {on: 'copies', id: 'delete', count: 'some',

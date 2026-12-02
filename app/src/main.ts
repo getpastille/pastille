@@ -17,7 +17,7 @@ let scheduled = false;
 
 /** The element to focus when an overlay opens. */
 const OVERLAY_FOCUS: Record<Overlay, string> = {
-    actions: 'ov-input', boards: 'ov-input', edit: 'ov-text', preview: 'q', settings: 'set-lang', access: 'ov-primary', risky: 'ov-primary',
+    actions: 'ov-input', boards: 'ov-input', edit: 'ov-text', rename: 'ov-input', preview: 'q', settings: 'set-lang', access: 'ov-primary', risky: 'ov-primary',
     help: 'ov-input', tutorial: 'q',
 };
 

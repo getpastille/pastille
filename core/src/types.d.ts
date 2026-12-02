@@ -9,6 +9,8 @@ export interface Item {
     createdAt: number;
     imagePath?: string;
     ocrText?: string;
+    /** A name given by hand: the row shows it instead of the automatic title. */
+    name?: string;
     /** A title an earlier version had the on-device model write: kept in old histories, never shown. */
     title?: string;
     uris?: string[];

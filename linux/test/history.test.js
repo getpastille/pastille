@@ -220,6 +220,36 @@ async function typoCorpus() {
     palette.dispose();
 }
 
+/** ⌘K, then the action whose label holds `words`, chosen with ↵ as the keyboard does. */
+function runAction(palette, words) {
+    palette.host.key(press('k', {meta: true}), where);
+    palette.host.setOverlayQuery(words);
+    const overlay = JSON.parse(palette.host.view()).overlay;
+    palette.host.key(press('Enter'), where);
+    return overlay?.choices?.[0]?.label;
+}
+
+/** A long copy's automatic title, renamed by hand from ⌘K; ⌘Z gives it back. */
+async function renameByHand() {
+    const query = 'SELECT id, name\nFROM public.users u\nJOIN orders o ON o.user_id = u.id\nWHERE o.total > 10\nORDER BY 1';
+    const palette = await freshPalette([{kind: 'text', text: query, hash: 'h-sql', copiedAt: Date.now()}]);
+    check('a long query is titled by its table', palette.rows()[0]?.title === 'SELECT public.users', palette.rows()[0]?.title);
+    const chosen = runAction(palette, 'rename');
+    const sheet = JSON.parse(palette.host.view()).overlay;
+    check('Ctrl+K "Rename…" opens a field with the title shown', chosen === 'Rename…' && sheet?.kind === 'edit' &&
+        sheet.text === 'SELECT public.users', JSON.stringify([chosen, sheet]));
+    palette.host.setOverlayQuery('Big spenders');
+    palette.host.key(press('Enter'), where);
+    check('Enter keeps the new name', palette.rows()[0]?.title === 'Big spenders' && JSON.parse(palette.host.view()).overlay === null,
+        palette.rows()[0]?.title);
+    palette.host.setQuery('spenders');
+    check('the new name is found by a search', palette.rows().length === 1, JSON.stringify(palette.rows().map(r => r.title)));
+    palette.host.setQuery('');
+    palette.host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z gives the automatic title back', palette.rows()[0]?.title === 'SELECT public.users', palette.rows()[0]?.title);
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -229,6 +259,7 @@ const run = async () => {
     await secretsMasked();
     await lockedPalette();
     await typoCorpus();
+    await renameByHand();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

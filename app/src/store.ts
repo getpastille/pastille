@@ -216,6 +216,13 @@ export class Store {
         return this.state.items.find(i => i.id === item.id) ?? {...item, text, hash};
     }
 
+    /** Names a copy by hand; an empty name gives its automatic title back. */
+    renameCopy(id: string, name: string): void {
+        const renamed = M.renameItem(this.state, id, name);
+        if (renamed.items.some((item, i) => item !== this.state.items[i]) || renamed.boards.some((b, i) => b !== this.state.boards[i]))
+            this.change(renamed, {kind: 'rename'});
+    }
+
     removeItems = (ids: string[]) => this.change(M.removeItems(this.state, ids), {kind: 'delete', n: ids.length});
     clearHistory = () => this.removeCopies(M.clearHistory(this.state), 'delete');
     forgetApp = (bundle: string) => this.removeCopies(M.forgetApp(this.state, bundle), 'forget');

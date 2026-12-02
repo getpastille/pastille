@@ -65,7 +65,8 @@ pastille under the field, and a click takes it away.
 
 Each row says what it is at a glance: a colour shows its swatch, a link its site, a file its name.
 A long copy gets a title, such as the subject of a mail, a heading, the function some code defines
-or the error a trace ends with; otherwise it shows its first words. Pastille also remembers where you copied from, the web
+or the error a trace ends with; otherwise it shows its first words. <kbd>⌘</kbd><kbd>K</kbd> → *Rename…*
+names it yourself. Pastille also remembers where you copied from, the web
 page or the window, and <kbd>⌘</kbd><kbd>O</kbd> takes you back there.
 
 ## Paste it clean

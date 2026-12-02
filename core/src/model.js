@@ -107,6 +107,24 @@ export function editItem(state, id, text, hash) {
     return {...state, items};
 }
 
+/**
+ * Names a copy by hand, in the history or on a board: the row shows that name instead of its
+ * automatic title. An empty name gives the automatic title back.
+ */
+export function renameItem(state, id, name) {
+    const trimmed = name.trim();
+    const rename = i => {
+        if (i.id !== id) return i;
+        const {name: _name, ...rest} = i;
+        return trimmed ? {...rest, name: trimmed} : rest;
+    };
+    return {
+        ...state,
+        items: state.items.map(rename),
+        boards: state.boards.map(b => b.items.some(i => i.id === id) ? {...b, items: b.items.map(rename)} : b),
+    };
+}
+
 export function clearHistory(state) {
     return {...state, items: state.items.filter(i => i.starred)};
 }

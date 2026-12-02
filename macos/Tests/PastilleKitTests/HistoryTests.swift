@@ -173,3 +173,36 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
         #expect(items(try host.view()).first?.title == meant, "\(typed)")
     }
 }
+
+/// ⌘K, then the action whose label holds `words`, chosen with ↵; returns the label chosen.
+@MainActor @discardableResult
+func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
+    #expect(host.key(Press(key: "k", meta: true)))
+    host.setOverlayQuery(words)
+    guard case .list(_, _, _, _, _, let choices) = try host.view().overlay else { return nil }
+    #expect(host.key(Press(key: "Enter")))
+    return choices.first?.label
+}
+
+/// A long copy's automatic title, renamed by hand from ⌘K; ⌘Z gives it back.
+@MainActor @Test func aTitleRenamedByHandKeepsItsNewName() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("SELECT id, name\nFROM public.users u\nJOIN orders o ON o.user_id = u.id\nWHERE o.total > 10\nORDER BY 1")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(items(try host.view()).first?.title == "SELECT public.users")
+    #expect(try runAction(host, "rename") == "Rename…")
+    guard case .edit(_, _, let text) = try host.view().overlay else {
+        Issue.record("no rename field")
+        return
+    }
+    #expect(text == "SELECT public.users")
+    host.setOverlayQuery("Big spenders")
+    #expect(host.key(Press(key: "Enter")))
+    #expect(items(try host.view()).first?.title == "Big spenders")
+    host.setQuery("spenders")
+    #expect(items(try host.view()).count == 1)
+    host.setQuery("")
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(items(try host.view()).first?.title == "SELECT public.users")
+}

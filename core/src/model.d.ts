@@ -15,6 +15,7 @@ export function boardItems(state: State, board: Board, now?: number): Item[];
 export function removeItem(state: State, id: string): State;
 export function removeItems(state: State, ids: string[]): State;
 export function editItem(state: State, id: string, text: string, hash: string): State;
+export function renameItem(state: State, id: string, name: string): State;
 export function clearHistory(state: State): State;
 export function setOcr(state: State, id: string, ocrText: string): State;
 export function addBoard(state: State, id: string, name: string): State;

@@ -22,6 +22,7 @@ export function renderOverlay(p: Palette): HTMLElement | null {
     case 'boards': return boardPicker(p);
     case 'preview': return previewSheet(p);
     case 'edit': return editor(p);
+    case 'rename': return renamer(p);
     case 'settings': return settingsSheet(p);
     case 'access': return accessCard(p);
     case 'risky': return riskyCard(p);
@@ -120,6 +121,15 @@ function editor(p: Palette): HTMLElement {
         h('textarea', {id: 'ov-text', class: 'editor', 'aria-label': w('edit.title'), spellcheck: 'false',
             onInput: (e: Event) => { p.v.overlayQuery = (e.target as HTMLTextAreaElement).value; }},
         p.v.overlayQuery));
+}
+
+function renamer(p: Palette): HTMLElement {
+    const w = p.w;
+    return sheet(w('rename.title'),
+        h('div', {class: 'sheet-head'}, h('strong', {}, w('rename.title')), h('span', {class: 'muted'}, w('rename.hint'))),
+        h('input', {id: 'ov-input', class: 'sheet-input', type: 'text', 'aria-label': w('rename.title'), value: p.v.overlayQuery,
+            autocomplete: 'off', spellcheck: 'false',
+            onInput: (e: Event) => { p.v.overlayQuery = (e.target as HTMLInputElement).value; }}));
 }
 
 function field(id: string, label: string, control: HTMLElement): HTMLElement {

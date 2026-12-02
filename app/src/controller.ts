@@ -12,6 +12,7 @@ import {MOD} from './platform';
 import {PasteQueue, queueLabel} from './queue';
 import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
+import {rowTitle} from './rowtext';
 import {Store} from './store';
 import {locksNow} from './lock';
 import {TUTORIALS} from './tutorials';
@@ -42,6 +43,8 @@ export interface ViewState {
     overlayIndex: number;
     /** What the edit overlay and the permission card work on. */
     subject: Item | null;
+    /** What the rename sheet names: a copy, or a board. */
+    renaming: RenameTarget | null;
     pendingOriginal: boolean;
     /** Why the paste waiting for a confirmation looks dangerous. */
     risks: string[];
@@ -65,6 +68,9 @@ export interface ViewState {
 
 export type OcrEngine = 'vision' | 'tesseract' | 'none';
 
+/** What the rename sheet names, by id. */
+type RenameTarget = {copy: string} | {board: string};
+
 const today = () => new Date().toDateString();
 
 export class Palette {
@@ -72,7 +78,7 @@ export class Palette {
     settings: Settings = normalizeSettings({});
     v: ViewState = {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
-        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
+        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, renaming: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision', locked: false,
     };
@@ -364,8 +370,25 @@ export class Palette {
     closeOverlay(): void {
         clearInterval(this.accessTimer);
         this.heldPaste = null;
-        Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false, boardGoto: false});
+        Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false, boardGoto: false, renaming: null});
         this.redraw();
+    }
+
+    /** ⌘K « Rename… »: a sheet with the name the row shows now, to change it. */
+    rename(item: Item | undefined): void {
+        if (!item) return;
+        Object.assign(this.v, {overlay: 'rename', renaming: {copy: item.id}, overlayIndex: 0,
+            overlayQuery: rowTitle(item, this.settings, this.w)});
+        this.redraw();
+    }
+
+    /** ↵ in the rename sheet: the copy or the board takes the name typed; ⌘Z gives the old one back. */
+    saveRename(name: string): void {
+        const target = this.v.renaming;
+        this.closeOverlay();
+        if (!target) return;
+        if ('copy' in target) this.store.renameCopy(target.copy, name);
+        this.flash(this.w('flash.renamed', {mod: MOD}));
     }
 
     // ── Operations ──────────────────────────────────────────────────────────
@@ -577,6 +600,7 @@ export class Palette {
             return plural(this.w, `gesture.${gesture.kind}`, gesture.n, {board: this.boardName(gesture.board)});
         case 'removeBoard': return this.w('gesture.removeBoard', {board: this.boardName(gesture.board)});
         case 'edit': return this.w('gesture.edit');
+        case 'rename': return this.w('gesture.rename');
         default: {
             const never: never = gesture;
             return never;
@@ -615,6 +639,7 @@ export class Palette {
     }
 
     async saveEdit(text: string): Promise<void> {
+        if (this.v.overlay === 'rename') return this.saveRename(text);
         const item = this.v.subject;
         if (!item) return;
         const edited = await this.store.edit(item, text);

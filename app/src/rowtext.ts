@@ -78,6 +78,7 @@ export function collapsedStart(text: string, max: number): string {
 
 export function rowTitle(item: Item, s: RowSettings, w: Words): string {
     if (isHidden(item, s)) return maskSecret(item.text);
+    if (item.name) return item.name;
     if (item.kind === 'image') return imageTitle(item.ocrText) ?? w('kind.image');
     if (item.kind === 'file') return recognize(item).fileNames?.join(', ') || item.text;
     return longTitle(item) ?? collapsedStart(item.text, 240);
