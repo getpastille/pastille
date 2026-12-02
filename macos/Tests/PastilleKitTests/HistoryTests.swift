@@ -252,3 +252,57 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(host.key(Press(key: "z", meta: true)))
     #expect(try titles() == ["latest", "middle", "oldest"])
 }
+
+/// A board created, renamed, moved and deleted from the keyboard; ⌘Z brings the deleted board back.
+@MainActor @Test func aBoardIsCreatedRenamedMovedAndDeletedFromTheKeyboard() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("note")]
+    let host = try startedHost(backend)
+    settle()
+    let names = { try host.view().board?.boards.map(\.label) ?? [] }
+    host.setTab("boards")
+    try runAction(host, "new board")
+    host.setOverlayQuery("Clients")
+    #expect(host.key(Press(key: "Enter")))
+    #expect(try names() == ["Favorites", "Clients"])
+    try runAction(host, "rename the board")
+    guard case .edit(_, _, let text) = try host.view().overlay else {
+        Issue.record("no rename field")
+        return
+    }
+    #expect(text == "Clients")
+    host.setOverlayQuery("Customers")
+    #expect(host.key(Press(key: "Enter")))
+    #expect(try names() == ["Favorites", "Customers"])
+    #expect(host.key(Press(key: "ArrowLeft", alt: true)))
+    #expect(try names() == ["Customers", "Favorites"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(try names() == ["Favorites", "Customers"])
+    try runAction(host, "delete the board")
+    #expect(try names() == ["Favorites"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(try names() == ["Favorites", "Customers"])
+}
+
+/// Favourites put in order with ⌥↑ and ⌥↓, the focus following; ⌘2 pastes the second at once.
+@MainActor @Test func favouritesArePutInOrderAndPastedWithOneKey() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("IBAN", ago: 30), copy("address", ago: 20), copy("email", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    for _ in 0..<3 {
+        #expect(host.key(Press(key: "t", meta: true)))
+        #expect(host.key(Press(key: "ArrowDown")))
+    }
+    host.setTab("boards")
+    let titles = { try items(host.view()).map(\.title) }
+    #expect(try titles() == ["email", "address", "IBAN"])
+    #expect(host.key(Press(key: "ArrowDown", alt: true)))
+    #expect(try titles() == ["address", "email", "IBAN"])
+    #expect(try host.view().focusRow == 1)
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(try titles() == ["email", "address", "IBAN"])
+    #expect(host.key(Press(key: "2", meta: true)))
+    settle()
+    #expect(backend.pasted().last == "address")
+}

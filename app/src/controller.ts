@@ -390,13 +390,40 @@ export class Palette {
         this.redraw();
     }
 
+    /** ⌘K « Rename the board… »: the same sheet, with the board's name. */
+    renameBoard(): void {
+        const board = this.store.activeBoard;
+        Object.assign(this.v, {overlay: 'rename', renaming: {board: board.id}, overlayIndex: 0, overlayQuery: this.boardName(board)});
+        this.redraw();
+    }
+
     /** ↵ in the rename sheet: the copy or the board takes the name typed; ⌘Z gives the old one back. */
     saveRename(name: string): void {
         const target = this.v.renaming;
         this.closeOverlay();
         if (!target) return;
         if ('copy' in target) this.store.renameCopy(target.copy, name);
+        else if (name.trim()) this.store.renameBoard(target.board, name);
+        else return;
         this.flash(this.w('flash.renamed', {mod: MOD}));
+    }
+
+    /** ⌥← ⌥→ on Boards: the board shown moves one place in the order of the boards. */
+    moveBoard(step: 1 | -1): void {
+        if (this.v.tab !== 'boards') return;
+        this.store.moveBoard(this.store.activeBoard.id, step);
+    }
+
+    /** ⌥↑ ⌥↓ on a board: the focused copy moves one place, and the focus with it. */
+    moveCopy(step: 1 | -1): void {
+        const board = this.store.activeBoard;
+        const item = itemsOf(this.focused)[0];
+        if (this.v.tab !== 'boards' || typeof board.query === 'string' || !item) return;
+        if (this.store.moveInBoard(board.id, item.id, step)) {
+            this.refresh();
+            this.v.focus = Math.max(0, this.entries.findIndex(e => e.item.id === item.id));
+            this.redraw();
+        }
     }
 
     // ── Operations ──────────────────────────────────────────────────────────
@@ -610,6 +637,8 @@ export class Palette {
         case 'edit': return this.w('gesture.edit');
         case 'rename': return this.w('gesture.rename');
         case 'toTop': return plural(this.w, 'gesture.toTop', gesture.n);
+        case 'renameBoard': case 'moveBoard': case 'moveCopy':
+            return this.w(`gesture.${gesture.kind}`, {board: this.boardName(gesture.board)});
         default: {
             const never: never = gesture;
             return never;
@@ -719,6 +748,8 @@ export class Palette {
             break;
         }
         case 'board': this.stepBoard(c.step); break;
+        case 'moveBoard': this.moveBoard(c.step); break;
+        case 'moveCopy': this.moveCopy(c.step); break;
         }
     }
 }

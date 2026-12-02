@@ -343,6 +343,25 @@ export class Store {
         return id;
     }
 
+    renameBoard(id: string, name: string): void {
+        const renamed = M.renameBoard(this.state, id, name);
+        if (renamed !== this.state) this.change(renamed, {kind: 'renameBoard', board: this.boardOf(id)});
+    }
+
+    /** Moves a board one place left or right in the order of the boards. */
+    moveBoard(id: string, step: 1 | -1): void {
+        const moved = M.moveBoard(this.state, id, step);
+        if (moved !== this.state) this.change(moved, {kind: 'moveBoard', board: this.boardOf(id)});
+    }
+
+    /** Moves a copy one place up or down on its board; false when it was already at that end. */
+    moveInBoard(boardId: string, itemId: string, step: 1 | -1): boolean {
+        const moved = M.moveInBoard(this.state, boardId, itemId, step);
+        if (moved === this.state) return false;
+        this.change(moved, {kind: 'moveCopy', board: this.boardOf(boardId)});
+        return true;
+    }
+
     removeBoard(id: string): void {
         this.change(M.removeBoard(this.state, id), {kind: 'removeBoard', board: this.boardOf(id)});
         this.activeBoardId = this.state.boards[0].id;

@@ -302,6 +302,7 @@ with an example.
 | <kbd>⌫</kbd> · <kbd>⌘</kbd><kbd>Z</kbd> · <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd> | Delete the selection · undo a deletion, an edit or a pin, as many times as needed · redo |
 | <kbd>Tab</kbd> | Switch between History and Boards |
 | <kbd>←</kbd> <kbd>→</kbd> | On Boards, go to the previous or next board |
+| <kbd>⌥</kbd><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>⌥</kbd><kbd>←</kbd> <kbd>→</kbd> | On Boards, move the focused copy up or down · move the board itself; <kbd>⌘</kbd><kbd>K</kbd> also creates and renames boards |
 | <kbd>⌘</kbd><kbd>,</kbd> | Settings |
 | <kbd>Esc</kbd> | Close a sheet, then clear the selection, then close the palette |
 

@@ -10,7 +10,7 @@ export type Command =
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'held'} | {kind: 'undo'} | {kind: 'redo'}
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
     | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
-    | {kind: 'board', step: 1 | -1};
+    | {kind: 'board', step: 1 | -1} | {kind: 'moveBoard', step: 1 | -1} | {kind: 'moveCopy', step: 1 | -1};
 
 export interface Press {
     key: string;
@@ -62,7 +62,7 @@ export function command(p: Press, c: Context): Command | null {
     }
     if (c.typingElsewhere)
         return null;
-    const found = arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
+    const found = boardArrows(key, p, c) ?? arrows(key, p.shift, c) ?? withMod(key, mod, p.shift, c) ?? plain(key, mod, p, c);
     // Copies go one per press: a held ⌫ that has just emptied the search stops there.
     return found?.kind === 'delete' && p.repeat ? {kind: 'held'} : found;
 }
@@ -70,6 +70,14 @@ export function command(p: Press, c: Context): Command | null {
 /** One step through a list that loops: ↑ on the first row goes to the last, ↓ on the last to the first. */
 export function cycle(index: number, step: number, count: number): number {
     return count > 0 ? (index + step + count) % count : 0;
+}
+
+/** ⌥ and an arrow on Boards: ⌥↑ ⌥↓ move the focused copy on its board, ⌥← ⌥→ the board itself. */
+function boardArrows(key: string, p: Press, c: Context): Command | null {
+    if (!c.onBoards || !p.alt || p.meta || p.shift) return null;
+    if (key === 'ArrowUp' || key === 'ArrowDown') return {kind: 'moveCopy', step: key === 'ArrowDown' ? 1 : -1};
+    if (c.queryEmpty && (key === 'ArrowLeft' || key === 'ArrowRight')) return {kind: 'moveBoard', step: key === 'ArrowRight' ? 1 : -1};
+    return null;
 }
 
 function arrows(key: string, shift: boolean, c: Context): Command | null {

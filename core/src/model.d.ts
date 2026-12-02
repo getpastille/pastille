@@ -23,6 +23,9 @@ export function clearHistory(state: State): State;
 export function setOcr(state: State, id: string, ocrText: string): State;
 export function addBoard(state: State, id: string, name: string): State;
 export function removeBoard(state: State, id: string): State;
+export function renameBoard(state: State, id: string, name: string): State;
+export function moveBoard(state: State, id: string, step: 1 | -1): State;
+export function moveInBoard(state: State, boardId: string, itemId: string, step: 1 | -1): State;
 export function pinToBoard(state: State, boardId: string, item: Item, newId: string): State;
 export function unpinFromBoard(state: State, boardId: string, itemId: string): State;
 /** Kept copies become favourites; the same state when none is kept. */

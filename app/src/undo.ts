@@ -22,7 +22,10 @@ export type Gesture =
     | {kind: 'removeBoard', board: BoardName}
     | {kind: 'edit'}
     | {kind: 'rename'}
-    | {kind: 'toTop', n: number};
+    | {kind: 'toTop', n: number}
+    | {kind: 'renameBoard', board: BoardName}
+    | {kind: 'moveBoard', board: BoardName}
+    | {kind: 'moveCopy', board: BoardName};
 
 interface UndoEntry<S> {
     readonly before: S;

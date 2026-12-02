@@ -257,3 +257,14 @@ test('keys: a Space typed in a search, a filter, the editor or with a modifier s
     assert.equal(command(press(' ', {alt: true}), ctx()), null);
     assert.equal(command(cmd(' '), ctx()), null);
 });
+
+test('keys: on Boards, ⌥↑ ⌥↓ move the focused copy, ⌥← ⌥→ move the board; elsewhere ⌥ and an arrow just move', () => {
+    const boards = ctx({onBoards: true});
+    assert.deepEqual(command(press('ArrowUp', {alt: true}), boards), {kind: 'moveCopy', step: -1});
+    assert.deepEqual(command(press('ArrowDown', {alt: true}), boards), {kind: 'moveCopy', step: 1});
+    assert.deepEqual(command(press('ArrowLeft', {alt: true}), boards), {kind: 'moveBoard', step: -1});
+    assert.deepEqual(command(press('ArrowRight', {alt: true}), boards), {kind: 'moveBoard', step: 1});
+    assert.equal(command(press('ArrowLeft', {alt: true}), ctx({onBoards: true, queryEmpty: false})), null, 'the caret moves by word');
+    assert.deepEqual(command(press('ArrowDown', {alt: true}), ctx()), {kind: 'move', step: 1});
+    assert.deepEqual(command(press('ArrowRight'), boards), {kind: 'board', step: 1});
+});

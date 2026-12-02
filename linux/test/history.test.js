@@ -288,6 +288,62 @@ async function bringBackToTop() {
     palette.dispose();
 }
 
+/** A board created, renamed, moved and deleted from the keyboard; Ctrl+Z brings the deleted board back. */
+async function boardsFromTheKeyboard() {
+    const palette = await freshPalette([{kind: 'text', text: 'note', hash: 'h-note', copiedAt: Date.now()}]);
+    const board = () => JSON.parse(palette.host.view()).board;
+    const names = () => board().boards.map(b => b.label).join();
+    palette.host.setTab('boards');
+    runAction(palette, 'new board');
+    palette.host.setOverlayQuery('Clients');
+    palette.host.key(press('Enter'), where);
+    check('Ctrl+K "New board…" creates a board and shows it', names() === 'Favorites,Clients' &&
+        board().boards.find(b => b.id === board().active)?.label === 'Clients', names());
+    runAction(palette, 'rename the board');
+    check('Ctrl+K "Rename the board…" opens on its name', JSON.parse(palette.host.view()).overlay?.text === 'Clients');
+    palette.host.setOverlayQuery('Customers');
+    palette.host.key(press('Enter'), where);
+    check('Enter renames it', names() === 'Favorites,Customers', names());
+    palette.host.key(press('ArrowLeft', {alt: true}), where);
+    check('Alt+Left moves it left', names() === 'Customers,Favorites', names());
+    palette.host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z moves it back', names() === 'Favorites,Customers', names());
+    runAction(palette, 'delete the board');
+    check('Ctrl+K "Delete the board" deletes it', names() === 'Favorites', names());
+    palette.host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z brings the deleted board back', names() === 'Favorites,Customers', names());
+    palette.dispose();
+}
+
+/** Favourites put in order with Alt+Up and Alt+Down, and pasted with one key on their board. */
+async function favouritesInOrder() {
+    const now = Date.now();
+    const palette = await freshPalette([{kind: 'text', text: 'IBAN', hash: 'h-iban', copiedAt: now - 3000},
+        {kind: 'text', text: 'address', hash: 'h-address', copiedAt: now - 2000}, {kind: 'text', text: 'email', hash: 'h-email', copiedAt: now - 1000}]);
+    const titles = () => palette.rows().map(r => r.title).join();
+    for (let i = 0; i < 3; i++) {
+        palette.host.key(press('t', {meta: true}), where);
+        palette.host.key(press('ArrowDown'), where);
+    }
+    palette.host.setTab('boards');
+    check('the favourites are listed in the order they were added', titles() === 'email,address,IBAN', titles());
+    palette.host.key(press('ArrowDown', {alt: true}), where);
+    check('Alt+Down moves the focused favourite down, and the focus follows it',
+        titles() === 'address,email,IBAN' && JSON.parse(palette.host.view()).focusRow === 1, titles());
+    palette.host.key(press('ArrowUp', {alt: true}), where);
+    palette.host.key(press('ArrowUp', {alt: true}), where);
+    check('Alt+Up moves it up, and stays put at the top', titles() === 'email,address,IBAN', titles());
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('ArrowDown', {alt: true}), where);
+    palette.host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z puts it back', titles() === 'email,address,IBAN', titles());
+    palette.host.key(press('2', {meta: true}), where);
+    await wait(50);
+    const pasted = palette.called.filter(c => c.command === 'paste').at(-1)?.args?.clip?.text;
+    check('Ctrl+2 pastes the second favourite at once', pasted === 'address', pasted);
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -300,6 +356,8 @@ const run = async () => {
     await renameByHand();
     await copyAndPasteDates();
     await bringBackToTop();
+    await boardsFromTheKeyboard();
+    await favouritesInOrder();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

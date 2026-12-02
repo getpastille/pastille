@@ -165,6 +165,36 @@ export function boardItems(state, board, now = Date.now()) {
     return typeof board.query === 'string' ? findItems(state.items, board.query, now) : board.items;
 }
 
+/** A board's new name; an empty one changes nothing. */
+export function renameBoard(state, id, name) {
+    const trimmed = name.trim();
+    if (!trimmed) return state;
+    return {...state, boards: state.boards.map(b => b.id === id ? {...b, name: trimmed} : b)};
+}
+
+/** `list` with the thing at `at` swapped with its neighbour `step` away; the same list at either end. */
+function swapped(list, at, step) {
+    const to = at + step;
+    if (at < 0 || to < 0 || to >= list.length) return list;
+    const next = [...list];
+    [next[at], next[to]] = [next[to], next[at]];
+    return next;
+}
+
+/** Moves a board one place left (-1) or right (1). */
+export function moveBoard(state, id, step) {
+    const boards = swapped(state.boards, state.boards.findIndex(b => b.id === id), step);
+    return boards === state.boards ? state : {...state, boards};
+}
+
+/** Moves a copy one place up (-1) or down (1) on its board. */
+export function moveInBoard(state, boardId, itemId, step) {
+    const board = state.boards.find(b => b.id === boardId);
+    if (!board) return state;
+    const items = swapped(board.items, board.items.findIndex(i => i.id === itemId), step);
+    return items === board.items ? state : {...state, boards: state.boards.map(b => b === board ? {...b, items} : b)};
+}
+
 export function removeBoard(state, id) {
     const boards = state.boards.filter(b => b.id !== id);
     return {...state, boards: boards.length ? boards : emptyState().boards};
