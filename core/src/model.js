@@ -94,6 +94,19 @@ export function bringToTop(state, ids, now) {
     return lifted.length ? {...state, items: [...lifted, ...state.items.filter(i => !lift.has(i.id))]} : state;
 }
 
+/**
+ * Pins copies on top of the history until `until` (epoch ms), after which they are back in their
+ * place by themselves; `null` unpins them at once.
+ */
+export function pinFor(state, ids, until) {
+    const pin = new Set(ids);
+    return {...state, items: state.items.map(i => {
+        if (!pin.has(i.id)) return i;
+        const {pinnedUntil: _until, ...rest} = i;
+        return until === null ? rest : {...rest, pinnedUntil: until};
+    })};
+}
+
 /** Forgets every copy that came from one app; kept copies stay. */
 export function forgetApp(state, bundle) {
     return {...state, items: state.items.filter(i => i.starred || i.app?.bundle !== bundle)};

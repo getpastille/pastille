@@ -5,7 +5,7 @@ export const LANGS = ['en', 'fr'] as const;
 export type Lang = typeof LANGS[number];
 
 const en = {
-    'lang.name': 'English',
+    'lang.name': 'English', 'lang.code': 'en',
     'app.name': 'Pastille',
     'tab.history': 'History', 'tab.boards': 'Boards', 'tabs.label': 'Show',
     'search.label': 'Search', 'search.placeholder': 'Search, or filter: app:mail, type:link, yesterday',
@@ -13,6 +13,7 @@ const en = {
     'kind.text': 'Text', 'kind.link': 'Link', 'kind.code': 'Code', 'kind.image': 'Image', 'kind.file': 'Files',
     'section.favourites': 'On your boards', 'day.today': 'Today', 'day.yesterday': 'Yesterday', 'day.older': 'Older',
     'ago.now': 'now', 'ago.min': '{n} min', 'ago.hour': '{n} h', 'ago.day': '{n} d',
+    'detail.pinned': 'pinned until {time}', 'detail.pinnedTomorrow': 'pinned until tomorrow', 'section.pinned': 'Pinned for now',
     'detail.ocr': 'text read', 'detail.secret': 'hidden, forgotten in an hour',
     'detail.oneTime': 'one-time code, forgotten in 2 min', 'detail.copies': 'copied {n} times',
     'detail.files.one': '1 file', 'detail.files.other': '{n} files',
@@ -54,6 +55,12 @@ const en = {
     'action.moveUp': 'Move up on the board', 'action.moveDown': 'Move down on the board', 'action.newBoard': 'New board…',
     'action.renameBoard': 'Rename the board “{board}”…', 'action.moveBoardLeft': 'Move the board “{board}” left',
     'action.moveBoardRight': 'Move the board “{board}” right',
+    'action.pinHour': 'Pin on top for an hour', 'action.pinTomorrow': 'Pin on top until tomorrow',
+    'action.unpinFor': 'Unpin from the top',
+    'flash.pinnedFor.one': 'Pinned on top · {mod}Z to undo', 'flash.pinnedFor.other': '{n} pinned on top · {mod}Z to undo',
+    'flash.unpinnedFor.one': 'Back in its place', 'flash.unpinnedFor.other': '{n} back in their place',
+    'gesture.pinFor.one': 'pin 1 copy on top', 'gesture.pinFor.other': 'pin {n} copies on top',
+    'gesture.unpinFor.one': 'unpin 1 copy', 'gesture.unpinFor.other': 'unpin {n} copies',
     'action.toTop': 'Bring back to the top', 'flash.toTop.one': 'Back on top · {mod}Z to undo',
     'flash.toTop.other': '{n} back on top · {mod}Z to undo',
     'tip.actions': '{mod}K shows every action and its shortcut.',
@@ -146,7 +153,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
-    'lang.name': 'Français',
+    'lang.name': 'Français', 'lang.code': 'fr',
     'app.name': 'Pastille',
     'tab.history': 'Historique', 'tab.boards': 'Tableaux', 'tabs.label': 'Afficher',
     'search.label': 'Rechercher', 'search.placeholder': 'Chercher, ou filtrer : app:mail, type:lien, hier',
@@ -154,6 +161,7 @@ const fr: Record<Key, string> = {
     'kind.text': 'Texte', 'kind.link': 'Lien', 'kind.code': 'Code', 'kind.image': 'Image', 'kind.file': 'Fichiers',
     'section.favourites': 'Dans vos tableaux', 'day.today': 'Aujourd’hui', 'day.yesterday': 'Hier', 'day.older': 'Plus ancien',
     'ago.now': 'à l’instant', 'ago.min': '{n} min', 'ago.hour': '{n} h', 'ago.day': '{n} j',
+    'detail.pinned': 'épinglée jusqu’à {time}', 'detail.pinnedTomorrow': 'épinglée jusqu’à demain', 'section.pinned': 'Épinglées pour l’instant',
     'detail.ocr': 'texte lu', 'detail.secret': 'masqué, oublié dans une heure',
     'detail.oneTime': 'code à usage unique, oublié dans 2 min', 'detail.copies': 'copié {n} fois',
     'detail.files.one': '1 fichier', 'detail.files.other': '{n} fichiers',
@@ -195,6 +203,12 @@ const fr: Record<Key, string> = {
     'action.moveUp': 'Monter dans le tableau', 'action.moveDown': 'Descendre dans le tableau', 'action.newBoard': 'Nouveau tableau…',
     'action.renameBoard': 'Renommer le tableau « {board} »…', 'action.moveBoardLeft': 'Déplacer le tableau « {board} » à gauche',
     'action.moveBoardRight': 'Déplacer le tableau « {board} » à droite',
+    'action.pinHour': 'Épingler en haut pour une heure', 'action.pinTomorrow': 'Épingler en haut jusqu’à demain',
+    'action.unpinFor': 'Désépingler du haut',
+    'flash.pinnedFor.one': 'Épinglée en haut · {mod}Z pour annuler', 'flash.pinnedFor.other': '{n} épinglées en haut · {mod}Z pour annuler',
+    'flash.unpinnedFor.one': 'De retour à sa place', 'flash.unpinnedFor.other': '{n} de retour à leur place',
+    'gesture.pinFor.one': 'épingler 1 copie en haut', 'gesture.pinFor.other': 'épingler {n} copies en haut',
+    'gesture.unpinFor.one': 'désépingler 1 copie', 'gesture.unpinFor.other': 'désépingler {n} copies',
     'action.toTop': 'Remettre en haut', 'flash.toTop.one': 'Remise en haut · {mod}Z pour annuler',
     'flash.toTop.other': '{n} remises en haut · {mod}Z pour annuler',
     'tip.actions': '{mod}K montre toutes les actions et leurs raccourcis.',

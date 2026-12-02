@@ -374,6 +374,14 @@ export class Palette {
         this.redraw();
     }
 
+    /** ⌘K « Pin on top for an hour / until tomorrow »: the copies sit on top until then; null unpins them. */
+    pinFor(until: Pause | null, items = this.targets()): void {
+        if (!items.length) return;
+        this.store.pinFor(items.map(i => i.id), until === null ? null : pauseEnd(until, Date.now()));
+        Object.assign(this.v, {marks: NO_MARKS, focus: 0});
+        this.flash(plural(this.w, until === null ? 'flash.unpinnedFor' : 'flash.pinnedFor', items.length, {mod: MOD}));
+    }
+
     /** ⌘K « Bring to the top »: the copies go back to the top of the history, the focus with them. */
     bringToTop(items = this.targets()): void {
         if (!items.length) return;
@@ -636,7 +644,7 @@ export class Palette {
         case 'removeBoard': return this.w('gesture.removeBoard', {board: this.boardName(gesture.board)});
         case 'edit': return this.w('gesture.edit');
         case 'rename': return this.w('gesture.rename');
-        case 'toTop': return plural(this.w, 'gesture.toTop', gesture.n);
+        case 'toTop': case 'pinFor': case 'unpinFor': return plural(this.w, `gesture.${gesture.kind}`, gesture.n);
         case 'renameBoard': case 'moveBoard': case 'moveCopy':
             return this.w(`gesture.${gesture.kind}`, {board: this.boardName(gesture.board)});
         default: {

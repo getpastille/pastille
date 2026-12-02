@@ -23,6 +23,8 @@ export type Gesture =
     | {kind: 'edit'}
     | {kind: 'rename'}
     | {kind: 'toTop', n: number}
+    | {kind: 'pinFor', n: number}
+    | {kind: 'unpinFor', n: number}
     | {kind: 'renameBoard', board: BoardName}
     | {kind: 'moveBoard', board: BoardName}
     | {kind: 'moveCopy', board: BoardName};

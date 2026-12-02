@@ -277,7 +277,7 @@ async function bringBackToTop() {
     palette.host.key(press('ArrowDown'), where);
     palette.host.key(press('ArrowDown'), where);
     palette.host.key(press('t', {meta: true}), where);
-    const chosen = runAction(palette, 'top');
+    const chosen = runAction(palette, 'back to the top');
     check('Ctrl+K "Bring back to the top" puts the copy on top', chosen === 'Bring back to the top' && titles() === 'oldest,latest,middle',
         `${chosen} ${titles()}`);
     palette.host.setTab('boards');
@@ -368,6 +368,27 @@ async function recentlyPasted() {
     palette.dispose();
 }
 
+/** A copy pinned on top for an hour, under its own heading and saying until when; unpinned, back in its place. */
+async function pinnedForAWhile() {
+    const now = Date.now();
+    const palette = await freshPalette([{kind: 'text', text: 'ticket 4521', hash: 'h-t1', copiedAt: now - 3000},
+        {kind: 'text', text: 'other', hash: 'h-t2', copiedAt: now - 2000}, {kind: 'text', text: 'latest', hash: 'h-t3', copiedAt: now - 1000}]);
+    const all = () => JSON.parse(palette.host.view()).rows;
+    palette.host.key(press('ArrowDown'), where);
+    palette.host.key(press('ArrowDown'), where);
+    const chosen = runAction(palette, 'for an hour');
+    const rows = all();
+    check('Ctrl+K "Pin on top for an hour" puts it on top, under its own heading', chosen === 'Pin on top for an hour' &&
+        rows[0]?.title === 'Pinned for now' && rows[1]?.title === 'ticket 4521', JSON.stringify(rows.map(r => r.title)));
+    check('its row says until when', /^pinned until \d\d:\d\d · /.test(rows[1]?.detail ?? ''), rows[1]?.detail);
+    palette.host.key(press('ArrowUp'), where);
+    palette.host.key(press('ArrowUp'), where);
+    runAction(palette, 'unpin from the top');
+    check('unpinned, it is back in its place', palette.rows().map(r => r.title).join() === 'latest,other,ticket 4521',
+        JSON.stringify(all().map(r => r.title)));
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -383,6 +404,7 @@ const run = async () => {
     await boardsFromTheKeyboard();
     await favouritesInOrder();
     await recentlyPasted();
+    await pinnedForAWhile();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

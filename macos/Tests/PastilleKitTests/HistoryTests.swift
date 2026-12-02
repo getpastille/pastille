@@ -244,7 +244,7 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(host.key(Press(key: "ArrowDown")))
     #expect(host.key(Press(key: "ArrowDown")))
     #expect(host.key(Press(key: "t", meta: true)))
-    #expect(try runAction(host, "top") == "Bring back to the top")
+    #expect(try runAction(host, "back to the top") == "Bring back to the top")
     #expect(try titles() == ["oldest", "latest", "middle"])
     host.setTab("boards")
     #expect(try titles() == ["oldest"])
@@ -326,4 +326,21 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(items(try host.view()).map(\.title) == ["made since", "second", "first", "third"])
     host.setQuery("pasted")
     #expect(items(try host.view()).map(\.title) == ["second", "first"])
+}
+
+/// A copy pinned on top for an hour, under its own heading and saying until when; unpinned, back in its place.
+@MainActor @Test func aCopyPinnedForAnHourSitsOnTopThenGoesBack() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("ticket 4521", ago: 30), copy("other", ago: 20), copy("latest", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(host.key(Press(key: "ArrowDown")))
+    #expect(try runAction(host, "for an hour") == "Pin on top for an hour")
+    let view = try host.view()
+    if case .section(let title) = view.rows.first { #expect(title == "Pinned for now") } else { Issue.record("no heading") }
+    #expect(items(view).first?.title == "ticket 4521")
+    #expect(items(view).first?.detail.hasPrefix("pinned until ") == true)
+    try runAction(host, "unpin from the top")
+    #expect(items(try host.view()).map(\.title) == ["latest", "other", "ticket 4521"])
 }

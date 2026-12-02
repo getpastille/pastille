@@ -223,6 +223,11 @@ export class Store {
             this.change(renamed, {kind: 'rename'});
     }
 
+    /** Pins history copies on top until `until`, or unpins them (null). */
+    pinFor(ids: string[], until: number | null): void {
+        this.change(M.pinFor(this.state, ids, until), {kind: until === null ? 'unpinFor' : 'pinFor', n: ids.length});
+    }
+
     /** Brings history copies back to the top, as they are; ⌘Z puts them back in their place. */
     bringToTop(ids: string[]): void {
         const lifted = M.bringToTop(this.state, ids, Date.now());

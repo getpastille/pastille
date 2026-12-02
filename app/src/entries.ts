@@ -9,7 +9,7 @@ import type {Item} from './types';
 export type Entry = {type: 'item', item: Item};
 
 export interface Section {
-    key: 'favourites' | 'today' | 'yesterday' | 'older' | 'results' | 'plain';
+    key: 'pinned' | 'favourites' | 'today' | 'yesterday' | 'older' | 'results' | 'plain';
     count: number;
     entries: Entry[];
 }
@@ -64,9 +64,12 @@ export function historySections(items: Item[], q: Query, favourites: Item[] = []
             ...(found.length ? [{key: 'results' as const, count: found.length, entries: asEntries(found)}] : []),
         ];
     }
-    const sections: Section[] = [];
+    // Copies pinned for a while sit on top, out of their day until the pin ends (TASK-59.3).
+    const pinned = items.filter(i => i.pinnedUntil !== undefined && i.pinnedUntil > now);
+    const sections: Section[] = pinned.length ? [{key: 'pinned', count: pinned.length, entries: asEntries(pinned)}] : [];
+    const inPlace = pinned.length ? items.filter(i => !pinned.includes(i)) : items;
     for (const key of ['today', 'yesterday', 'older'] as const) {
-        const day = items.filter(i => dayKey(i.createdAt, now) === key);
+        const day = inPlace.filter(i => dayKey(i.createdAt, now) === key);
         if (day.length)
             sections.push({key, count: day.length, entries: asEntries(day)});
     }

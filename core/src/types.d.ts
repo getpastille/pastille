@@ -31,6 +31,8 @@ export interface Item {
     usedAt?: number;
     /** Where the copy was made: the window title, and the page for a browser. */
     source?: Source;
+    /** Pinned on top of the history until then (epoch ms); past it, the copy is back in its place. */
+    pinnedUntil?: number;
     /** The earlier copies of the same content, the most recent first: where and when each was made. */
     origins?: Origin[];
 }
