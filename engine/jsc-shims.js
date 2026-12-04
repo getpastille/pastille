@@ -32,6 +32,18 @@ class TextEncoderLite {
 if (typeof globalThis.TextEncoder === 'undefined')
     globalThis.TextEncoder = TextEncoderLite;
 
+/** The string of UTF-8 bytes; throws on bytes that are not UTF-8 (a backup opened, TASK-38). */
+class TextDecoderLite {
+    decode(bytes = new Uint8Array(0)) {
+        const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes.buffer ?? bytes);
+        const parts = [];
+        for (let i = 0; i < view.length; i += 8192) parts.push(String.fromCharCode(...view.subarray(i, i + 8192)));
+        return decodeURIComponent(escape(parts.join('')));
+    }
+}
+if (typeof globalThis.TextDecoder === 'undefined')
+    globalThis.TextDecoder = TextDecoderLite;
+
 globalThis.crypto = {
     randomUUID: () => native.uuid(),
     // The system's random generator (SecRandomCopyBytes): a backup's salt and nonce (TASK-38).

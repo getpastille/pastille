@@ -320,11 +320,20 @@ func settle(until condition: () throws -> Bool, seconds: Double = 20) rethrows -
     return try condition()
 }
 
-/// ⌘K → Back up the history: the password twice, then one .pastille file; a restore with a wrong
-/// password, or of a damaged file, changes nothing; with the right one the history comes back (TASK-38).
+/// A backup of one copy, "Lyon budget", with the password "correct horse", sealed by core/src/backup.js
+/// in Node at a low cost (2^10, written in its header, so it opens fast): a file made elsewhere opens here.
+let lowCostBackup = "UEFTVElMTEUtQkFDS1VQCgEKCAEfYmpqH6ATbY1GZPmrZGGorT51CKAh8Awvm3EXeSPjxLioCrz5zCtJcZiGDbu+/YS9hwFB8edQ" +
+    "4iq82UYzw0i1n5efnHXa68gCxtvesZDggef4Tr1rssbZnyR/xE0QB7yOFMmofG6rZjfnr6p/+Q1u6daEjc6LpePvSwSVKVHmj5Lk" +
+    "Ywrmfv3cKdBWrDpnl4f8+aONKPN+Yg/Xo6FRUEPHQueVWIVN/4Sh/RMwE4HRt1Ec8bKdogNh4DGAn5298fxzJt4/yNFPTg0WnaTl" +
+    "KdSqA1HygmojCtI75cZ5eRuKF9W/VxUN0Xde695jIGUOWKEK5i+bpxyoJsfVM3VYhjFA8GjnFKcC1lCXXcX9K+pPARmkGcHVjbHF" +
+    "5PPW7pgK7UQykEwhpZrseZtDcZMqL6c="
+
+/// ⌘K → Back up the history: the password twice, then one .pastille file. ⌘K → Restore a backup: a
+/// wrong password or a damaged file changes nothing; with the right one the history comes back (TASK-38).
+/// One key at full cost only: JavaScriptCore in the test process takes most of a minute for it.
 @MainActor @Test func aBackupIsSealedWithAPasswordAndRestored() throws {
     let backend = FakeBackend()
-    backend.waiting = [copy("Lyon budget")]
+    backend.waiting = [copy("Bonjour Acme")]
     let host = try startedHost(backend)
     settle()
     func secret() throws -> (hint: String, empty: Bool)? {
@@ -338,6 +347,12 @@ func settle(until condition: () throws -> Bool, seconds: Double = 20) rethrows -
         print("backup test: ↵ took \(String(format: "%.2f", Date().timeIntervalSince(start))) s, status: \((try? host.view().status) ?? "")")
     }
     func titles() throws -> [String] { items(try host.view()).map(\.title) }
+    func restore(_ file: String, _ password: String) throws {
+        backend.backupToOpen = file
+        try runAction(host, "restore a backup")
+        #expect(try settle(until: { try secret() != nil }))
+        type(password)
+    }
     try runAction(host, "back up the history")
     #expect(try secret()?.empty == true)
     type("short")
@@ -348,30 +363,25 @@ func settle(until condition: () throws -> Bool, seconds: Double = 20) rethrows -
     #expect(!drawn.contains("correct horse"))
     #expect(host.key(Press(key: "Enter")))
     type("correct horse")
-    #expect(try settle(until: { backend.backup != nil }))
+    #expect(try settle(until: { backend.backup != nil }, seconds: 120))
     let data = try #require(backend.backup?["data"] as? String)
     #expect((backend.backup?["name"] as? String)?.hasSuffix(".pastille") == true)
-    #expect(!data.contains("Lyon"))
-    try runAction(host, "clear the history")
-    #expect(try titles().isEmpty)
-    backend.backupToOpen = data
-    try runAction(host, "restore a backup")
-    #expect(try settle(until: { try secret() != nil }))
-    type("wrong password")
+    #expect(!data.contains("Bonjour"))
+    #expect(try settle(until: { try host.view().overlay == nil }))
+
+    try restore(lowCostBackup, "wrong password")
     #expect(try settle(until: { try host.view().status.contains("Wrong password") }))
-    #expect(try titles().isEmpty)
-    type("correct horse")
+    #expect(try titles() == ["Bonjour Acme"])
+    host.closeOverlay()
+    var damaged = Array(lowCostBackup)
+    damaged[100] = damaged[100] == "A" ? "B" : "A"
+    try restore(String(damaged), "correct horse")
+    #expect(try settle(until: { try host.view().status.range(of: "Wrong password|damaged", options: .regularExpression) != nil }))
+    #expect(try titles() == ["Bonjour Acme"])
+    host.closeOverlay()
+    try restore(lowCostBackup, "correct horse")
     #expect(try settle(until: { try titles() == ["Lyon budget"] }), "\((try? host.view().status) ?? "")")
     #expect(try host.view().overlay == nil)
-    var damaged = Array(data)
-    damaged[100] = damaged[100] == "A" ? "B" : "A"
-    backend.backupToOpen = String(damaged)
-    try runAction(host, "clear the history")
-    try runAction(host, "restore a backup")
-    #expect(try settle(until: { try secret() != nil }))
-    type("correct horse")
-    #expect(try settle(until: { try host.view().status.range(of: "Wrong password|damaged", options: .regularExpression) != nil }))
-    #expect(try titles().isEmpty)
 }
 
 /// The words a search found are marked in the row and in the preview, a typo forgiven (TASK-59.5).
