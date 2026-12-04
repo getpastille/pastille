@@ -91,8 +91,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             retain: { self.actions.append($0) },
             changed: { self.rebuild() })
         let ocr = [heading(w("settings.ocr")), muted(view.ocr)]
-        let taken = !s.pasteSecondShortcut.isEmpty && pasteSecondTaken() ? [muted(w("settings.shortcutTaken"))] : []
-        let stack = NSStackView(views: [grid] + taken + checks + excluded + ocr + [muted(view.speed)])
+        // Built a part at a time: one long sum of these arrays is too much for the type checker.
+        var views: [NSView] = [grid]
+        if !s.pasteSecondShortcut.isEmpty && pasteSecondTaken() { views.append(muted(w("settings.shortcutTaken"))) }
+        views += checks as [NSView]
+        views += excluded as [NSView]
+        views += ocr as [NSView]
+        views.append(muted(view.speed))
+        let stack = NSStackView(views: views)
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
