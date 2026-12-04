@@ -50,7 +50,12 @@ log "history: the benchmark's 1,000 copies"
 # Swift Testing only: a filter that matches no XCTest case otherwise ends swift test in an error.
 if ! written=$(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-xctest \
     --filter writeTheBenchmarkHistoryForTheMemoryCheck 2>&1); then
-  echo "$written" | tail -30; log "the history was not written"; exit 1
+  status=$?
+  echo "$written" | tail -30
+  log "the history was not written (swift test ended with $status)"
+  report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1 || true)
+  [[ -n "$report" ]] && head -c 6000 "$report"
+  exit 1
 fi
 [[ -s "$DATA/state.json" && -s "$DATA/dev.key" ]] || { log "no history written"; exit 1; }
 # Its own settings, and updates as a person who said yes has them, last checked now: none runs here.
