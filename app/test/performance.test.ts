@@ -17,6 +17,9 @@ import type {Item} from '../src/types.ts';
 // 10,000 copies within 50 ms at p95, and building the rows on screen within 5 ms. Measured on a
 // MacBook Air M1 they take 1 to 10 ms and under 1 ms: the budget leaves room for a slower machine,
 // not for a slower search.
+//
+// npm test runs this file alone, once the others are done: timed while another file works (a backup's
+// scrypt takes a core and 128 MB for most of a second), a p95 measures the neighbour, not the search.
 
 const COPIES = 10_000;
 /**
