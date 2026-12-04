@@ -352,6 +352,7 @@ export const Palette = GObject.registerClass({
             queryTextSelected: selection.length > 0,
             queryAllSelected: selection.length > 0 && selection === this._search.get_text(),
         };
+        if (press.key === 'Tab' && this._overlay.moveFocus(press.shift)) return Clutter.EVENT_STOP;
         if (press.key === 'ArrowUp' || press.key === 'ArrowDown') this._followFocus = true;
         const handled = this.call(() => this._host.key(press, where));
         return handled ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;

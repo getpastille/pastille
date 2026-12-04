@@ -574,8 +574,8 @@ FOCUSED="(() => { const f = global.stage.key_focus; const pane = $STATE._palette
 seen=()
 for _ in $(seq 8); do press Tab; sleep 0.1; seen+=("$(ev "$FOCUSED" | tr -d "'\"")"); done
 echo "# Tab in the settings: ${seen[*]}"
-distinct="$(printf '%s\n' "${seen[@]}" | grep -v '^outside$' | sort -u | wc -l)"
-unfocused="$(printf '%s\n' "${seen[@]}" | grep -vc ':focus$' || true)"
+distinct="$(printf '%s\n' "${seen[@]}" | { grep -v '^outside$' || true; } | sort -u | wc -l)"
+unfocused="$(printf '%s\n' "${seen[@]}" | { grep -vc ':focus$' || true; })"
 if [[ "$distinct" -ge 6 && "$unfocused" == 0 ]]; then ok "Tab goes through $distinct controls of the settings, each showing its focus"
 else fail 'Tab does not go through the settings' "${seen[*]}"; fi
 TOGGLE="$STATE._palette._overlay._settings.contains(global.stage.key_focus) && global.stage.key_focus.toggle_mode"
@@ -587,6 +587,8 @@ else fail 'Space did not change the focused setting'; fi
 press space
 press Escape; press Escape
 until_true "!$STATE._palette.isOpen" 20 || ev "$STATE._palette.close(); true" >/dev/null
+press Control_L p
+until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open again'
 
 # The shortcut, changed in the settings by typing a new one, opens the palette at once.
 press Control_L comma
