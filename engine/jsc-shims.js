@@ -34,6 +34,12 @@ if (typeof globalThis.TextEncoder === 'undefined')
 
 globalThis.crypto = {
     randomUUID: () => native.uuid(),
+    // The system's random generator (SecRandomCopyBytes): a backup's salt and nonce (TASK-38).
+    getRandomValues: array => {
+        const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+        bytes.set(native.random(bytes.length));
+        return array;
+    },
     subtle: {
         digest: async (algorithm, data) => {
             if (algorithm !== 'SHA-256') throw new Error(`unsupported digest ${algorithm}`);

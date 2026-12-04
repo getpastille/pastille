@@ -18,6 +18,9 @@ final class FakeBackend: HostBackend {
     /// What the palette asked to export, and the folder an import reads (TASK-37).
     var exported: [String: Any]?
     var folderToImport: [String: Any]?
+    /// The backup the palette handed over, and the file a restore reads, in base64 (TASK-38).
+    var backup: [String: Any]?
+    var backupToOpen: String?
 
     func invoke(_ command: String, args: [String: Any], reply: @escaping (Result<Any?, Error>) -> Void) {
         asked.append((command, args))
@@ -35,6 +38,8 @@ final class FakeBackend: HostBackend {
         case "authenticate": reply(.success(authenticates))
         case "export_board": exported = args; reply(.success("/Users/me/Pastille/Favorites"))
         case "import_board": reply(.success(folderToImport))
+        case "save_backup": backup = args; reply(.success("/Users/me/Pastille.pastille"))
+        case "open_backup": reply(.success(backupToOpen))
         default: reply(.success(nil))
         }
     }

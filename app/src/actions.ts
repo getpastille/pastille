@@ -144,6 +144,8 @@ const DECLARED: readonly Declared[] = [
     {on: 'palette', id: 'exportBoard', when: s => s.tab === 'boards' && !s.savedSearch, rare: true,
         label: (w, s) => w('action.exportBoard', {board: s.boardName}), keys: '', run: p => void p.exportBoard()},
     {on: 'palette', id: 'importBoard', rare: true, label: w => w('action.importBoard'), keys: '', run: p => void p.importBoard()},
+    {on: 'palette', id: 'backup', rare: true, label: w => w('action.backup'), keys: '', run: p => p.backup.start()},
+    {on: 'palette', id: 'restore', rare: true, label: w => w('action.restore'), keys: '', run: p => void p.backup.restore()},
     {on: 'palette', id: 'gotoBoard', when: s => s.boardCount > 1,
         label: w => w('action.gotoBoard'), keys: '', run: p => p.pickBoard()},
     {on: 'copies', id: 'exclude', count: 'one', fits: c => Boolean(c.app),

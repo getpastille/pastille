@@ -3,6 +3,7 @@
 
 import {imageSrc} from './native';
 
+import {MIN_PASSWORD} from './backupflow.ts';
 import {actionRows, boardRows, helpRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {h} from './dom';
@@ -23,6 +24,7 @@ export function renderOverlay(p: Palette): HTMLElement | null {
     case 'preview': return previewSheet(p);
     case 'edit': return editor(p);
     case 'rename': return renamer(p);
+    case 'secret': return secretField(p);
     case 'settings': return settingsSheet(p);
     case 'access': return accessCard(p);
     case 'risky': return riskyCard(p);
@@ -130,6 +132,16 @@ function renamer(p: Palette): HTMLElement {
         h('input', {id: 'ov-input', class: 'sheet-input', type: 'text', 'aria-label': w('rename.title'), value: p.v.overlayQuery,
             autocomplete: 'off', spellcheck: 'false',
             onInput: (e: Event) => { p.v.overlayQuery = (e.target as HTMLInputElement).value; }}));
+}
+
+function secretField(p: Palette): HTMLElement {
+    const w = p.w;
+    const step = p.v.secret ?? 'backup';
+    const title = w(`secret.${step}.title`);
+    return sheet(title,
+        h('div', {class: 'sheet-head'}, h('strong', {}, title), h('span', {class: 'muted'}, w(`secret.${step}.hint`, {min: String(MIN_PASSWORD)}))),
+        h('input', {id: 'ov-input', class: 'sheet-input', type: 'password', 'aria-label': title, value: p.v.overlayQuery,
+            autocomplete: 'off', onInput: (e: Event) => { p.v.overlayQuery = (e.target as HTMLInputElement).value; }}));
 }
 
 function field(id: string, label: string, control: HTMLElement): HTMLElement {

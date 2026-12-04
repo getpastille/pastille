@@ -354,6 +354,13 @@ export class Store {
         if (renamed !== this.state) this.change(renamed, {kind: 'renameBoard', board: this.boardOf(id)});
     }
 
+    /** A backup restored (TASK-38): its history and boards replace these; nothing to undo, as after a clear. */
+    restore(state: State): void {
+        this.gestures = U.EMPTY_UNDO;
+        this.update({items: state.items, boards: state.boards.length ? state.boards : M.emptyState().boards});
+        this.activeBoardId = this.state.boards[0].id;
+    }
+
     /** Adds the board of an exported folder (TASK-37); throws, changing nothing, when it is not one. */
     importBoard(json: string, images: Record<string, string>): string {
         const next = boardFromFolder(this.state, json, images, () => crypto.randomUUID());

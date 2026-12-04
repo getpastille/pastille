@@ -124,6 +124,14 @@ pick, with `board.md` to read it anywhere, `board.json` and its images beside th
 *Import a board…* brings such a folder back as a new board. On GNOME the folder is picked in a
 small GTK window of its own, since GNOME Shell cannot show one itself.
 
+To move to another computer, or keep a copy aside: <kbd>⌘</kbd><kbd>K</kbd> → *Back up the
+history…* asks for a password twice (8 characters at least) and writes one `.pastille` file with the
+history, the boards, the settings and the images, encrypted with ChaCha20-Poly1305 under a key that
+scrypt draws from the password (N = 2<sup>17</sup>, r = 8, p = 1, a random salt). *Restore a
+backup…* asks for the file, then its password, and replaces the history with it. A wrong password or
+a damaged file is refused, and the current history stays as it was. A forgotten password cannot be
+recovered.
+
 ## Private by design
 
 - Copies that password managers mark as concealed or transient (the

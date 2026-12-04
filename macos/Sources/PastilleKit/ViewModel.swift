@@ -72,6 +72,8 @@ public enum Overlay: Decodable, Equatable {
     case list(kind: String, title: String, placeholder: String, query: String, index: Int, choices: [Choice])
     case preview(title: String, keys: String, preview: CopyPreview)
     case edit(title: String, hint: String, text: String)
+    /// A password, drawn masked (TASK-38): the view never holds what is typed, only whether the field is empty.
+    case secret(title: String, hint: String, empty: Bool)
     case access(title: String, text: String, open: String, copy: String, waiting: String)
     /// A paste held back: a risky command on its way to a terminal.
     case warn(title: String, text: String, cancel: String, proceed: String, note: String)
@@ -81,7 +83,7 @@ public enum Overlay: Decodable, Equatable {
 
     private enum Keys: String, CodingKey {
         case kind, title, placeholder, query, index, choices, keys, text, preview, hint, open, copy, waiting
-        case cancel, proceed, note
+        case cancel, proceed, note, empty
     }
 
     public init(from decoder: Decoder) throws {
@@ -95,6 +97,7 @@ public enum Overlay: Decodable, Equatable {
         case "preview":
             self = .preview(title: try s(.title), keys: try s(.keys), preview: try c.decode(CopyPreview.self, forKey: .preview))
         case "edit": self = .edit(title: try s(.title), hint: try s(.hint), text: try s(.text))
+        case "secret": self = .secret(title: try s(.title), hint: try s(.hint), empty: try c.decode(Bool.self, forKey: .empty))
         case "access":
             self = .access(title: try s(.title), text: try s(.text), open: try s(.open), copy: try s(.copy), waiting: try s(.waiting))
         case "warn":

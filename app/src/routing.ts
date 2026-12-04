@@ -57,6 +57,10 @@ function overlayKey(p: Palette, press: Press): boolean {
         p.saveRename(p.v.overlayQuery);
         return true;
     }
+    if (p.v.overlay === 'secret' && press.key === 'Enter') {
+        void p.saveEdit(p.v.overlayQuery);
+        return true;
+    }
     if (p.v.overlay === 'edit' && mod && press.key === 'Enter') {
         p.saveEdit(p.v.overlayQuery);
         return true;

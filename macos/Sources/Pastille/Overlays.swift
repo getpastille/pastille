@@ -83,6 +83,8 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
     private let title = NSTextField(labelWithString: "")
     private let keys = NSTextField(labelWithString: "")
     private let filter = NSTextField()
+    /// The password of a backup (TASK-38): masked, its text never copied out of the field.
+    private let secret = NSSecureTextField()
     private let choicesTable = ClickTable()
     private let choicesScroll = NSScrollView()
     private let body = NSTextField(wrappingLabelWithString: "")
@@ -121,6 +123,11 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
         filter.drawsBackground = false
         filter.focusRingType = .none
         filter.delegate = self
+        secret.font = .systemFont(ofSize: 15)
+        secret.isBordered = false
+        secret.drawsBackground = false
+        secret.focusRingType = .none
+        secret.delegate = self
         let column = NSTableColumn(identifier: .init("choice"))
         choicesTable.addTableColumn(column)
         choicesTable.headerView = nil
@@ -198,6 +205,14 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
             if editor.string != text { editor.string = text }
             arrange("edit") { stack([header(), editorScroll], fill: editorScroll, inset: 0) }
             focusTarget = editor
+        case .secret(let title, let hint, let empty):
+            self.title.stringValue = title
+            keys.stringValue = ""
+            body.stringValue = hint
+            body.font = .systemFont(ofSize: 12)
+            if empty, !secret.stringValue.isEmpty { secret.stringValue = "" }
+            arrange("secret") { stack([self.title, secret, rule(), body], fill: nil, inset: 18) }
+            focusTarget = secret
         case .access(let title, let text, let open, let copy, let waiting):
             self.title.stringValue = title
             body.stringValue = text
@@ -364,7 +379,7 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
     @objc private func openAccess() { warning ? onCancel() : onOpenAccess() }
     @objc private func copyOnly() { warning ? onProceed() : onCopyOnly() }
 
-    func controlTextDidChange(_ obj: Notification) { onQuery(filter.stringValue) }
+    func controlTextDidChange(_ obj: Notification) { onQuery((obj.object as? NSTextField)?.stringValue ?? filter.stringValue) }
 
     func textDidChange(_ notification: Notification) { onQuery(editor.string) }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Which command a key press means in the palette. Pure: the caller runs the command.
 
-export type Overlay = 'actions' | 'boards' | 'preview' | 'edit' | 'rename' | 'settings' | 'access' | 'risky' | 'help' | 'tutorial';
+export type Overlay = 'actions' | 'boards' | 'preview' | 'edit' | 'rename' | 'settings' | 'access' | 'risky' | 'help' | 'tutorial' | 'secret';
 
 export type Command =
     | {kind: 'close'} | {kind: 'unmark'} | {kind: 'closeOverlay'}

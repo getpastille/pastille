@@ -4,6 +4,7 @@
 
 import {describeFilters} from '@pastille/core/query';
 
+import {MIN_PASSWORD} from './backupflow.ts';
 import {actionRows, boardRows, helpRows} from './choices';
 import {MOD, type Palette} from './controller';
 import {ALT} from './platform';
@@ -24,6 +25,8 @@ type ViewOverlay =
         choices: Array<{label: string, keys: string}>}
     | {kind: 'preview', title: string, keys: string, preview: Preview}
     | {kind: 'edit', title: string, hint: string, text: string}
+    /** A password, drawn masked; what is typed never comes back in the view, only whether the field is empty. */
+    | {kind: 'secret', title: string, hint: string, empty: boolean}
     | {kind: 'access', title: string, text: string, open: string, copy: string, waiting: string}
     | {kind: 'warn', title: string, text: string, cancel: string, proceed: string, note: string}
     | {kind: 'settings'};
@@ -130,6 +133,11 @@ function overlay(p: Palette): ViewOverlay | null {
     case 'edit':
         return {kind: 'edit', title: w('edit.title'), hint: w('edit.hint', {mod: MOD}), text: v.overlayQuery};
     // The native palettes draw it as the editor: a field, a title and a hint.
+    case 'secret': {
+        const step = v.secret ?? 'backup';
+        return {kind: 'secret', title: w(`secret.${step}.title`), hint: w(`secret.${step}.hint`, {min: String(MIN_PASSWORD)}),
+            empty: v.overlayQuery === ''};
+    }
     case 'rename':
         return {kind: 'edit', title: w('rename.title'), hint: w('rename.hint'), text: v.overlayQuery};
     case 'access':

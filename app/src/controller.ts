@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The palette's state and every operation on it; the keyboard, ⌘K and the mouse all come here.
 
+import {BackupFlow, type SecretStep} from './backupflow.ts';
 import {invoke} from './native';
 import {boardFolder} from '@pastille/core/boardfolder';
 import {shiftPeriod} from '@pastille/core/query';
@@ -48,6 +49,8 @@ export interface ViewState {
     subject: Item | null;
     /** What the rename sheet names: a copy, or a board. */
     renaming: RenameTarget | null;
+    /** The step of the password field of a backup or a restore (TASK-38). */
+    secret: SecretStep | null;
     pendingOriginal: boolean;
     /** Why the paste waiting for a confirmation looks dangerous. */
     risks: string[];
@@ -78,10 +81,12 @@ const today = () => new Date().toDateString();
 
 export class Palette {
     readonly store = new Store();
+    /** ⌘K → Back up the history… and Restore a backup… (TASK-38). */
+    readonly backup = new BackupFlow(this);
     settings: Settings = normalizeSettings({});
     v: ViewState = {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
-        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, renaming: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
+        overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, renaming: null, secret: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
         flash: null, tip: Date.now() % TIPS.length, ignored: {day: today(), secret: 0, excluded: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision', locked: false,
     };
@@ -418,7 +423,8 @@ export class Palette {
     closeOverlay(): void {
         clearInterval(this.accessTimer);
         this.heldPaste = null;
-        Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false, boardGoto: false, renaming: null});
+        Object.assign(this.v, {overlay: null, overlayQuery: '', overlayIndex: 0, boardOnly: false, boardGoto: false, renaming: null, secret: null});
+        this.backup.forget();
         this.redraw();
     }
 
@@ -767,6 +773,7 @@ export class Palette {
 
     async saveEdit(text: string): Promise<void> {
         if (this.v.overlay === 'rename') return this.saveRename(text);
+        if (this.v.overlay === 'secret') return this.backup.entered(text);
         const item = this.v.subject;
         if (!item) return;
         const edited = await this.store.edit(item, text);

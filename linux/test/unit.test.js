@@ -22,7 +22,7 @@ const {Backend, pasteContent, queueProgress} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
 const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
-const {pickFolder} = await load('lib/picker.js');
+const {pick} = await load('lib/picker.js');
 const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 const P = await load('ui/preview.js');
 
@@ -574,7 +574,7 @@ test('backend: a board exports to a folder picked, and its folder imports back, 
     try {
         let picked = `${dir}/out`;
         GLib.mkdir_with_parents(picked, 0o700);
-        const {backend, store} = fakeBackend(`${dir}/store`, {pickFolder: async () => picked});
+        const {backend, store} = fakeBackend(`${dir}/store`, {pick: async () => picked});
         const png = noisePng(255);
         const hash = '0123456789abcdef0123';
         const path = await store.savePng(hash, png);
@@ -605,14 +605,48 @@ test('backend: a board exports to a folder picked, and its folder imports back, 
     }
 });
 
+test('backend: a backup is written where the person picks and read back; images travel in base64, from the store only (TASK-38)', async () => {
+    const dir = tmp('backup');
+    try {
+        let picked = `${dir}/Pastille 2026-12-04.pastille`;
+        const asked = [];
+        const {backend, store} = fakeBackend(`${dir}/store`, {pick: async (purpose, name) => { asked.push([purpose, name]); return picked; }});
+        const png = noisePng(255);
+        const path = await store.savePng('0123456789abcdef0123', png);
+        const b64 = await backend.invoke('read_image', {path});
+        eq(Array.from(GLib.base64_decode(b64)), Array.from(png));
+        await throwsAsync(() => backend.invoke('read_image', {path: '/etc/passwd'}), 'refused');
+        const again = await backend.invoke('save_image', {png: b64});
+        eq(store.ownsImage(again), true);
+        eq(Array.from(await store.readPng(again)), Array.from(png));
+        await throwsAsync(() => backend.invoke('save_image', {png: GLib.base64_encode(new TextEncoder().encode('not a png'))}), 'invalid');
+
+        const data = GLib.base64_encode(Uint8Array.from([1, 2, 3, 250]));
+        eq(await backend.invoke('save_backup', {name: 'Pastille 2026-12-04.pastille', data}), picked);
+        eq(asked[0], ['backup', 'Pastille 2026-12-04.pastille']);
+        eq(Array.from(GLib.file_get_contents(picked)[1]), [1, 2, 3, 250]);
+        eq(await backend.invoke('open_backup'), data);
+        eq(asked[1][0], 'restore');
+        await throwsAsync(() => backend.invoke('save_backup', {name: '../x', data}), 'invalid');
+        picked = null;
+        eq(await backend.invoke('save_backup', {name: 'P.pastille', data}), null);
+        eq(await backend.invoke('open_backup'), null);
+        eq(await backend.invoke('release_memory'), null);
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('picker: the folder a picker process prints, null when it prints none or fails', async () => {
     const dir = tmp('picker');
     try {
         const script = `${dir}/fake.js`;
-        GLib.file_set_contents(script, 'if (ARGV[0] === "Export the board to" && ARGV[1] === "Export") print("/home/me/Exports");');
-        eq(await pickFolder('export', 'en', ['gjs', '-m', script]), '/home/me/Exports');
-        eq(await pickFolder('import', 'fr', ['gjs', '-m', script]), null);
-        eq(await pickFolder('export', 'en', ['false']), null);
+        GLib.file_set_contents(script, 'if (ARGV[0] === "folder" && ARGV[1] === "Export the board to" && ARGV[2] === "Export") print("/home/me/Exports");' +
+            'if (ARGV[0] === "save" && ARGV[1] === "Sauvegarder l’historique" && ARGV[3] === "P.pastille") print("/home/me/P.pastille");');
+        eq(await pick('export', 'en', ['gjs', '-m', script]), '/home/me/Exports');
+        eq(await pick('backup', 'fr', ['gjs', '-m', script], 'P.pastille'), '/home/me/P.pastille');
+        eq(await pick('import', 'fr', ['gjs', '-m', script]), null);
+        eq(await pick('export', 'en', ['false']), null);
     } finally {
         rmrf(dir);
     }

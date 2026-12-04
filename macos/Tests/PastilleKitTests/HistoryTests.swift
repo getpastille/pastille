@@ -309,6 +309,69 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(try host.view().board?.boards.count == 1)
 }
 
+/// Lets the palette work until `condition` holds, or `seconds` pass: a backup's key takes scrypt a second.
+@MainActor
+func settle(until condition: () throws -> Bool, seconds: Double = 20) rethrows -> Bool {
+    let end = Date().addingTimeInterval(seconds)
+    while Date() < end {
+        if try condition() { return true }
+        settle(0.05)
+    }
+    return try condition()
+}
+
+/// ⌘K → Back up the history: the password twice, then one .pastille file; a restore with a wrong
+/// password, or of a damaged file, changes nothing; with the right one the history comes back (TASK-38).
+@MainActor @Test func aBackupIsSealedWithAPasswordAndRestored() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("Lyon budget")]
+    let host = try startedHost(backend)
+    settle()
+    func secret() throws -> (hint: String, empty: Bool)? {
+        guard case .secret(_, let hint, let empty) = try host.view().overlay else { return nil }
+        return (hint, empty)
+    }
+    func type(_ text: String) {
+        host.setOverlayQuery(text)
+        #expect(host.key(Press(key: "Enter")))
+    }
+    func titles() throws -> [String] { items(try host.view()).map(\.title) }
+    try runAction(host, "back up the history")
+    #expect(try secret()?.empty == true)
+    type("short")
+    #expect(try host.view().status.contains("8 characters"))
+    host.setOverlayQuery("correct horse")
+    #expect(try secret()?.empty == false)
+    let drawn = try host.view().overlay.map { "\($0)" } ?? ""
+    #expect(!drawn.contains("correct horse"))
+    #expect(host.key(Press(key: "Enter")))
+    type("correct horse")
+    #expect(try settle(until: { backend.backup != nil }))
+    let data = try #require(backend.backup?["data"] as? String)
+    #expect((backend.backup?["name"] as? String)?.hasSuffix(".pastille") == true)
+    #expect(!data.contains("Lyon"))
+    try runAction(host, "clear the history")
+    #expect(try titles().isEmpty)
+    backend.backupToOpen = data
+    try runAction(host, "restore a backup")
+    #expect(try settle(until: { try secret() != nil }))
+    type("wrong password")
+    #expect(try settle(until: { try host.view().status.contains("Wrong password") }))
+    #expect(try titles().isEmpty)
+    type("correct horse")
+    #expect(try settle(until: { try titles() == ["Lyon budget"] }))
+    #expect(try host.view().overlay == nil)
+    var damaged = Array(data)
+    damaged[100] = damaged[100] == "A" ? "B" : "A"
+    backend.backupToOpen = String(damaged)
+    try runAction(host, "clear the history")
+    try runAction(host, "restore a backup")
+    #expect(try settle(until: { try secret() != nil }))
+    type("correct horse")
+    #expect(try settle(until: { try host.view().status.range(of: "Wrong password|damaged", options: .regularExpression) != nil }))
+    #expect(try titles().isEmpty)
+}
+
 /// The words a search found are marked in the row and in the preview, a typo forgiven (TASK-59.5).
 @MainActor @Test func theWordsASearchFoundAreMarkedInTheRowAndThePreview() throws {
     let backend = FakeBackend()

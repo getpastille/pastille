@@ -37,6 +37,8 @@ const answers = {
     paste: () => null,
     hide_window: () => null,
     tray_state: () => null,
+    // As linux/lib/backend.js does after a backup's key (TASK-38).
+    release_memory: () => { System.gc(); return null; },
 };
 const logs = [];
 const {sandbox, dispose} = makeSandbox({
@@ -500,6 +502,61 @@ async function wordsFoundMarked() {
     palette.dispose();
 }
 
+const until = async (condition, ms = 15_000) => {
+    for (let waited = 0; waited < ms && !condition(); waited += 100) await wait(100);
+    return condition();
+};
+
+/** A backup sealed with a password, and restored: a wrong password or a damaged file changes nothing (TASK-38). */
+async function backupAndRestore() {
+    let saved = null;
+    let file = null;
+    const palette = await freshPalette([{kind: 'text', text: 'Lyon budget', hash: 'h-b1', copiedAt: Date.now()}], {
+        save_backup: args => { saved = args; return '/home/me/Pastille.pastille'; },
+        open_backup: () => file,
+    });
+    const view = () => JSON.parse(palette.host.view());
+    const titles = () => palette.rows().map(r => r.title).join();
+    const type = text => { palette.host.setOverlayQuery(text); palette.host.key(press('Enter'), where); };
+    runAction(palette, 'back up the history');
+    check('Ctrl+K "Back up the history" asks for a password, masked', view().overlay?.kind === 'secret' && view().overlay.empty, JSON.stringify(view().overlay));
+    type('short');
+    check('a password shorter than 8 characters is refused', view().overlay?.kind === 'secret' && view().overlay.empty &&
+        view().status.includes('8 characters'), view().status);
+    palette.host.setOverlayQuery('correct horse');
+    check('the password never comes back in the view', !palette.host.view().includes('correct horse') && view().overlay.empty === false);
+    palette.host.key(press('Enter'), where);
+    type('correct horze');
+    check('two different passwords start again', view().overlay?.hint?.includes('8 characters') && view().status.includes('differ'),
+        view().status);
+    type('correct horse');
+    type('correct horse');
+    check('typed twice, the backup is handed over as one .pastille file',
+        await until(() => saved) && /^Pastille \d{4}-\d{2}-\d{2}\.pastille$/.test(saved.name) && !saved.data.includes('Lyon'),
+        JSON.stringify(saved)?.slice(0, 200));
+    runAction(palette, 'clear the history');
+    check('the history cleared', titles() === '', titles());
+    file = saved.data;
+    runAction(palette, 'restore a backup');
+    await until(() => view().overlay?.kind === 'secret');
+    type('wrong password');
+    await until(() => view().status?.includes('Wrong password'));
+    check('a wrong password is refused, nothing changed', view().overlay?.kind === 'secret' && titles() === '', view().status);
+    type('correct horse');
+    check('the right one brings the history back', await until(() => titles() === 'Lyon budget') && !view().overlay, titles());
+    const damaged = file.slice(0, 100) + (file[100] === 'A' ? 'B' : 'A') + file.slice(101);
+    file = damaged;
+    runAction(palette, 'clear the history');
+    runAction(palette, 'restore a backup');
+    await until(() => view().overlay?.kind === 'secret');
+    type('correct horse');
+    await until(() => /Wrong password|damaged/.test(view().status ?? ''));
+    check('a damaged backup is refused, the history untouched', titles() === '' && view().overlay?.kind === 'secret', `${view().status}: ${titles()}`);
+    check('after each key, the memory scrypt used is collected at once', palette.called.filter(c => c.command === 'release_memory').length === 4,
+        String(palette.called.filter(c => c.command === 'release_memory').length));
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -521,6 +578,7 @@ const run = async () => {
     await weekByWeek();
     await boardExportedAndImported();
     await wordsFoundMarked();
+    await backupAndRestore();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 
