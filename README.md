@@ -237,7 +237,8 @@ scripts/install-linux.sh             # scripts/install-linux.sh --uninstall remo
 ```
 
 Log out and back in: GNOME Shell loads extensions at login. Open the palette with
-<kbd>Ctrl</kbd><kbd>P</kbd> (in its settings, click the shortcut and type another) or from its icon in
+<kbd>Super</kbd><kbd>V</kbd> (in its settings, click the shortcut and type another; GNOME's notification
+list stays on <kbd>Super</kbd><kbd>M</kbd>) or from its icon in
 the top bar; it drops down under that icon. In the palette <kbd>Ctrl</kbd> and <kbd>Alt</kbd> play
 the parts of <kbd>⌘</kbd> and <kbd>⌥</kbd>. The history's key stays in the GNOME keyring.
 

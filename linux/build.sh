@@ -8,7 +8,9 @@ UUID=pastille@perloudo.github.io
 OUT=linux/build/$UUID
 rm -rf "$OUT"
 mkdir -p "$OUT/vendor" "$OUT/icons" "$OUT/schemas"
-cp linux/extension.js linux/stylesheet.css "$OUT/"
+cp linux/extension.js linux/prefs.js linux/stylesheet.css "$OUT/"
+# The Extensions app's words, the palette's own (linux/prefs-words.mjs).
+node linux/prefs-words.mjs "$OUT"
 # The dark and light stylesheets GNOME Shell picks from as the system's style asks (linux/theme.js).
 node linux/theme.js linux/stylesheet.css "$OUT"
 # The version people see is the project's (package.json), as the Mac app's.

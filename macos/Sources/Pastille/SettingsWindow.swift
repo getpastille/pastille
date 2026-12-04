@@ -5,6 +5,19 @@
 import AppKit
 import PastilleKit
 
+/// The settings' window. Pastille lives in the menu bar and has no File menu to bring ⌘W, so the
+/// window closes on it itself, as every Mac window does.
+final class SettingsKeyWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags == .command, event.charactersIgnoringModifiers?.lowercased() == "w" {
+            performClose(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private let host: PaletteHost
     private let updater: Updater?
@@ -26,7 +39,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     func show() {
         window?.close()
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 400), styleMask: [.titled, .closable],
+        let w = SettingsKeyWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 400), styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
         w.title = host.word("settings.title")
         w.isReleasedWhenClosed = false

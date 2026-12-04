@@ -10,7 +10,7 @@ import type {Settings, SourceApp} from './types';
 export const KEEP_DAYS = [0, 1, 7, 30, 90] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
-    lang: 'en', openShortcut: IS_MAC ? 'Cmd+Shift+V' : 'Ctrl+P', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
+    lang: 'en', openShortcut: IS_MAC ? 'Cmd+Shift+V' : 'Super+V', keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
     hideSecrets: true, excludedApps: [], defaultAppsAdded: false, openAtLogin: true, pausedUntil: 0, lockAfterMinutes: 0, tips: true, tipsSeen: [],
     compact: false,
 };
