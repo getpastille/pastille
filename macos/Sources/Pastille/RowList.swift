@@ -140,6 +140,15 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         }
     }
 
+    /// The copies in sight now, by id, for the scroll test.
+    var debugIdsInSight: [String] {
+        let visible = table.rows(in: table.visibleRect)
+        return (visible.location..<visible.location + visible.length).compactMap { index in
+            if case .item(let item)? = row(index) { return item.id }
+            return nil
+        }
+    }
+
     /// How many rows the list holds built, for the scroll test.
     var debugRowsHeld: Int { rows.count }
 

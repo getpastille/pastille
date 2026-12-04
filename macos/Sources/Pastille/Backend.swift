@@ -12,6 +12,8 @@ final class Backend: HostBackend {
     /// The palette draws again; set by the app.
     var onRedraw: () -> Void = {}
     var onHide: () -> Void = {}
+    /// For the scroll test: told of each row image decoded (nil in the app).
+    var onRowDecode: ((String) -> Void)?
     var onPasted: () -> Void = {}
     /// Copies wait to be pasted one by one: ⌘V, in any app, asks the palette for the next one.
     var onPasteKey: (Bool) -> Void = { _ in }
@@ -92,8 +94,9 @@ final class Backend: HostBackend {
     /// The same image as its row shows it: decoded at the row's size, never the preview's 1024 pixels
     /// (4 MB for a screenshot) for 24 points. Its size is its pixels: the row scales it to its 24 points.
     func rowThumbnail(_ path: String) -> NSImage? {
-        image(path, maxPixels: ImageFile.rowPixels, in: rowThumbnails) {
-            NSImage(cgImage: $0.image, size: CGSize(width: $0.image.width, height: $0.image.height))
+        image(path, maxPixels: ImageFile.rowPixels, in: rowThumbnails) { shown in
+            self.onRowDecode?(path)
+            return NSImage(cgImage: shown.image, size: CGSize(width: shown.image.width, height: shown.image.height))
         }
     }
 

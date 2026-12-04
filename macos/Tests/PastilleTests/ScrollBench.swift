@@ -9,7 +9,8 @@ import Testing
 // copies: the images arrive as their rows come into sight, and must not pile up. Checked at each
 // page: every row in sight is drawn complete (a cell, and an image row with its thumbnail), each
 // thumbnail decoded at the size a row shows it (budgets.json, rowThumbnailPixels), and the rows the
-// list holds built stay a few pages, not the 10,000. The memory: the footprint is read at each tenth
+// list holds built stay a few pages, not the 10,000. An image is decoded only as its row nears the
+// screen: each one decoded at a step belongs to a copy within 40 of those in sight. The memory: the footprint is read at each tenth
 // of the scroll; past the first tenth, which sets up what stays, the verdict is the median of what
 // the nine others add, times nine (scrollMemoryGrowthMB). The footprint is the whole process's: the
 // system takes memory in steps (one 64 MB step was seen once on CI, in one tenth only), which moves
@@ -53,6 +54,8 @@ private func screenshotPNG(width: Int = 2880, height: Int = 1800) throws -> Data
     host.start()
     let deadline = Date().addingTimeInterval(30)
     while (try? host.view(rows: 0..<1).rowCount) ?? 0 < 10_000, Date() < deadline { spin(0.05) }
+    var decoded: [Int] = []
+    backend.onRowDecode = { path in decoded.append(Int(path.split(separator: "/").last!.dropFirst(3).dropLast(4)) ?? -1) }
     let palette = Palette(host: host, backend: backend)
     palette.debugRender()
     palette.debugDisplay()
@@ -63,6 +66,7 @@ private func screenshotPNG(width: Int = 2880, height: Int = 1800) throws -> Data
     var largest = 0
     var images = 0
     var mostRowsHeld = 0
+    var far: [String] = []
     var tenths: [Double] = []
     var y: CGFloat = 0
     while y < end {
@@ -77,6 +81,11 @@ private func screenshotPNG(width: Int = 2880, height: Int = 1800) throws -> Data
             largest = max(largest, pixels)
         }
         mostRowsHeld = max(mostRowsHeld, palette.debugRowsHeld)
+        let inSight = palette.debugIdsInSight.compactMap { Int($0.dropFirst()) }
+        if let low = inSight.min(), let high = inSight.max() {
+            far += decoded.filter { $0 < low - 40 || $0 > high + 40 }.map { "copy \($0) at \(low)…\(high)" }
+        }
+        decoded.removeAll()
         if y >= end * CGFloat(tenths.count + 1) / 10 { tenths.append(footprintMB()) }
         y += page
     }
@@ -92,5 +101,6 @@ private func screenshotPNG(width: Int = 2880, height: Int = 1800) throws -> Data
     #expect(Double(largest) <= maxPixels, "a row's thumbnail is decoded at \(largest) px")
     #expect(added.count == 9, "the footprint was read at \(tenths.count) tenths")
     #expect(mostRowsHeld <= 500, "the list held \(mostRowsHeld) rows built")
+    #expect(far.isEmpty, "images decoded far from the rows in sight: \(far.prefix(5)) (\(far.count))")
     #expect(grown <= maxGrowth, "scrolling added \(grown) MB after the first tenth")
 }

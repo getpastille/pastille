@@ -557,6 +557,38 @@ if until_true "$STATE._palette.isOpen && $STATE._palette._search.get_text() === 
 else fail 'the link did nothing' "$(ev "$STATE._palette._search.get_text()" || true)"; fi
 ev "$STATE._palette.close(); true" >/dev/null
 
+# Scrolled to the middle of 10,000 copies, an image every 15, the palette reads only the images of
+# the rows near the screen: none of the thousands above or below (TASK-7). The extension starts again
+# on that history, its store's class reading it from memory, the images being one small PNG copied
+# as files; each read is counted.
+IMAGES="$(mktemp -d)"
+for i in $(seq 0 15 9999); do cp macos/Tests/PastilleKitTests/Fixtures/ocr-text.png "$IMAGES/img-$i.png"; done
+ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000; i++) items.push(i % 15 === 0
+        ? {id: 'b' + i, kind: 'image', text: '', hash: 'h' + i, createdAt: now - i * 420000, imagePath: '$IMAGES/img-' + i + '.png', app: {name: 'Mail', bundle: 'mail'}}
+        : {id: 'b' + i, kind: 'text', hash: 'h' + i, createdAt: now - i * 420000, app: {name: 'Mail', bundle: 'mail'}, text: 'Copie numéro ' + i});
+    const json = JSON.stringify({items, boards: [{id: 'favoris', name: 'Favoris', items: []}]});
+    const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {};
+    $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null || fail 'the extension did not start again on 10,000 copies'
+if until_true "Boolean($STATE?._host) && JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600; then
+    ev "(() => { const t = $STATE._thumbnails; const read = t._read; globalThis.__pastilleReads = []; t._read = path => { globalThis.__pastilleReads.push(Number(path.match(/img-(\\d+)/)[1])); return read(path); }; $STATE._palette.open(null); return true; })()" >/dev/null
+    until_true "$STATE._palette.isOpen && globalThis.__pastilleReads.length > 0" 50 || fail 'the first rows read no image'
+    sleep 0.5
+    FAR="(() => { const list = $STATE._palette._list, adj = list.vadjustment;
+        const [first, end] = list._geometry.visibleRange(adj.value, adj.value + adj.page_size);
+        const reads = globalThis.__pastilleReads;
+        const far = reads.filter(n => n < first - 30 || n > end + 30);
+        return JSON.stringify({first, end, reads: reads.length, far: far.slice(0, 5), farCount: far.length}); })()"
+    ev "(() => { globalThis.__pastilleReads.length = 0; const adj = $STATE._palette._list.vadjustment; adj.value = (adj.upper - adj.page_size) / 2; return true; })()" >/dev/null
+    until_true "globalThis.__pastilleReads.length > 0" 50 || true
+    sleep 1
+    far="$(ev "$FAR" | tr -d "'")"
+    echo "# scrolled to the middle: $far"
+    if [[ "$far" =~ \"reads\":([1-9][0-9]*).*\"farCount\":0\} ]]; then ok "scrolled to the middle, it read ${BASH_REMATCH[1]} images, all near the screen"
+    else fail 'images of rows far from the screen were read' "$far"; fi
+    ev "$STATE._palette.close(); true" >/dev/null
+else fail 'the history of 10,000 copies did not load'; fi
+rm -rf "$IMAGES"
+
 # Any error of the shell's own JavaScript (not of the desktop icons' separate process) counts:
 # an error in an extension's signal handler is logged without the extension's name on its line.
 errors="$(grep -v '^DING:' "$LOG" | grep -c 'JS ERROR\|pastille: .*[Ee]rror' || true)"
