@@ -32,14 +32,13 @@ ED_KEY=$(cat scripts/sparkle-public-key.txt)
 SPARKLE=.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 
 scripts/bundle-engine.sh "$PWD/$BUILD/engine.js"
-# ARCHS: the architectures built, both by default; one is enough for a check on this Mac.
-for arch in ${ARCHS:-arm64 x86_64}; do
+for arch in arm64 x86_64; do
   swift build -c release --arch "$arch" --product Pastille \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks >/dev/null
 done
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
-lipo -create $(for arch in ${ARCHS:-arm64 x86_64}; do echo ".build/$arch-apple-macosx/release/Pastille"; done) \
+lipo -create .build/arm64-apple-macosx/release/Pastille .build/x86_64-apple-macosx/release/Pastille \
   -output "$APP/Contents/MacOS/Pastille"
 cp "$BUILD/engine.js" "$APP/Contents/Resources/"
 # The framework's macOS slice is already universal; ditto keeps its symbolic links.
