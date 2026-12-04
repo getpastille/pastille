@@ -14,7 +14,16 @@ import Testing
     NSApp.windows.filter { $0 !== panel && $0.isVisible && $0.ignoresMouseEvents && !$0.canBecomeKey }
 }
 
-@MainActor @Test func thePaletteFadesInWithoutMakingAnythingWait() throws {
+/// The fade with Reduce motion off, whatever the machine's own setting (CI runners may have it on).
+@MainActor private func withMotion(_ body: () throws -> Void) rethrows {
+    let system = Palette.reducesMotion
+    if system() { print("Reduce motion is on here: the fade tests turn it off for themselves") }
+    Palette.reducesMotion = { false }
+    defer { Palette.reducesMotion = system }
+    try body()
+}
+
+@MainActor @Test func thePaletteFadesInWithoutMakingAnythingWait() throws { try withMotion {
     let (palette, _) = try hiddenPalette(count: 5)
     defer { palette.close() }
     palette.open(under: nil)
@@ -23,9 +32,9 @@ import Testing
     #expect(panel.alphaValue < 1, "no fade in: the panel is opaque from the start")
     spin(0.15)
     #expect(panel.alphaValue == 1, "the fade in lasts more than 100 ms")
-}
+} }
 
-@MainActor @Test func thePaletteFadesOutAfterItIsGone() throws {
+@MainActor @Test func thePaletteFadesOutAfterItIsGone() throws { try withMotion {
     let (palette, _) = try hiddenPalette(count: 5)
     palette.open(under: nil)
     spin(0.15)
@@ -36,7 +45,7 @@ import Testing
     #expect(pictures.count == 1, "no picture fading out")
     spin(0.15)
     #expect(fading(besides: panel).isEmpty, "the fade out lasts more than 100 ms")
-}
+} }
 
 /// With Reduce motion on, there is no fade at all: opened, the panel is opaque at once; closed, no
 /// picture is left fading.
