@@ -37,3 +37,22 @@ import Testing
     spin(0.15)
     #expect(fading(besides: panel).isEmpty, "the fade out lasts more than 100 ms")
 }
+
+/// With Reduce motion on, there is no fade at all: opened, the panel is opaque at once; closed, no
+/// picture is left fading.
+@MainActor @Test func reduceMotionRemovesTheFade() throws {
+    let system = Palette.reducesMotion
+    Palette.reducesMotion = { true }
+    defer { Palette.reducesMotion = system }
+    let (palette, _) = try hiddenPalette(count: 5)
+    palette.open(under: nil)
+    let panel = palette.debugPanel
+    #expect(panel.alphaValue == 1)
+    palette.close()
+    #expect(fading(besides: panel).isEmpty)
+}
+
+/// The fade is under 100 ms.
+@Test func theFadeIsShort() {
+    #expect(Palette.fadeSeconds < 0.1)
+}

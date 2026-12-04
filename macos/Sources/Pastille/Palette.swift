@@ -226,6 +226,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
 
     /// Shows the panel where it stands, with the keyboard, and draws it.
     func present() {
+        if !panel.isVisible { fade(panel, from: 0, to: 1) }
         panel.makeKeyAndOrderFront(nil)
         panel.invalidateShadow()
         panel.makeFirstResponder(search)
@@ -239,14 +240,80 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         render()
     }
 
+    /// The panel goes at once, with the keyboard; only a picture of it fades out.
     func close() {
         hidePeek()
+        let picture = panel.isVisible && !Palette.reducesMotion() ? self.picture() : nil
+        stopFade()
         panel.orderOut(nil)
+        panel.alphaValue = 1
         onClosed()
+        if let picture {
+            picture.orderFront(nil)
+            fade(picture, from: 1, to: 0) { picture.orderOut(nil) }
+        }
+    }
+
+    // MARK: Fading
+
+    /// The fade on opening and closing (TASK-12): as short as the system's own, and nothing waits for
+    /// it: opened, the panel is there and takes the keys from the start; closed, it is gone at once.
+    static let fadeSeconds = 0.08
+    /// The system's Reduce motion removes the fade. Replaced in the tests.
+    static var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var fadeTimer: Timer?
+
+    /// Moves `window`'s alpha from `start` to `end` over `fadeSeconds`, a step a frame, then calls `done`.
+    private func fade(_ window: NSWindow, from start: CGFloat, to end: CGFloat, done: @escaping () -> Void = {}) {
+        guard !Palette.reducesMotion() else {
+            window.alphaValue = end
+            done()
+            return
+        }
+        let began = Date()
+        window.alphaValue = start
+        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { timer in
+            let progress = min(1, Date().timeIntervalSince(began) / Palette.fadeSeconds)
+            window.alphaValue = start + (end - start) * progress
+            if progress >= 1 {
+                timer.invalidate()
+                done()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        if window === panel { fadeTimer = timer }
+    }
+
+    private func stopFade() {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+    }
+
+    /// The panel as it is drawn now, in a window of its own that takes no keys nor clicks.
+    private func picture() -> NSWindow? {
+        guard let content = panel.contentView, let pixels = content.bitmapImageRepForCachingDisplay(in: content.bounds)
+        else { return nil }
+        content.cacheDisplay(in: content.bounds, to: pixels)
+        let image = NSImage(size: content.bounds.size)
+        image.addRepresentation(pixels)
+        let window = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = panel.hasShadow
+        window.level = panel.level
+        window.ignoresMouseEvents = true
+        window.collectionBehavior = panel.collectionBehavior
+        let view = NSImageView(frame: NSRect(origin: .zero, size: content.bounds.size))
+        view.image = image
+        view.imageScaling = .scaleNone
+        window.contentView = view
+        return window
     }
 
     /// AppKit may keep the panel a while after it closes: its content goes now, with every view.
     deinit {
+        fadeTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         hidePeek()

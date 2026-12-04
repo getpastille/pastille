@@ -19,6 +19,9 @@ import {pressOf} from './keys.js';
 import {lines} from './lines.js';
 import {monitorFor, palettePosition} from './placement.js';
 
+/** The fade on opening and closing, as the shell's own popups: short, and nothing waits for it. */
+const FADE_MS = 80;
+
 /** The palette's size, the web palette's and the Mac one's. */
 export const WIDTH = 360;
 export const HEIGHT = 480;
@@ -144,7 +147,12 @@ export const Palette = GObject.registerClass({
         this._anchor = anchor;
         this._fromIcon = fromIcon;
         this._place();
+        // A short fade in: the palette is there and takes the keys from the start (TASK-12). The shell's
+        // ease follows the Animations switch: off, there is no fade.
+        this.remove_transition('opacity');
+        this.opacity = 0;
         this.show();
+        this.ease({opacity: 255, duration: FADE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         this.isOpen = true;
         this._grab = Main.pushModal(this, {actionMode: Shell.ActionMode.POPUP});
         if (this._grab.get_seat_state() === Clutter.GrabState.NONE) {
@@ -152,6 +160,7 @@ export const Palette = GObject.registerClass({
             this._log('warn', 'the keyboard is held elsewhere: the palette does not open');
             Main.popModal(this._grab);
             this._grab = null;
+            this.remove_transition('opacity');
             this.hide();
             this.isOpen = false;
             return;
@@ -170,7 +179,9 @@ export const Palette = GObject.registerClass({
         }
         if (this._grab) Main.popModal(this._grab);
         this._grab = null;
-        this.hide();
+        // The keyboard is given back at once; only the picture fades out.
+        this.ease({opacity: 0, duration: FADE_MS, mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onStopped: () => { if (!this.isOpen) this.hide(); }});
         this.emit('closed');
     }
 
