@@ -87,6 +87,9 @@ jobs:
       - name: Mac app tests, budgets included
         run: npm run macos:test
 
+      - name: Memory at rest and after use, in the app itself
+        run: benchmarks/memory-ci.sh
+
       - name: Opening against main, on this runner
         if: github.event_name == 'pull_request'
         run: node benchmarks/opening-guard.mjs macos origin/main

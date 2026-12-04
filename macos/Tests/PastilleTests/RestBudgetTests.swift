@@ -66,3 +66,20 @@ private func benchmarkTexts(_ count: Int) throws -> [String] {
     print(String(format: "budget: a clipboard check at rest, %.1f µs, %.4f %% of the CPU (budget %.2f %%)", perCheck * 1e6, percent, limit))
     board.releaseGlobally()
 }
+
+/// For `benchmarks/memory-ci.sh` only (skipped otherwise): writes the benchmark's 1,000 copies as the
+/// history of the app at PASTILLE_MEMORY_HISTORY_DIR, sealed with that app's key in a file, as Pastille
+/// Bench keeps it. The app's memory is then measured in the app itself, not in this test process.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PASTILLE_MEMORY_HISTORY_DIR"] != nil))
+func writeTheBenchmarkHistoryForTheMemoryCheck() throws {
+    let dir = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["PASTILLE_MEMORY_HISTORY_DIR"]))
+    let now = Date().timeIntervalSince1970 * 1000
+    let items = try benchmarkTexts(1_000).enumerated().map { i, text -> [String: Any] in
+        ["id": "c\(i)", "kind": "text", "text": text, "hash": "h\(i)", "createdAt": now - Double(i) * 600_000,
+         "app": ["name": "Mail", "bundle": "com.apple.mail"]]
+    }
+    let state: [String: Any] = ["items": items, "boards": [["id": "favoris", "name": "Favoris", "items": []]]]
+    let store = try Store(dir: dir, key: try Store.devKey(dir: dir))
+    try store.saveState(String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self))
+    #expect(store.loadState().contains("\"c999\""))
+}
