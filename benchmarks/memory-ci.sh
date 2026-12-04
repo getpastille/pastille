@@ -47,9 +47,10 @@ ARCHS=$(uname -m) "$ROOT/macos/scripts/build-app.sh" --bench >/dev/null
 quit
 rm -rf "$DATA"
 log "history: the benchmark's 1,000 copies"
-# Swift Testing only: a filter that matches no XCTest case otherwise ends swift test in an error.
+# Swift Testing only (a filter that matches no XCTest case ends swift test in an error), and out of
+# SwiftPM's sandbox, as npm run macos:test runs it: the history goes to the app's own folder.
 status=0
-written=$(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-xctest \
+written=$(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-sandbox --disable-xctest \
     --filter writeTheBenchmarkHistoryForTheMemoryCheck 2>&1) || status=$?
 if (( status != 0 )); then
   echo "$written" | tail -30
