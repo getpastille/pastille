@@ -47,7 +47,11 @@ ARCHS=$(uname -m) "$ROOT/macos/scripts/build-app.sh" --bench >/dev/null
 quit
 rm -rf "$DATA"
 log "history: the benchmark's 1,000 copies"
-(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --filter writeTheBenchmarkHistoryForTheMemoryCheck >/dev/null)
+# Swift Testing only: a filter that matches no XCTest case otherwise ends swift test in an error.
+if ! written=$(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-xctest \
+    --filter writeTheBenchmarkHistoryForTheMemoryCheck 2>&1); then
+  echo "$written" | tail -30; log "the history was not written"; exit 1
+fi
 [[ -s "$DATA/state.json" && -s "$DATA/dev.key" ]] || { log "no history written"; exit 1; }
 # Its own settings, and updates as a person who said yes has them, last checked now: none runs here.
 printf '{"lang":"en","openShortcut":"Cmd+Ctrl+V","openAtLogin":false,"keepDays":0,"hideSecrets":true}\n' > "$DATA/settings.json"
