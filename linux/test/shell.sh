@@ -537,6 +537,32 @@ ev "$PARTS_20MP; true" >/dev/null
 until_true "Array.isArray(globalThis.__pastille20mpParts)" 100 || true
 echo "# its parts, [read and unseal, decode at 300 px] in ms: $(ev "JSON.stringify(globalThis.__pastille20mpParts)" | tr -d '"')"
 
+# The settings without a mouse (TASK-4): Tab goes from control to control of the pane, each one
+# showing its focus, and Space flips the toggle that has the focus.
+ev "$STATE._palette.close(); true" >/dev/null
+press Control_L p
+until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open'
+press Control_L comma
+until_true "$STATE._palette._overlay.kind === 'settings'" 20 || fail 'no settings'
+FOCUSED="(() => { const f = global.stage.key_focus; const pane = $STATE._palette._overlay._settings;
+    return f && pane.contains(f) ? (f.accessible_name || f.label || f.constructor.name) + (f.has_style_pseudo_class('focus') ? ':focus' : '') : 'outside'; })()"
+seen=()
+for _ in $(seq 8); do press Tab; sleep 0.1; seen+=("$(ev "$FOCUSED" | tr -d "'\"")"); done
+echo "# Tab in the settings: ${seen[*]}"
+distinct="$(printf '%s\n' "${seen[@]}" | grep -v '^outside$' | sort -u | wc -l)"
+unfocused="$(printf '%s\n' "${seen[@]}" | grep -vc ':focus$' || true)"
+if [[ "$distinct" -ge 6 && "$unfocused" == 0 ]]; then ok "Tab goes through $distinct controls of the settings, each showing its focus"
+else fail 'Tab does not go through the settings' "${seen[*]}"; fi
+TOGGLE="$STATE._palette._overlay._settings.contains(global.stage.key_focus) && global.stage.key_focus.toggle_mode"
+for _ in $(seq 20); do [[ "$(ev "$TOGGLE")" == true ]] && break; press Tab; sleep 0.1; done
+ev "globalThis.__pastilleSettings = JSON.stringify($STATE._backend.settings); true" >/dev/null
+press space
+if until_true "JSON.stringify($STATE._backend.settings) !== globalThis.__pastilleSettings" 20; then ok 'Space flips the focused setting'
+else fail 'Space did not change the focused setting'; fi
+press space
+press Escape; press Escape
+until_true "!$STATE._palette.isOpen" 20 || ev "$STATE._palette.close(); true" >/dev/null
+
 # The shortcut, changed in the settings by typing a new one, opens the palette at once.
 press Control_L comma
 until_true "$STATE._palette._overlay.kind === 'settings'" 20 || fail 'no settings'

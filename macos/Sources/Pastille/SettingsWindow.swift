@@ -25,6 +25,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     var debugContent: NSView { content() }
 
     func show() {
+        let w = makeWindow()
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    /// For the keyboard test: the window as `show` makes it, shown nowhere.
+    func debugWindow() -> NSWindow { makeWindow() }
+
+    private func makeWindow() -> NSWindow {
         window?.close()
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsWindow.width, height: 400), styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
@@ -34,8 +43,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         w.contentView = content()
         w.center()
         window = w
-        NSApp.activate(ignoringOtherApps: true)
-        w.makeKeyAndOrderFront(nil)
+        return w
     }
 
     private func content() -> NSView {
