@@ -49,14 +49,16 @@ rm -rf "$DATA"
 log "history: the benchmark's 1,000 copies"
 # Swift Testing only (a filter that matches no XCTest case ends swift test in an error), and out of
 # SwiftPM's sandbox, as npm run macos:test runs it: the history goes to the app's own folder.
+# Its output goes to MEMORY_CI_LOG too: CI prints that file in a step of its own when this one fails.
+WRITER_LOG=${MEMORY_CI_LOG:-out/memory-ci-writer.log}
+mkdir -p "$(dirname "$WRITER_LOG")"
 status=0
-written=$(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-sandbox --disable-xctest \
-    --filter writeTheBenchmarkHistoryForTheMemoryCheck 2>&1) || status=$?
+(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-sandbox --disable-xctest \
+    --filter writeTheBenchmarkHistoryForTheMemoryCheck) > "$WRITER_LOG" 2>&1 || status=$?
+echo "swift test ended with $status" >> "$WRITER_LOG"
 if (( status != 0 )); then
-  echo "$written" | tail -30
+  tail -30 "$WRITER_LOG"
   log "the history was not written (swift test ended with $status)"
-  report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1 || true)
-  [[ -n "$report" ]] && head -c 6000 "$report"
   exit 1
 fi
 [[ -s "$DATA/state.json" && -s "$DATA/dev.key" ]] || { log "no history written"; exit 1; }

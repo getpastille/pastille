@@ -89,6 +89,15 @@ jobs:
 
       - name: Memory at rest and after use, in the app itself
         run: benchmarks/memory-ci.sh
+        env:
+          MEMORY_CI_LOG: ${{ runner.temp }}/memory-ci-writer.log
+
+      - name: What the memory check's history writer said, and the last crash report
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/memory-ci-writer.log" || true
+          report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1 || true)
+          if [[ -n "$report" ]]; then echo "$report"; head -c 8000 "$report"; fi
 
       - name: Opening against main, on this runner
         if: github.event_name == 'pull_request'
