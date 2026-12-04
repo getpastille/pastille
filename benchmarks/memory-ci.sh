@@ -16,6 +16,8 @@ SETTLE=${SETTLE_SECONDS:-30}
 log() { echo "[$(date '+%H:%M:%S')] $*"; }
 pids() { pgrep -f "Pastille Bench.app/Contents/MacOS/" || true; }
 quit() {
+  # Told to quit while not running, AppleScript may start the app first: only a running one is told.
+  [[ -z "$(pids)" ]] && return
   osascript -e "tell application id \"$BUNDLE\" to quit" >/dev/null 2>&1 || true
   for _ in $(seq 50); do [[ -z "$(pids)" ]] && return; sleep 0.2; done
   pkill -f "Pastille Bench.app/Contents/MacOS/" || true
@@ -45,21 +47,13 @@ ARCHS=$(uname -m) "$ROOT/macos/scripts/build-app.sh" --bench >/dev/null
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 
 quit
-rm -rf "$DATA"
-log "history: the benchmark's 1,000 copies"
-# Swift Testing only (a filter that matches no XCTest case ends swift test in an error), and out of
-# SwiftPM's sandbox, as npm run macos:test runs it: the history goes to the app's own folder.
-# Its output goes to MEMORY_CI_LOG too: CI prints that file in a step of its own when this one fails.
-WRITER_LOG=${MEMORY_CI_LOG:-out/memory-ci-writer.log}
-mkdir -p "$(dirname "$WRITER_LOG")"
-status=0
-(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-sandbox --disable-xctest \
-    --filter writeTheBenchmarkHistoryForTheMemoryCheck) > "$WRITER_LOG" 2>&1 || status=$?
-echo "swift test ended with $status" >> "$WRITER_LOG"
-if (( status != 0 )); then
-  tail -30 "$WRITER_LOG"
-  log "the history was not written (swift test ended with $status)"
-  exit 1
+# CI writes the history in its Mac test step (PASTILLE_MEMORY_HISTORY_DIR set to $DATA); run by hand,
+# this script writes it, with Swift Testing only (a filter matching no XCTest case is an error).
+if [[ ! -s "$DATA/state.json" ]]; then
+  log "history: the benchmark's 1,000 copies"
+  rm -rf "$DATA"
+  (cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-sandbox --disable-xctest \
+    --filter writeTheBenchmarkHistoryForTheMemoryCheck)
 fi
 [[ -s "$DATA/state.json" && -s "$DATA/dev.key" ]] || { log "no history written"; exit 1; }
 # Its own settings, and updates as a person who said yes has them, last checked now: none runs here.
