@@ -67,9 +67,24 @@ printf '{"lang":"en","openShortcut":"Cmd+Ctrl+V","openAtLogin":false,"keepDays":
 defaults write "$BUNDLE" SUEnableAutomaticChecks -bool true
 defaults write "$BUNDLE" SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0000')"
 
-open -g -a "$APP" --args --hidden
-for _ in $(seq 50); do [[ -n "$(pids)" ]] && break; sleep 0.2; done
-[[ -n "$(pids)" ]] || { log "Pastille Bench did not start"; exit 1; }
+# Started as its own program (open -g -a gave LaunchServices error -10810 on the runner, saying no
+# more): what it says goes to a log, shown if it does not stay up.
+APP_LOG=${MEMORY_CI_APP_LOG:-out/memory-ci-app.log}
+"$APP/Contents/MacOS/Pastille" --hidden > "$APP_LOG" 2>&1 &
+started() {
+  for _ in $(seq 50); do [[ -n "$(pids)" ]] && return 0; sleep 0.2; done
+  return 1
+}
+gone() {
+  log "Pastille Bench $1"; tail -40 "$APP_LOG"
+  codesign -dv --verbose=2 "$APP" 2>&1 | tail -8
+  report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/*Pastille* 2>/dev/null | head -1 || true)
+  if [[ -n "$report" ]]; then head -c 6000 "$report"; fi
+  exit 1
+}
+started || gone "did not start"
+sleep 3
+[[ -n "$(pids)" ]] || gone "stopped right after starting"
 log "at rest: $SETTLE s to settle"
 sleep "$SETTLE"
 within "memory at rest" "$(footprint_mb)" restMemoryMB
@@ -81,7 +96,7 @@ for i in $(seq 20); do
 done
 sleep 2
 within "memory after use" "$(footprint_mb)" usedMemoryMB
-[[ -n "$(pids)" ]] || { log "Pastille Bench stopped while in use"; exit 1; }
+[[ -n "$(pids)" ]] || gone "stopped while in use"
 # Measured on the history it was given: one it could not open would be set aside, and weigh nothing.
 if compgen -G "$DATA/state.json.unreadable*" >/dev/null; then log "the app could not open the history"; exit 1; fi
 exit "$over"
