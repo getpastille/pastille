@@ -56,12 +56,11 @@ final class ItemCell: NSTableCellView {
     private let dot = NSView()
 
     /// For the tests: the pixels of the thumbnail drawn on its longer side, nil when the row shows its
-    /// kind's symbol instead.
+    /// kind's symbol instead. An image made from decoded pixels reports its size as its pixels: a row's
+    /// is sized at its pixels (Backend.rowThumbnail), so this is what was decoded.
     var debugThumbnailPixels: Int? {
-        guard glyph.imageScaling == .scaleProportionallyUpOrDown, let image = glyph.image else { return nil }
-        if let pixels = image.representations.first as? NSBitmapImageRep { return max(pixels.pixelsWide, pixels.pixelsHigh) }
-        let decoded = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        return decoded.map { max($0.width, $0.height) }
+        guard glyph.imageScaling == .scaleProportionallyUpOrDown, let rep = glyph.image?.representations.first else { return nil }
+        return max(rep.pixelsWide, rep.pixelsHigh)
     }
 
     init() {

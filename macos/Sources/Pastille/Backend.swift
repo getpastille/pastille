@@ -85,21 +85,24 @@ final class Backend: HostBackend {
 
     /// An image of the history, or an image file copied as a file (a capture), read where it lies, as
     /// the preview shows it.
-    func thumbnail(_ path: String) -> NSImage? { image(path, maxPixels: ImageFile.shownPixels, in: thumbnails) }
+    func thumbnail(_ path: String) -> NSImage? {
+        image(path, maxPixels: ImageFile.shownPixels, in: thumbnails) { NSImage(cgImage: $0.image, size: $0.size) }
+    }
 
     /// The same image as its row shows it: decoded at the row's size, never the preview's 1024 pixels
-    /// (4 MB for a screenshot) for 24 points.
-    func rowThumbnail(_ path: String) -> NSImage? { image(path, maxPixels: ImageFile.rowPixels, in: rowThumbnails) }
+    /// (4 MB for a screenshot) for 24 points. Its size is its pixels: the row scales it to its 24 points.
+    func rowThumbnail(_ path: String) -> NSImage? {
+        image(path, maxPixels: ImageFile.rowPixels, in: rowThumbnails) {
+            NSImage(cgImage: $0.image, size: CGSize(width: $0.image.width, height: $0.image.height))
+        }
+    }
 
-    private func image(_ path: String, maxPixels: Int, in cache: NSCache<NSString, NSImage>) -> NSImage? {
+    private func image(_ path: String, maxPixels: Int, in cache: NSCache<NSString, NSImage>,
+                       made: ((image: CGImage, size: CGSize)) -> NSImage) -> NSImage? {
         if let cached = cache.object(forKey: path as NSString) { return cached }
         guard let data = (try? store.readPNG(path: path)) ?? ImageFile.read(path),
               let shown = ImageFile.downsampled(data, maxPixels: maxPixels) else { return nil }
-        // A bitmap of the decoded pixels, drawn at the image's own size: its pixels are what it costs.
-        let pixels = NSBitmapImageRep(cgImage: shown.image)
-        pixels.size = shown.size
-        let image = NSImage(size: shown.size)
-        image.addRepresentation(pixels)
+        let image = made(shown)
         cache.setObject(image, forKey: path as NSString)
         return image
     }
