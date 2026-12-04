@@ -54,6 +54,19 @@ export class RowGeometry {
         return this.top(this.count);
     }
 
+    /** The row at height `y` of the list, -1 above or below every row. */
+    rowAt(y) {
+        if (y < 0 || y >= this.height) return -1;
+        let lo = 0;
+        let hi = this.count - 1;
+        while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (this.top(mid) <= y) lo = mid;
+            else hi = mid - 1;
+        }
+        return lo;
+    }
+
     /** The rows that cross [from, to), with a few more around them, as [first, end). */
     visibleRange(from, to) {
         let lo = 0;

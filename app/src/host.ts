@@ -116,6 +116,13 @@ export const host = {
         else p.paste(entry.item);
     }),
 
+    /** What row `index` carries when dragged out of the palette, as JSON; null for no row. */
+    dragContent(index: number): string | null {
+        p.refresh();
+        const content = p.dragContent(index);
+        return content ? JSON.stringify(content) : null;
+    },
+
     /** A row dropped on a board (TASK-16). */
     pinToBoard: whenUnlocked((index: number, boardId: string) => {
         p.refresh();

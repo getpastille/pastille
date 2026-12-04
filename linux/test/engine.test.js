@@ -230,6 +230,23 @@ const run = async () => {
     check('and says what it undid', JSON.parse(host.view()).status.includes('move'), JSON.parse(host.view()).status);
     host.setTab('history');
     await wait(20);
+    // What a drag needs: the boards to drop on, whether the list reorders, what a copy carries out (TASK-16).
+    const drag = JSON.parse(host.view()).drag;
+    check('a drag can drop on any board that holds copies', drag?.boards.some(b => b.id === 'favoris') && drag.reorder === false,
+        JSON.stringify(drag));
+    host.setTab('boards');
+    await wait(20);
+    check('a board shown whole reorders by dragging', JSON.parse(host.view()).drag.reorder === true);
+    host.setQuery('a');
+    await wait(20);
+    check('not in a search, where the places are not the board\'s', JSON.parse(host.view()).drag.reorder === false);
+    host.setQuery('');
+    host.setTab('history');
+    await wait(20);
+    const carried = JSON.parse(host.dragContent(0) ?? 'null');
+    check('a copy dragged out carries its content, as a paste would', carried?.text === history[0] ||
+        carried?.text?.includes(history[0].slice(0, 10)), JSON.stringify(carried));
+    check('nothing for a row that is not there', host.dragContent(999) === null);
 
     const bold = JSON.parse(host.view()).rows.find(r => r.type === 'item' && r.title === 'Bold words');
     host.hover(bold.index);

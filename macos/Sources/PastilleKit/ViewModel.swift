@@ -21,6 +21,8 @@ public struct ViewModel: Decodable {
     public let sectionRows: [Int]
     /// Tighter rows, the title alone (settings.compact).
     public let compact: Bool
+    /// What a dragged row can do: be dropped on one of these boards, or reorder the list.
+    public let drag: Drag
     public let empty: Message?
     public let status: String
     public let flash: Bool
@@ -29,6 +31,10 @@ public struct ViewModel: Decodable {
     public let overlay: Overlay?
 
     public struct Chip: Decodable, Equatable { public let token, type, without: String }
+    public struct Drag: Decodable, Equatable {
+        public let boards: [Board.Choice]
+        public let reorder: Bool
+    }
     public struct Tab: Decodable, Equatable { public let id, label: String }
     public struct Message: Decodable, Equatable { public let title, text: String }
     public struct Board: Decodable, Equatable {

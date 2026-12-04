@@ -404,6 +404,75 @@ for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@exam
 if [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org lea@example.org' ]]; then ok "then Ctrl+V is the app's own again"
 else fail 'Ctrl+V is still taken after the queue' "'$(cat "$OUT" 2>/dev/null)'"; fi
 
+# Drag and drop with a pointer, as a person would (TASK-16): a row pastes when the button comes up,
+# not down; dragged, it shows the boards to drop it on; in a board, rows reorder, and Ctrl+Z undoes.
+ev "(() => { const C = imports.gi.Clutter; globalThis.__pastillePointer ??= C.get_default_backend().get_default_seat().create_virtual_device(C.InputDeviceType.POINTER_DEVICE); return true; })()" >/dev/null
+pointer_to() { ev "(() => { globalThis.__pastillePointer.notify_absolute_motion(GLib.get_monotonic_time(), $1, $2); return true; })()" >/dev/null || true; sleep 0.12; }
+pointer_button() { ev "(() => { globalThis.__pastillePointer.notify_button(GLib.get_monotonic_time(), imports.gi.Clutter.BUTTON_PRIMARY, imports.gi.Clutter.ButtonState.$1); return true; })()" >/dev/null || true; sleep 0.2; }
+# The centre of the row of copy `index`, on the stage: "x y", or "none".
+cell_center() { ev "(() => { const c = $STATE._palette._list._cells.find(c => c.actor.visible && c.row?.type === 'item' && c.row.index === $1); if (!c) return 'none'; const [x, y] = c.actor.get_transformed_position(); return [Math.round(x + c.actor.width / 2), Math.round(y + c.actor.height / 2)].join(' '); })()" | tr -d "'\""; }
+TITLES="JSON.parse($STATE._host.view()).rows.filter(r => r.type === 'item').map(r => r.title)"
+# Three copies to drag, made with the palette closed (a copy made while it shows is its own).
+ev "$STATE._palette.close(); true" >/dev/null
+for t in 'drag one' 'drag two' 'drag three'; do
+    ev "global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('$t')))); true" >/dev/null
+    until_true "JSON.parse($STATE._host.view()).rows.some(r => r.title === '$t')" 30 || fail "the copy $t was not recorded"
+done
+press Super_L v
+until_true "$STATE._palette.isOpen" 30 || fail 'the palette did not reopen'
+ev "$STATE._host.setTab('history'); true" >/dev/null
+until_true "$ROWS.filter(r => r.visible).length >= 3" 30 || fail 'not enough rows to drag'
+read -r X Y <<< "$(cell_center 0)"
+pointer_to "$X" "$Y"
+pointer_button PRESSED
+if [[ "$(ev "$STATE._palette.isOpen")" == true ]]; then ok 'a row pressed does not paste yet'
+else fail 'a row pasted on the button going down'; fi
+pointer_button RELEASED
+if until_true "!$STATE._palette.isOpen" 30; then ok 'it pastes when the button comes up'
+else fail 'a click did not paste'; fi
+# The paste lands in the app before the palette opens again.
+for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == *'drag three' ]] && break; sleep 0.1; done
+sleep 0.5
+press Super_L v
+until_true "$STATE._palette.isOpen && $ROWS.filter(r => r.visible).length >= 3" 30 || fail 'the palette did not reopen'
+
+ev "globalThis.__pastilleDragged = $TITLES[1]; true" >/dev/null
+read -r X Y <<< "$(cell_center 1)"
+[[ "$X" =~ ^[0-9]+$ ]] || { fail 'the second row is not in sight'; X=0 Y=0; }
+pointer_to "$X" "$Y"
+pointer_button PRESSED
+for step in 4 8 12 16 24; do pointer_to "$X" $((Y + step)); done
+if until_true "$STATE._palette._dropBar.visible && $STATE._palette._dropBar.get_children().length > 0" 20; then
+    ok 'dragging a copy shows the boards to drop it on'; shot drag
+else fail 'no boards to drop on' "$(ev "$STATE._palette._dropBar?.visible + ''" || true)"; fi
+read -r BX BY <<< "$(ev "(() => { const b = $STATE._palette._dropBar.get_children().find(c => c._pastilleBoard === 'favoris'); if (!b) return '0 0'; const [x, y] = b.get_transformed_position(); return [Math.round(x + b.width / 2), Math.round(y + b.height / 2)].join(' '); })()" | tr -d "'\"")"
+for step in 1 2 3; do pointer_to $((X + (BX - X) * step / 3)) $(((Y + 24) + (BY - Y - 24) * step / 3)); done
+pointer_button RELEASED
+ev "$STATE._host.setTab('boards'); $STATE._host.setBoard('favoris'); true" >/dev/null
+if until_true "$TITLES.includes(globalThis.__pastilleDragged) && $STATE._palette.isOpen && !$STATE._palette._dropBar.visible" 30
+then ok 'a copy dropped on a board is pinned there, and the palette stays open'
+else fail 'the drop did not pin the copy' "$(ev "JSON.stringify($TITLES)" || true)"; fi
+
+# Reordered in the board: the last copy dragged onto the first one's place, then Ctrl+Z.
+ev "$STATE._host.setTab('history'); [0, 1, 2].forEach(i => $STATE._host.pinToBoard(i, 'favoris')); $STATE._host.setTab('boards'); $STATE._host.setBoard('favoris'); true" >/dev/null
+sleep 0.3
+ev "globalThis.__pastilleBefore = $TITLES; true" >/dev/null
+last="$(ev "$TITLES.length - 1" | tr -d "'\"")"
+read -r X Y <<< "$(cell_center "$last")"
+read -r TX TY <<< "$(cell_center 0)"
+if [[ "$X" == none || "$TX" == none ]]; then fail 'the board rows are not in sight' "$(ev "JSON.stringify($TITLES)" || true)"; else
+    pointer_to "$X" "$Y"
+    pointer_button PRESSED
+    for step in 1 2 3 4 5 6; do pointer_to "$X" $((Y + (TY - Y) * step / 6)); done
+    pointer_button RELEASED
+    if until_true "$TITLES[0] === globalThis.__pastilleBefore.at(-1)" 30; then ok 'a copy dragged in its board goes where it was dropped'
+    else fail 'the board was not reordered' "$(ev "JSON.stringify([globalThis.__pastilleBefore, $TITLES])" || true)"; fi
+    press Control_L z
+    if until_true "JSON.stringify($TITLES) === JSON.stringify(globalThis.__pastilleBefore)" 30; then ok 'and Ctrl+Z puts it back'
+    else fail 'Ctrl+Z did not undo the move' "$(ev "JSON.stringify($TITLES)" || true)"; fi
+fi
+ev "$STATE._host.setTab('history'); $STATE._palette.close(); true" >/dev/null
+
 # The history is sealed on disk.
 sleep 1.5
 state="$XDG_DATA_HOME/io.github.perloudo.pastille/state.json"

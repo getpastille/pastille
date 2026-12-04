@@ -74,6 +74,11 @@
 .pastille-row.focused .pastille-number { color: #a09eaf; }
 .pastille-empty { color: #a09eaf; text-align: center; padding: 48px 28px; }
 
+/* Dragging a copy: the boards to drop it on, over the search row (TASK-16). */
+.pastille-drop-bar { spacing: 6px; padding: 4px 8px; border-radius: 10px; background-color: #1d1c23; }
+.pastille-drop-board { padding: 4px 12px; border-radius: 8px; color: #ecebf2; background-color: rgba(139, 133, 255, 0.17); }
+.pastille-drop-board.over { background-color: rgba(139, 133, 255, 0.4); }
+
 /* The status line */
 .pastille-foot { padding: 7px 12px 8px 14px; spacing: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .pastille-status { font-size: 11.5px; color: #a09eaf; }

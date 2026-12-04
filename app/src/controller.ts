@@ -19,7 +19,7 @@ import {locksNow} from './lock';
 import {nextTip, seeing, type TipId} from './tips';
 import {TUTORIALS} from './tutorials';
 import type {Gesture} from './undo';
-import type {Item, Settings, SourceApp, Tab} from './types';
+import type {Item, PasteContent, Settings, SourceApp, Tab} from './types';
 
 /** The modifier of every shortcut, as the palette writes it. */
 export {MOD};
@@ -346,6 +346,12 @@ export class Palette {
             this.v.focus = index;
             this.redraw();
         }
+    }
+
+    /** What a copy dragged out of the palette carries: what pasting it would write. */
+    dragContent(index: number): PasteContent | null {
+        const item = this.entries[index]?.item;
+        return item ? this.store.content(item, this.pasteOptions(false, undefined, item)) : null;
     }
 
     /** A copy dropped on a board (dragged there): pinned to it, the board shown stays. */

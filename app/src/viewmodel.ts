@@ -48,6 +48,8 @@ export interface ViewModel {
     sectionRows: number[];
     /** Tighter rows, the title alone (settings.compact). */
     compact: boolean;
+    /** What a row dragged can do: be dropped on one of these boards, or reorder the list. */
+    drag: {boards: Array<{id: string, label: string}>, reorder: boolean};
     empty: null | {title: string, text: string};
     status: string;
     flash: boolean;
@@ -99,6 +101,16 @@ function board(p: Palette): ViewModel['board'] {
         keys: p.store.state.boards.length > 1 ? '← →' : '',
         saved: typeof active.query === 'string' ? w('board.saved', {q: active.query}) : null,
         snippetPlaceholder: w('board.snippet'),
+    };
+}
+
+/** The boards a dragged copy can be dropped on (those that hold copies, not saved searches), and
+ * whether the list shown is a whole board, whose copies reorder by dragging. */
+function drag(p: Palette): ViewModel['drag'] {
+    const active = p.store.activeBoard;
+    return {
+        boards: p.store.state.boards.filter(b => typeof b.query !== 'string').map(b => ({id: b.id, label: p.boardName(b)})),
+        reorder: p.v.tab === 'boards' && typeof active.query !== 'string' && !p.v.query.trim(),
     };
 }
 
@@ -163,6 +175,7 @@ export function viewModel(p: Palette, window?: RowWindow): ViewModel {
         focusRow: list.focusRow,
         sectionRows: list.sectionRows,
         compact: p.settings.compact,
+        drag: drag(p),
         empty: p.entries.length ? null : emptyMessage(p),
         status: statusText(p),
         flash: Boolean(p.v.flash),

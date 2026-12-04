@@ -42,6 +42,7 @@ export class ItemCell {
      * @param {object} hooks
      * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.enter
      * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.motion
+     * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.press
      * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.release
      * @param {(path: string, size: number) => Gio.Icon|null} hooks.thumbnail  null while it loads
      */
@@ -66,6 +67,7 @@ export class ItemCell {
             track_hover: true});
         this.actor.connect('enter-event', (_a, event) => hooks.enter(this, event));
         this.actor.connect('motion-event', (_a, event) => hooks.motion(this, event));
+        this.actor.connect('button-press-event', (_a, event) => hooks.press(this, event));
         this.actor.connect('button-release-event', (_a, event) => hooks.release(this, event));
         /** The glyph widgets, made when first needed. */
         this._icon = null;

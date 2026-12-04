@@ -25,6 +25,7 @@ const {parseLink} = await load('lib/dbus.js');
 const {COMPACT, RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 const P = await load('ui/preview.js');
 const Prefs = await load('lib/prefs-keys.js');
+const {PressTracker, DRAG_THRESHOLD} = await load('ui/press.js');
 
 let failures = 0;
 let count = 0;
@@ -312,6 +313,33 @@ test('list geometry: compact rows are tighter, at least 30 % more of them in the
     const inSight = g => g.visibleRange(0, 400)[1] - g.visibleRange(0, 400)[0];
     ok(normal.height / compact.height >= 1.3, `${normal.height} / ${compact.height}`);
     ok(inSight(compact) > inSight(normal), 'more rows in sight');
+});
+
+test('list geometry: the row under a point, for a drop (TASK-16)', () => {
+    const g = new RowGeometry(10, [0, 4]);
+    eq(g.rowAt(0), 0);
+    eq(g.rowAt(SECTION_HEIGHT), 1);
+    eq(g.rowAt(SECTION_HEIGHT + ROW_HEIGHT - 1), 1);
+    eq(g.rowAt(g.top(5) + 3), 5);
+    eq(g.rowAt(-5), -1);
+    eq(g.rowAt(g.height), -1);
+});
+
+test('press: a row pastes when the button comes up, unless the pointer dragged it (TASK-16)', () => {
+    const t = new PressTracker();
+    t.down(3, 100, 100);
+    eq(t.move(100 + DRAG_THRESHOLD - 1, 100), null, 'a tremor is not a drag');
+    eq(t.up(), {click: 3});
+    eq(t.up(), null, 'nothing pressed');
+    t.down(2, 10, 10);
+    eq(t.move(10, 10 + DRAG_THRESHOLD + 1), {start: 2});
+    ok(t.dragging);
+    eq(t.move(10, 80), null, 'started once');
+    eq(t.up(), {drop: 2});
+    ok(!t.dragging);
+    t.down(1, 0, 0);
+    t.cancel();
+    eq(t.up(), null, 'a closed palette forgets the press');
 });
 
 test('list geometry: the rows in sight of ten thousand are found without visiting the others', () => {
