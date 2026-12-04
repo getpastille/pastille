@@ -181,7 +181,7 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     let host = try startedHost(backend)
     settle()
     #expect(host.key(Press(key: "y", meta: true)))
-    guard case .preview(_, _, .text(let text)) = try host.view().overlay else { Issue.record("no preview"); return }
+    guard case .preview(_, _, .text(let text, _)) = try host.view().overlay else { Issue.record("no preview"); return }
     #expect(text == "line one\nline two")
     #expect(host.key(Press(key: "Escape")))
     #expect(try host.view().overlay == nil)
@@ -205,7 +205,7 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(try preview(0) == .file([.init(path: "/Users/me/report.pdf", name: "report.pdf", folder: "/Users/me")]))
     #expect(try preview(1) == .link(url: "https://www.example.org/a", site: "example.org"))
     #expect(try preview(2) == .colour("#ff8800"))
-    #expect(try preview(3) == .code("return 42;", marks: [.init(from: 0, to: 6, token: .keyword), .init(from: 7, to: 9, token: .number)]))
+    #expect(try preview(3) == .code("return 42;", marks: [.init(from: 0, to: 6, token: .keyword), .init(from: 7, to: 9, token: .number)], found: []))
 }
 
 /// Space opens the preview and closes it, as in the Finder; in a search it is a space.
@@ -215,7 +215,7 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     let host = try startedHost(backend)
     settle()
     #expect(host.key(Press(key: " ")))
-    guard case .preview(_, _, .text(let text)) = try host.view().overlay else { Issue.record("no preview"); return }
+    guard case .preview(_, _, .text(let text, _)) = try host.view().overlay else { Issue.record("no preview"); return }
     #expect(text == "a glance")
     #expect(host.key(Press(key: " ")))
     #expect(try host.view().overlay == nil)

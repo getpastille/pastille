@@ -481,6 +481,25 @@ async function boardExportedAndImported() {
     palette.dispose();
 }
 
+/** The words a search found are marked in the row and in the preview, a typo forgiven (TASK-59.5). */
+async function wordsFoundMarked() {
+    const now = Date.now();
+    const palette = await freshPalette([{kind: 'text', text: 'Réunion budget à Lyon', hash: 'h-f1', copiedAt: now - 2000},
+        {kind: 'text', text: 'Weekly invoice run', hash: 'h-f2', copiedAt: now - 1000}]);
+    palette.host.setQuery('reunion lyon');
+    const row = palette.rows()[0];
+    check('the row marks the words found, accents forgiven', JSON.stringify(row?.found) === '[{"from":0,"to":7},{"from":17,"to":21}]',
+        JSON.stringify(row));
+    palette.host.setQuery('invoise');
+    palette.host.key(press('y', {meta: true}), where);
+    const preview = JSON.parse(palette.host.view()).overlay?.preview;
+    check('the preview marks the word found with a typo', JSON.stringify(preview?.found) === '[{"from":7,"to":14}]', JSON.stringify(preview));
+    palette.host.key(press('Escape'), where);
+    palette.host.setQuery('');
+    check('nothing typed, nothing marked', palette.rows().every(r => !r.found));
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -501,6 +520,7 @@ const run = async () => {
     await rankedByUse();
     await weekByWeek();
     await boardExportedAndImported();
+    await wordsFoundMarked();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

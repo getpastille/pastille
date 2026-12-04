@@ -7,7 +7,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {codeMarkup, fileLines, shownSize} from './preview.js';
+import {codeMarkup, fileLines, foundMarkup, shownSize} from './preview.js';
 import {SettingsPane} from './settings.js';
 
 const label = (text, style_class, {wrap = false, ...props} = {}) => {
@@ -185,10 +185,15 @@ class PastilleOverlayPane extends St.BoxLayout {
             return l;
         };
         switch (preview.type) {
-        case 'text': return [text(preview.text, 'pastille-preview-text')];
+        case 'text': {
+            if (!preview.found) return [text(preview.text, 'pastille-preview-text')];
+            const found = text('', 'pastille-preview-text');
+            found.clutter_text.set_markup(foundMarkup(preview.text, preview.found));
+            return [found];
+        }
         case 'code': {
             const code = text('', 'pastille-preview-text mono');
-            code.clutter_text.set_markup(codeMarkup(preview.text, preview.marks));
+            code.clutter_text.set_markup(codeMarkup(preview.text, preview.marks, preview.found));
             return [code];
         }
         case 'colour': {

@@ -46,6 +46,8 @@ public enum ViewRow: Decodable, Equatable {
         public let id, title, detail, kind: String
         public let mono, focused, marked: Bool
         public let imagePath, swatch, number: String?
+        /// The places of the title a search found, to highlight (TASK-59.5).
+        public let found: [Found]?
     }
 
     private enum Keys: String, CodingKey { case type, title }
@@ -102,10 +104,17 @@ public enum Overlay: Decodable, Equatable {
     }
 }
 
+/// A place of a text a search found, in UTF-16 offsets, as NSString counts (core/src/found.js).
+public struct Found: Decodable, Equatable {
+    public let from, to: Int
+    public init(from: Int, to: Int) { (self.from, self.to) = (from, to) }
+}
+
 /// What ⌘Y shows of a copy, by its type (app/src/preview.ts).
 public enum CopyPreview: Decodable, Equatable {
-    case text(String)
-    case code(String, marks: [CodeMark])
+    /// With a search typed, the places of the text it found.
+    case text(String, found: [Found])
+    case code(String, marks: [CodeMark], found: [Found])
     case colour(String)
     case link(url: String, site: String)
     case image(path: String)
@@ -123,14 +132,16 @@ public enum CopyPreview: Decodable, Equatable {
         public let path, name, folder: String
     }
 
-    private enum Keys: String, CodingKey { case type, text, marks, colour, url, site, path, files }
+    private enum Keys: String, CodingKey { case type, text, marks, found, colour, url, site, path, files }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         let type = try c.decode(String.self, forKey: .type)
         switch type {
-        case "text": self = .text(try c.decode(String.self, forKey: .text))
-        case "code": self = .code(try c.decode(String.self, forKey: .text), marks: try c.decode([CodeMark].self, forKey: .marks))
+        case "text": self = .text(try c.decode(String.self, forKey: .text), found: try c.decodeIfPresent([Found].self, forKey: .found) ?? [])
+        case "code":
+            self = .code(try c.decode(String.self, forKey: .text), marks: try c.decode([CodeMark].self, forKey: .marks),
+                         found: try c.decodeIfPresent([Found].self, forKey: .found) ?? [])
         case "colour": self = .colour(try c.decode(String.self, forKey: .colour))
         case "link": self = .link(url: try c.decode(String.self, forKey: .url), site: try c.decode(String.self, forKey: .site))
         case "image": self = .image(path: try c.decode(String.self, forKey: .path))

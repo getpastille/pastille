@@ -82,3 +82,15 @@ test(`the rows on screen of ${COPIES} copies are built within ${ROWS_BUDGET_MS} 
     const took = p95(() => rows(list, {from: 4_990, count: 60}));
     assert.ok(took <= ROWS_BUDGET_MS, `${took.toFixed(2)} ms at p95`);
 });
+
+test(`with a search typed, the rows on screen and the places they found are built within ${ROWS_BUDGET_MS} ms at p95 (TASK-59.5)`, () => {
+    const all = history(COPIES);
+    for (const query of ['meeting', 'recipee invoice', 'contrct']) {
+        const sections = historySections(findItems(all, query), {text: query}, []);
+        const list = {sections, v: {focus: 0, marks: NO_MARKS, query}, settings: DEFAULT_SETTINGS, w: words('en')};
+        const shown = rows(list, {from: 0, count: 60}).rows;
+        assert.ok(shown.some(r => r.type === 'item' && r.found?.length), `"${query}": some row shows what was found`);
+        const took = p95(() => rows(list, {from: 0, count: 60}));
+        assert.ok(took <= ROWS_BUDGET_MS, `"${query}": ${took.toFixed(2)} ms at p95`);
+    }
+});

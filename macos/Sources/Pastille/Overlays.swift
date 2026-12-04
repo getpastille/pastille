@@ -253,11 +253,13 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
     private func fill(_ preview: CopyPreview) -> [NSView] {
         let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         switch preview {
-        case .text(let text):
-            body.attributedStringValue = NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
+        case .text(let text, let found):
+            body.attributedStringValue = Self.bold(found, in: NSAttributedString(string: text, attributes: [
+                .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor]), font: .boldSystemFont(ofSize: 13))
             return [body]
-        case .code(let text, let marks):
-            body.attributedStringValue = Self.coloured(text, marks, font: mono)
+        case .code(let text, let marks, let found):
+            body.attributedStringValue = Self.bold(found, in: Self.coloured(text, marks, font: mono),
+                                                   font: .monospacedSystemFont(ofSize: 12, weight: .bold))
             return [body]
         case .colour(let colour):
             swatch.layer?.backgroundColor = NSColor(hex: colour)?.cgColor
@@ -285,6 +287,16 @@ final class OverlayView: NSVisualEffectView, NSTextFieldDelegate, NSTextViewDele
         case .number: return .systemBlue
         case .comment: return .secondaryLabelColor
         }
+    }
+
+    /// The places a search found (TASK-59.5), in bold.
+    static func bold(_ found: [Found], in text: NSAttributedString, font: NSFont) -> NSAttributedString {
+        guard !found.isEmpty else { return text }
+        let out = NSMutableAttributedString(attributedString: text)
+        for place in found where place.from >= 0 && place.to <= out.length && place.from < place.to {
+            out.addAttribute(.font, value: font, range: NSRange(location: place.from, length: place.to - place.from))
+        }
+        return out
     }
 
     private static func coloured(_ text: String, _ marks: [CopyPreview.CodeMark], font: NSFont) -> NSAttributedString {

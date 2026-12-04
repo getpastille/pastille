@@ -2,6 +2,7 @@
 // What ⌘Y shows of a copy, by its type: a text as written, code coloured, a colour as a colour, a
 // link with its site, an image, files by name. Pure: the web, macOS and GNOME palettes draw it.
 
+import {type Found, foundRanges} from '@pastille/core/found';
 import {type CodeMark, highlight} from '@pastille/core/highlight';
 import {copiedAt} from '@pastille/core/model';
 import {recognize} from '@pastille/core/recognize';
@@ -12,8 +13,8 @@ import {shownImage} from './images.ts';
 import type {Item} from './types';
 
 export type Preview =
-    | {type: 'text', text: string}
-    | {type: 'code', text: string, marks: CodeMark[]}
+    | {type: 'text', text: string, found?: Found[]}
+    | {type: 'code', text: string, marks: CodeMark[], found?: Found[]}
     | {type: 'colour', colour: string}
     | {type: 'link', url: string, site: string}
     | {type: 'image', path: string}
@@ -30,7 +31,8 @@ function fileOf(path: string): {path: string, name: string, folder: string} {
     return {path, name: path.slice(slash + 1), folder: slash > 0 ? path.slice(0, slash) : '/'};
 }
 
-export function previewOf(item: Item, w: Words): Preview {
+/** What ⌘Y shows of a copy; with what is typed, the places of its text the search found (TASK-59.5). */
+export function previewOf(item: Item, w: Words, query = ''): Preview {
     const image = shownImage(item);
     if (image) return {type: 'image', path: image};
     if (item.kind === 'file') return {type: 'file', files: (item.files ?? []).map(fileOf)};
@@ -40,7 +42,9 @@ export function previewOf(item: Item, w: Words): Preview {
     if (site) return {type: 'link', url: item.text.trim(), site};
     const text = previewText(item, w);
     // A hidden message is read first: its warning is not code to colour.
-    return item.kind === 'code' && text === item.text ? {type: 'code', text, marks: highlight(text)} : {type: 'text', text};
+    const found = foundRanges(text, query);
+    const shown = found.length ? {found} : {};
+    return item.kind === 'code' && text === item.text ? {type: 'code', text, marks: highlight(text), ...shown} : {type: 'text', text, ...shown};
 }
 
 const DAY_MS = 86_400_000;

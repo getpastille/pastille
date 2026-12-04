@@ -19,6 +19,7 @@
     "./aitidy": "./src/aitidy.js",
     "./autotitle": "./src/autotitle.js",
     "./highlight": "./src/highlight.js",
-    "./boardfolder": "./src/boardfolder.js"
+    "./boardfolder": "./src/boardfolder.js",
+    "./found": "./src/found.js"
   }
 }

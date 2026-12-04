@@ -749,6 +749,13 @@ test('preview: code is written in Pango markup, each coloured piece in its colou
     ok(/^<span foreground="#[0-9a-f]{6}">if<\/span> \(a &lt; b\) <span[^>]*>return<\/span> <span[^>]*>&quot;x&quot;<\/span>;$/.test(markup), markup);
 });
 
+test('preview: the places a search found are in bold, in code and in text, the rest escaped (TASK-59.5)', () => {
+    eq(P.codeMarkup('return <invoice>;', [{from: 0, to: 6, token: 'keyword'}], [{from: 3, to: 6}, {from: 8, to: 15}]),
+        '<span foreground="#c061cb">ret</span><b><span foreground="#c061cb">urn</span></b> &lt;<b>invoice</b>&gt;;');
+    eq(P.foundMarkup('Réunion & co', [{from: 0, to: 7}]), '<b>Réunion</b> &amp; co');
+    eq(P.foundMarkup('a < b', []), 'a &lt; b');
+});
+
 test('preview: a file is named with its folder and its size; a folder or a file gone, without a size', () => {
     const dir = tmp('preview');
     GLib.file_set_contents(`${dir}/report.pdf`, new Uint8Array(2000));

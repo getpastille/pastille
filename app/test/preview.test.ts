@@ -53,3 +53,11 @@ test('preview: its title says when the copy was made and when it was last pasted
     assert.equal(previewTitle(copy({createdAt: pasted, usedAt: pasted, uses: 1}), w, 'en', now),
         'Copied today at 14:30 · pasted today at 14:30');
 });
+
+test('preview: with a search typed, the places it found are marked, typos and accents forgiven (TASK-59.5)', () => {
+    assert.deepEqual(previewOf(copy({text: 'Réunion budget à Lyon'}), w, 'reunion lyon'),
+        {type: 'text', text: 'Réunion budget à Lyon', found: [{from: 0, to: 7}, {from: 17, to: 21}]});
+    const code = previewOf(copy({kind: 'code', text: 'return invoice;'}), w, 'invoise type:code');
+    assert.deepEqual(code.type === 'code' ? code.found : null, [{from: 7, to: 14}]);
+    assert.equal('found' in previewOf(copy({text: 'nothing here'}), w, 'lyon'), false);
+});

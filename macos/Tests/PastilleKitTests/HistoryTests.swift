@@ -309,6 +309,27 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(try host.view().board?.boards.count == 1)
 }
 
+/// The words a search found are marked in the row and in the preview, a typo forgiven (TASK-59.5).
+@MainActor @Test func theWordsASearchFoundAreMarkedInTheRowAndThePreview() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("Réunion budget à Lyon", ago: 20), copy("Weekly invoice run", ago: 10)]
+    let host = try startedHost(backend)
+    settle()
+    host.setQuery("reunion lyon")
+    let row = try #require(items(try host.view()).first)
+    #expect(row.title == "Réunion budget à Lyon")
+    #expect(row.found == [Found(from: 0, to: 7), Found(from: 17, to: 21)])
+    host.setQuery("invoise")
+    #expect(items(try host.view()).first?.found == [Found(from: 7, to: 14)])
+    #expect(host.key(Press(key: "y", meta: true)))
+    guard case .preview(_, _, .text(let text, let found)) = try host.view().overlay else { Issue.record("no preview"); return }
+    #expect(text == "Weekly invoice run")
+    #expect(found == [Found(from: 7, to: 14)])
+    #expect(host.key(Press(key: "Escape")))
+    host.setQuery("")
+    #expect(items(try host.view()).allSatisfy { $0.found == nil })
+}
+
 /// Favourites put in order with ⌥↑ and ⌥↓, the focus following; ⌘2 pastes the second at once.
 @MainActor @Test func favouritesArePutInOrderAndPastedWithOneKey() throws {
     let backend = FakeBackend()

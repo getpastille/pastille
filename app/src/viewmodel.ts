@@ -126,7 +126,7 @@ function overlay(p: Palette): ViewOverlay | null {
     }
     case 'preview':
         return v.subject ? {kind: 'preview', title: previewTitle(v.subject, w, p.settings.lang), keys: `${MOD}Y`,
-            preview: previewOf(v.subject, w)} : null;
+            preview: previewOf(v.subject, w, v.query)} : null;
     case 'edit':
         return {kind: 'edit', title: w('edit.title'), hint: w('edit.hint', {mod: MOD}), text: v.overlayQuery};
     // The native palettes draw it as the editor: a field, a title and a hint.
