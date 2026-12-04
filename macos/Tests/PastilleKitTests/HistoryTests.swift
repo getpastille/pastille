@@ -333,7 +333,9 @@ func settle(until condition: () throws -> Bool, seconds: Double = 20) rethrows -
     }
     func type(_ text: String) {
         host.setOverlayQuery(text)
+        let start = Date()
         #expect(host.key(Press(key: "Enter")))
+        print("backup test: ↵ took \(String(format: "%.2f", Date().timeIntervalSince(start))) s, status: \((try? host.view().status) ?? "")")
     }
     func titles() throws -> [String] { items(try host.view()).map(\.title) }
     try runAction(host, "back up the history")
@@ -359,7 +361,7 @@ func settle(until condition: () throws -> Bool, seconds: Double = 20) rethrows -
     #expect(try settle(until: { try host.view().status.contains("Wrong password") }))
     #expect(try titles().isEmpty)
     type("correct horse")
-    #expect(try settle(until: { try titles() == ["Lyon budget"] }))
+    #expect(try settle(until: { try titles() == ["Lyon budget"] }), "\((try? host.view().status) ?? "")")
     #expect(try host.view().overlay == nil)
     var damaged = Array(data)
     damaged[100] = damaged[100] == "A" ? "B" : "A"

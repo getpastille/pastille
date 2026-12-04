@@ -133,8 +133,10 @@ final class Backend: HostBackend {
             reply(.success(nil))
         case "authenticate": authenticate(args["reason"] as? String, reply: reply)
         case "ready": reply(.success(nil))
-        // GNOME Shell collects scrypt's memory at once after a backup's key (TASK-38); JavaScriptCore needs nothing.
-        case "release_memory": reply(.success(nil))
+        // After a backup's key (TASK-38): scrypt's 128 MB let go now, once the palette's call is over.
+        case "release_memory":
+            DispatchQueue.main.async { [weak self] in self?.host?.collectGarbage() }
+            reply(.success(nil))
         default:
             Log.error("unknown command \(command)")
             reply(.failure(BackendError("unknown command \(command)")))

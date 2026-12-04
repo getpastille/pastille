@@ -132,8 +132,12 @@ export class BackupFlow {
         try {
             content = await this.derived(() => openBackup(file, password));
         } catch (e) {
-            const why = e instanceof BackupError && e.code === 'damaged' ? 'backup.damaged' : 'backup.refused';
-            return this.again('restore', why);
+            // Only a wrong password or a damaged file is said to be one; anything else is a failure.
+            if (!(e instanceof BackupError)) {
+                console.error('pastille: restore failed', e);
+                return this.again('restore', 'backup.notRestored');
+            }
+            return this.again('restore', e.code === 'damaged' ? 'backup.damaged' : 'backup.refused');
         }
         try {
             const stored = new Map<string, string>();
@@ -145,7 +149,7 @@ export class BackupFlow {
             this.p.flash(this.p.w('backup.restored'));
         } catch (e) {
             console.error('pastille: restore failed', e);
-            this.p.flash(this.p.w('backup.failed'));
+            this.p.flash(this.p.w('backup.notRestored'));
         }
     }
 }
