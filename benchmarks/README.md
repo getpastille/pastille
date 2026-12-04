@@ -74,8 +74,13 @@ such as a CI runner, as much more time as that work takes it there; a faster mac
 
 The numbers of the resource budgets live in [`budgets.json`](budgets.json), read by these tests and by
 `pastille.sh`, which fails when the released app goes over one: memory at rest (22 MB) and after use
-(40 MB), CPU at rest (0.05 %), disk for 1,000 copies with their images (3.5 MB). Those four need the app
-itself running for minutes, so they are checked by hand with `pastille.sh`, not at every change.
+(40 MB), CPU at rest (0.05 %), disk for 1,000 copies with their images (3.5 MB). The two memory budgets
+are also checked at every change on macOS by [`memory-ci.sh`](memory-ci.sh), in the CI's `macos` job:
+Pastille Bench built for the runner, started hidden on the benchmark's 1,000 copies (texts only), its
+footprint read after 30 s at rest, then after 20 openings on a search through its `pastille-bench://`
+links (first runs: 17.0 MB and 30.0 MB). On GNOME, Pastille lives inside `gnome-shell`'s process and
+JavaScript heap: no measure can tell its share apart, and a heap does not give freed memory back, so
+these two have no GNOME check. CPU at rest and disk with images stay with `pastille.sh`.
 The scroll's two (`rowThumbnailPixels`, `scrollMemoryGrowthMB`) are checked at every change, in tests.
 
 Memory is measured in the app itself, not in a test process (which keeps what the app gives back):
