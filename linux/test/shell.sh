@@ -294,6 +294,11 @@ PLACED="(() => { const p = $STATE._palette; const [x, y] = p.get_transformed_pos
     return y >= Main.panel.height && x >= a.x && y >= a.y && x + p.width <= a.x + a.width && y + p.height <= a.y + a.height; })()"
 if [[ "$(ev "$PLACED")" == true ]]; then ok 'the palette opens on the focused window monitor, under the top bar'
 else fail 'the palette is not inside the work area' "$(ev "JSON.stringify($STATE._palette.get_transformed_position())" || true)"; fi
+# A screen unplugged under the open palette: the shell says its monitors changed, and the palette,
+# left where that screen was, comes back inside a work area (TASK-11).
+ev "$STATE._palette.set_position(-5000, -5000); Main.layoutManager.emit('monitors-changed'); true" >/dev/null
+if until_true "$PLACED" 20; then ok 'a screen change brings the open palette back in sight'
+else fail 'after a screen change the palette is out of sight' "$(ev "JSON.stringify($STATE._palette.get_transformed_position())" || true)"; fi
 ROWS="$STATE._palette._list._canvas.get_children().filter(c => c instanceof imports.gi.St.Button)"
 if until_true "$ROWS.length > 0" 30; then ok 'the palette draws its rows'; shot rows
 else fail 'no row drawn' "$(ev "$STATE._palette._list._rows.length + ''")"; fi

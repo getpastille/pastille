@@ -25,3 +25,18 @@ import Testing
     #expect(NSApp.isActive == wasActive)
     #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
 }
+
+/// A screen unplugged under the open palette: AppKit says the screens changed, and the palette, left
+/// where that screen was, comes back on a screen still there, in its visible area (TASK-11).
+@MainActor @Test func aScreenChangeBringsTheOpenPaletteBackInSight() throws {
+    let (palette, _) = try hiddenPalette(count: 5)
+    palette.open(under: nil)
+    defer { palette.close() }
+    spin(0.1)
+    try #require(palette.isOpen)
+    palette.debugPanel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+    NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+    let frame = palette.debugPanel.frame
+    let seen = NSScreen.screens.contains { $0.visibleFrame.contains(NSPoint(x: frame.midX, y: frame.maxY - 1)) }
+    #expect(seen, "the palette is at \(frame), the screens at \(NSScreen.screens.map(\.visibleFrame))")
+}
