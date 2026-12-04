@@ -70,6 +70,7 @@ defaults write "$BUNDLE" SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0
 # Started as its own program (open -g -a gave LaunchServices error -10810 on the runner, saying no
 # more): what it says goes to a log, shown if it does not stay up.
 APP_LOG=${MEMORY_CI_APP_LOG:-out/memory-ci-app.log}
+mkdir -p "$(dirname "$APP_LOG")"
 "$APP/Contents/MacOS/Pastille" --hidden > "$APP_LOG" 2>&1 &
 started() {
   for _ in $(seq 50); do [[ -n "$(pids)" ]] && return 0; sleep 0.2; done
