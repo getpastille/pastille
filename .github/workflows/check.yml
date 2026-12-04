@@ -85,8 +85,7 @@ jobs:
       - run: npm ci
 
       - name: Mac app tests, budgets included
-        # The memory check's history is written here too, in the folder of the app it measures.
-        run: PASTILLE_MEMORY_HISTORY_DIR="$HOME/Library/Application Support/io.github.perloudo.pastille-bench" npm run macos:test
+        run: npm run macos:test
 
       - name: Memory at rest and after use, in the app itself
         run: benchmarks/memory-ci.sh

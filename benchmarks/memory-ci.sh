@@ -47,15 +47,21 @@ ARCHS=$(uname -m) "$ROOT/macos/scripts/build-app.sh" --bench >/dev/null
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 
 quit
-# CI writes the history in its Mac test step (PASTILLE_MEMORY_HISTORY_DIR set to $DATA); run by hand,
-# this script writes it, with Swift Testing only (a filter matching no XCTest case is an error).
-if [[ ! -s "$DATA/state.json" ]]; then
-  log "history: the benchmark's 1,000 copies"
-  rm -rf "$DATA"
-  (cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-sandbox --disable-xctest \
-    --filter writeTheBenchmarkHistoryForTheMemoryCheck)
-fi
-[[ -s "$DATA/state.json" && -s "$DATA/dev.key" ]] || { log "no history written"; exit 1; }
+
+# The history: the benchmark's 1,000 copies (copies.js, as the Mac tests read it), its images left
+# out, in clear: the app opens a history in clear and seals it at its next save, with its own key.
+log "history: the benchmark's 1,000 copies"
+rm -rf "$DATA"
+mkdir -p "$DATA"
+node -e '
+  const {readFileSync, writeFileSync} = require("node:fs");
+  const copies = require("node:vm").runInNewContext(readFileSync("copies.js", "utf8"))(1000);
+  const now = Date.now();
+  const items = copies.filter(c => typeof c.text === "string").map((c, i) => ({id: `c${i}`, kind: "text", text: c.text,
+    hash: `h${i}`, createdAt: now - i * 600000, app: {name: "Mail", bundle: "com.apple.mail"}}));
+  writeFileSync(process.argv[1], JSON.stringify({items, boards: [{id: "favoris", name: "Favoris", items: []}]}));
+  console.log(`${items.length} copies written`);
+' "$DATA/state.json"
 # Its own settings, and updates as a person who said yes has them, last checked now: none runs here.
 printf '{"lang":"en","openShortcut":"Cmd+Ctrl+V","openAtLogin":false,"keepDays":0,"hideSecrets":true}\n' > "$DATA/settings.json"
 defaults write "$BUNDLE" SUEnableAutomaticChecks -bool true
