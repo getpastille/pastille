@@ -48,9 +48,10 @@ quit
 rm -rf "$DATA"
 log "history: the benchmark's 1,000 copies"
 # Swift Testing only: a filter that matches no XCTest case otherwise ends swift test in an error.
-if ! written=$(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-xctest \
-    --filter writeTheBenchmarkHistoryForTheMemoryCheck 2>&1); then
-  status=$?
+status=0
+written=$(cd "$ROOT/macos" && PASTILLE_MEMORY_HISTORY_DIR="$DATA" swift test --disable-xctest \
+    --filter writeTheBenchmarkHistoryForTheMemoryCheck 2>&1) || status=$?
+if (( status != 0 )); then
   echo "$written" | tail -30
   log "the history was not written (swift test ended with $status)"
   report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1 || true)
