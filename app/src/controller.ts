@@ -4,6 +4,7 @@
 import {invoke} from './native';
 import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
+import {looksSecret} from '@pastille/core/secrets';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
 import {TIPS, plural, words, type Words} from './i18n';
@@ -89,6 +90,8 @@ export class Palette {
     private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
     private saidTimer = 0;
+    /** The copy the shortcut opened the palette on, to have the focus once it opens (TASK-5). */
+    private openOn: string | null = null;
     /** The app the copies pasted one by one were checked against when the queue started. */
     private queueTarget: string | undefined;
     /** When the palette was last used; null before its first use since Pastille started. */
@@ -229,6 +232,7 @@ export class Palette {
         this.reset();
         Object.assign(this.v, {tab: 'history', query: ''});
         this.checkLock();
+        this.focusOpenOn();
         this.v.tip += 1;
         this.redraw();
         this.prepareSearch();
@@ -240,6 +244,43 @@ export class Palette {
             if (ms > SLOW_OPEN_MS)
                 invoke('report_open', {ms}).catch(e => console.error('pastille: report', e));
         });
+    }
+
+    /**
+     * The global shortcut (TASK-5): the history's second copy, pasted without the palette. A copy that
+     * asks to be seen first is not pasted: the palette opens on it, and ↵ pastes it, with the card that
+     * holds it if any. So does a hidden one (a secret), one a terminal would run, a locked palette, and
+     * a paste the system does not allow yet.
+     */
+    async pasteSecond(): Promise<void> {
+        const item = this.store.state.items[1];
+        if (!item) return;
+        const hidden = this.settings.hideSecrets && looksSecret(item.text);
+        if (!this.v.locked && !hidden && await invoke<boolean>('accessibility_status')) {
+            const target = await this.target();
+            if (!needsWarning(item, target).length) {
+                try {
+                    await this.store.paste(item, this.pasteOptions(false, target, item));
+                    this.pastedTick();
+                } catch (e) {
+                    console.error('pastille: second copy not pasted', e);
+                }
+                return;
+            }
+        }
+        this.openOn = item.id;
+        await invoke('show_window');
+    }
+
+    /** Opened by the shortcut on a copy to see first: that copy has the focus. */
+    private focusOpenOn(): void {
+        if (!this.openOn || this.v.locked) return;
+        Object.assign(this.v, {tab: 'history', query: ''});
+        this.refresh();
+        const index = this.entries.findIndex(e => itemsOf(e).some(i => i.id === this.openOn));
+        if (index >= 0) this.v.focus = index;
+        this.openOn = null;
+        this.redraw();
     }
 
     showSearch(q: string): void {

@@ -213,6 +213,16 @@ test('entries: a search puts the copies pasted most and most lately first', () =
     assert.deepEqual(found.map(i => i.id), ['used', 'fresh']);
 });
 
+test('settings: the shortcut that pastes the second copy is off by default, and never the opening one (TASK-5)', () => {
+    assert.equal(DEFAULT_SETTINGS.pasteSecondShortcut, '');
+    assert.equal(normalizeSettings({}).pasteSecondShortcut, '');
+    assert.equal(normalizeSettings({pasteSecondShortcut: 'Ctrl+Shift+B'}).pasteSecondShortcut, 'Ctrl+Shift+B');
+    assert.equal(normalizeSettings({pasteSecondShortcut: 'B'}).pasteSecondShortcut, '', 'a key without a modifier');
+    assert.equal(normalizeSettings({pasteSecondShortcut: 42}).pasteSecondShortcut, '');
+    assert.equal(normalizeSettings({openShortcut: 'Ctrl+Shift+B', pasteSecondShortcut: 'Ctrl+Shift+B'}).pasteSecondShortcut, '',
+        'the opening shortcut keeps its key');
+});
+
 test('settings: ⇧⌘V opens by default on a Mac, Ctrl+P elsewhere; a pause ends on its own', () => {
     assert.equal(DEFAULT_SETTINGS.openShortcut, IS_MAC ? 'Cmd+Shift+V' : 'Ctrl+P');
     const now = new Date(2026, 10, 27, 15).getTime();

@@ -395,6 +395,45 @@ for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@exam
 if [[ "$(cat "$OUT" 2>/dev/null)" == $'Martin\nLea\nlea@example.org lea@example.org' ]]; then ok "then Ctrl+V is the app's own again"
 else fail 'Ctrl+V is still taken after the queue' "'$(cat "$OUT" 2>/dev/null)'"; fi
 
+# The second copy pasted with a shortcut of its own, set in the settings, without the palette (TASK-5).
+press Control_L a; press BackSpace
+for _ in $(seq 20); do [[ ! -s "$OUT" ]] && break; sleep 0.1; done
+SET_SECOND="(accel => { const s = JSON.parse($STATE._host.settings()).settings; $STATE._host.saveSettings(JSON.stringify({...s, pasteSecondShortcut: accel})); return true; })"
+off="$(ev "$STATE._settings.get_strv('paste-second-shortcut').length")"
+ev "$SET_SECOND('Ctrl+Shift+B')" >/dev/null
+if [[ "$off" == 0 ]] && until_true "$STATE._settings.get_strv('paste-second-shortcut').join() === '<Control><Shift>b'" 30
+then ok 'the second copy shortcut is off, then set in the settings'; else fail 'the second copy shortcut was not set' "off: $off"; fi
+press Control_L Shift_L b
+for _ in $(seq 50); do [[ -s "$OUT" ]] && break; sleep 0.1; done
+if [[ "$(cat "$OUT" 2>/dev/null)" == Lea && "$(ev "$STATE._palette.isOpen")" == false ]]; then ok 'its shortcut pasted the second copy, the palette never opened'
+else fail 'the second copy was not pasted by its shortcut' "'$(cat "$OUT" 2>/dev/null)'"; fi
+if until_true "global.display.focus_window?.get_wm_class() === 'pastille.testtarget'" 20; then ok 'the app kept the keyboard'
+else fail 'the app lost the keyboard to the second copy shortcut'; fi
+# A secret as the second copy is shown first, not pasted.
+press Control_L a; press BackSpace
+for word in npm_Zx9kZx9kZx9kZx9kZx9kZx9kZx9kZx9kZx9k 'after the token'; do
+    ev "global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('$word')))); true" >/dev/null
+    until_true "JSON.parse($STATE._host.view()).rows.find(r => r.id)?.title?.startsWith('${word:0:4}')" 50 || fail "the copy $word was not recorded"
+done
+press Control_L Shift_L b
+if until_true "$STATE._palette.isOpen" 30 && sleep 0.3 && [[ ! -s "$OUT" ]] \
+    && [[ "$(ev "JSON.parse($STATE._host.view()).rows.find(r => r.focused)?.title?.startsWith('npm_••') ?? false")" == true ]]
+then ok 'a secret second copy opens the palette on it, nothing pasted'
+else fail 'a secret second copy was not shown first' "'$(cat "$OUT" 2>/dev/null)' $(ev "JSON.stringify(JSON.parse($STATE._host.view()).rows.find(r => r.focused) ?? null)" || true)"; fi
+press Escape; until_true "!$STATE._palette.isOpen" 20 || true
+# A shortcut GNOME already uses is said so in the settings.
+taken="$(ev "[$STATE._shortcutTaken('Alt+F4'), $STATE._shortcutTaken('Ctrl+P'), $STATE._shortcutTaken('Ctrl+Shift+B')].join(' / ')" | tr -d "'\"")"
+ev "$SET_SECOND('Alt+F4')" >/dev/null
+press Control_L p; until_true "$STATE._palette.isOpen" 20 || true
+press Control_L comma
+NOTE="Boolean($STATE._palette._overlay._settings?._box.get_children().some(c => c.text?.includes('(org.gnome.desktop.wm.keybindings close)')))"
+if [[ "$taken" == 'org.gnome.desktop.wm.keybindings close / Pastille open-shortcut / ' ]] && until_true "$NOTE" 20
+then ok 'a shortcut GNOME already uses is said so in the settings'; else fail 'a taken shortcut is not said so' "$taken"; fi
+ev "$SET_SECOND('')" >/dev/null
+until_true "$STATE._settings.get_strv('paste-second-shortcut').length === 0" 20 || fail 'the second copy shortcut did not go off'
+press Escape; press Escape
+until_true "!$STATE._palette.isOpen" 20 || ev "$STATE._palette.close(); true" >/dev/null
+
 # The history is sealed on disk.
 sleep 1.5
 state="$XDG_DATA_HOME/io.github.perloudo.pastille/state.json"
@@ -598,7 +637,7 @@ until_true "$STATE._palette.isOpen" 20 || fail 'the palette did not open again'
 # The shortcut, changed in the settings by typing a new one, opens the palette at once.
 press Control_L comma
 until_true "$STATE._palette._overlay.kind === 'settings'" 20 || fail 'no settings'
-ev "(() => { const pane = $STATE._palette._overlay._settings; pane.capturing = true; pane.refresh(); return true; })()" >/dev/null
+ev "(() => { const pane = $STATE._palette._overlay._settings; pane.capturing = 'openShortcut'; pane.refresh(); return true; })()" >/dev/null
 press Control_L Shift_L v
 if until_true "$STATE._backend.settings.openShortcut === 'Ctrl+Shift+V' && $STATE._settings.get_strv('open-shortcut')[0] === '<Control><Shift>v'" 30
 then ok 'a shortcut typed in the settings is saved and bound'; else fail 'the shortcut did not change' "$(ev "$STATE._backend.settings.openShortcut" || true)"; fi

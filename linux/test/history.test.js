@@ -40,6 +40,7 @@ const answers = {
     press_paste: () => null,
     hide_window: () => null,
     tray_state: () => null,
+    show_window: () => null,
 };
 const logs = [];
 const {sandbox, dispose} = makeSandbox({
@@ -202,6 +203,36 @@ async function everyPastePathCloses() {
     await copy({kind: 'text', text: 'path end', hash: 'h-pend', copiedAt: Date.now()});
 }
 
+/**
+ * The global shortcut pastes the history's second copy without the palette; a hidden one (a secret)
+ * is not pasted: the palette opens on it, and Enter pastes it once seen (TASK-5).
+ */
+async function pasteSecondCopy() {
+    const now = Date.now();
+    await copy({kind: 'text', text: 'the second one', hash: 'h-second', copiedAt: now + 10},
+        {kind: 'text', text: 'the first one', hash: 'h-first', copiedAt: now + 11});
+    const pastes = () => called.filter(c => c.command === 'paste').length;
+    const before = pastes();
+    const shown = () => called.filter(c => c.command === 'show_window').length;
+    host.pasteSecond();
+    await wait(50);
+    check('the shortcut pastes the second copy, without the palette', shown() === 0 && pastes() === before + 1
+        && lastPasted()?.text === 'the second one', JSON.stringify(lastPasted()));
+    const token = `npm_${'Zx9k'.repeat(9)}`;
+    await copy({kind: 'text', text: token, hash: 'h-second-token', copiedAt: now + 12},
+        {kind: 'text', text: 'after the token', hash: 'h-after-token', copiedAt: now + 13});
+    const held = pastes();
+    host.pasteSecond();
+    await wait(50);
+    host.emit('opened', JSON.stringify({at: Date.now()}));
+    const focused = JSON.parse(host.view()).rows.find(r => r.focused)?.title;
+    check('a hidden second copy is not pasted: the palette opens on it', shown() === 1 && pastes() === held
+        && focused?.startsWith('npm_••'), JSON.stringify({shown: shown(), focused}));
+    host.key(press('Enter'), where);
+    await wait(50);
+    check('opened on it, Enter pastes it', pastes() === held + 1 && lastPasted()?.text === token, JSON.stringify(lastPasted()));
+}
+
 /** The images an opening shows first, for the extension to have them ready while closed (TASK-3). */
 async function openingImages() {
     const now = Date.now();
@@ -266,6 +297,7 @@ const run = async () => {
     await secretsMasked();
     await copySeveral();
     await everyPastePathCloses();
+    await pasteSecondCopy();
     await openingImages();
     await lockedPalette();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));

@@ -4,6 +4,7 @@
 // happens, the paste key pressed in the app in front, a shortcut, an icon in the top bar, and
 // widgets to draw with. As the Mac app does with AppKit and JavaScriptCore.
 
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -22,7 +23,7 @@ import {Paster} from './lib/paste.js';
 import {PasteKey} from './lib/pastekey.js';
 import {makeSandbox} from './lib/sandbox.js';
 import {Sealer} from './lib/seal.js';
-import {accelerator} from './lib/settings.js';
+import {accelerator, takenBy} from './lib/settings.js';
 import {Store, dataDir} from './lib/store.js';
 import {Thumbnails} from './lib/thumbnails.js';
 import {Indicator, menuWords, unsealedWords} from './ui/indicator.js';
@@ -31,6 +32,10 @@ import {Palette} from './ui/palette.js';
 /** How long a closed palette keeps its search texts, for a quick reopening. */
 const RELIEF_SECONDS = 3;
 const SHORTCUT_KEY = 'open-shortcut';
+const PASTE_SECOND_KEY = 'paste-second-shortcut';
+/** Where GNOME keeps its own shortcuts: one set in the settings is checked against them (TASK-5). */
+const SYSTEM_KEYBINDINGS = ['org.gnome.desktop.wm.keybindings', 'org.gnome.shell.keybindings',
+    'org.gnome.mutter.keybindings', 'org.gnome.mutter.wayland.keybindings', 'org.gnome.settings-daemon.plugins.media-keys'];
 /** An image copied as a file is shown where it lies, up to this size. */
 const MAX_IMAGE_FILE = 40 * 1024 * 1024;
 /** The rows an opening shows (the palette's 480 px of 40 px rows), whose images a closed palette keeps ready. */
@@ -93,6 +98,10 @@ export default class PastilleExtension extends Extension {
                 armPasteKey: on => (on ? this._pasteKey?.arm() : this._pasteKey?.disarm()),
                 showQueue: progress => this._indicator?.showQueue(progress),
                 hide: () => this._palette?.close(),
+                show: () => {
+                    if (this._palette && !this._palette.isOpen) this._palette.open(this._indicator?.anchor());
+                },
+                applyPasteSecond: accel => this._applyPasteSecond(accel),
                 showPasted: () => this._indicator?.showPasted(),
                 frontApp,
                 openUri,
@@ -161,6 +170,12 @@ export default class PastilleExtension extends Extension {
         this._keybound = true;
         if (this._shortcutAction === Meta.KeyBindingAction.NONE)
             log('warn', `the shortcut ${this._backend.settings.openShortcut} is taken by something else`);
+        // Pastes the second copy without the palette; off (no keys) unless set in the settings (TASK-5).
+        // Not while the palette is open: its own keys are the palette's.
+        this._applyPasteSecond(this._backend.settings.pasteSecondShortcut);
+        Main.wm.addKeybinding(PASTE_SECOND_KEY, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._host?.pasteSecond());
+        this._pasteSecondBound = true;
 
         this._clipboard = new Clipboard({
             onCopy: (snapshot, read) => this._backend.copied(snapshot, read),
@@ -213,6 +228,8 @@ export default class PastilleExtension extends Extension {
         this._clipboard = null;
         if (this._keybound) Main.wm.removeKeybinding(SHORTCUT_KEY);
         this._keybound = false;
+        if (this._pasteSecondBound) Main.wm.removeKeybinding(PASTE_SECOND_KEY);
+        this._pasteSecondBound = false;
         this._shortcutAction = 0;
         this._palette?.dispose();
         this._palette = null;
@@ -251,6 +268,33 @@ export default class PastilleExtension extends Extension {
         if (current.length !== 1 || current[0] !== binding) this._settings.set_strv(SHORTCUT_KEY, [binding]);
     }
 
+    /** The second copy's shortcut, or none when it is off or GNOME cannot hold it. */
+    _applyPasteSecond(accel) {
+        const binding = accel ? accelerator(accel) : null;
+        if (accel && !binding) log('warn', `GNOME cannot hold the shortcut ${accel}`);
+        const wanted = binding ? [binding] : [];
+        if (this._settings.get_strv(PASTE_SECOND_KEY).join() !== wanted.join()) this._settings.set_strv(PASTE_SECOND_KEY, wanted);
+    }
+
+    /** What already uses the shortcut `accel` in GNOME, as "schema key", or null (TASK-5). */
+    _shortcutTaken(accel) {
+        const binding = accelerator(accel);
+        if (!binding) return null;
+        const source = Gio.SettingsSchemaSource.get_default();
+        const lookups = [{schema: 'Pastille', keys: {[SHORTCUT_KEY]: this._settings.get_strv(SHORTCUT_KEY)}}];
+        for (const id of SYSTEM_KEYBINDINGS) {
+            const schema = source.lookup(id, true);
+            if (!schema) continue;
+            const settings = new Gio.Settings({settings_schema: schema});
+            const keys = {};
+            for (const key of schema.list_keys()) {
+                if (schema.get_key(key).get_value_type().dup_string() === 'as') keys[key] = settings.get_strv(key);
+            }
+            lookups.push({schema: id, keys});
+        }
+        return takenBy(binding, lookups);
+    }
+
     /** Opens or closes the palette; `fromIcon` when the top bar icon was clicked: it then hangs under it. */
     _toggle(fromIcon = false) {
         if (!this._palette) return;
@@ -275,6 +319,7 @@ export default class PastilleExtension extends Extension {
             togglePause: () => this._backend.togglePause().catch(e => log('error', `pause: ${e.message}`)),
             menuWord: which => menuWords(this._backend.settings.lang, false)[which === 'resume' ? 'resume' : 'pauseHour'],
             pretty,
+            shortcutTaken: accel => this._shortcutTaken(accel),
             runningApps: () => Shell.AppSystem.get_default().get_running()
                 .map(app => {
                     const wmClass = app.get_windows()[0]?.get_wm_class();

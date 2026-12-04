@@ -12,6 +12,8 @@ final class Backend: HostBackend {
     /// The palette draws again; set by the app.
     var onRedraw: () -> Void = {}
     var onHide: () -> Void = {}
+    /// The palette opened on a copy to be seen before it is pasted (TASK-5).
+    var onShow: () -> Void = {}
     /// For the scroll test: told of each row image decoded (nil in the app).
     var onRowDecode: ((String) -> Void)?
     var onPasted: () -> Void = {}
@@ -137,6 +139,7 @@ final class Backend: HostBackend {
             onPasteKey(args["armed"] as? Bool == true)
             reply(.success(nil))
         case "hide_window": onHide(); reply(.success(nil))
+        case "show_window": onShow(); reply(.success(nil))
         case "tray_state":
             if args["pasted"] as? Bool == true { onPasted() }
             if args.keys.contains("queue") { onQueue(QueueProgress(json: args["queue"])) }

@@ -10,6 +10,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private let updater: Updater?
     private var window: NSWindow?
     var onChange: () -> Void = {}
+    /// Whether the second copy's shortcut was refused by macOS: another app holds it (TASK-5).
+    var pasteSecondTaken: () -> Bool = { false }
 
     init(host: PaletteHost, updater: Updater? = nil) {
         self.host = host
@@ -55,6 +57,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         let shortcut = popup(openShortcuts.map { ($0, prettyShortcut($0)) }, selected: s.openShortcut) { v in
             self.apply { $0.openShortcut = v }
         }
+        // Off by default; the opening shortcut is never offered twice (TASK-5).
+        let second = popup([("", w("settings.off"))] + pasteSecondShortcuts.filter { $0 != s.openShortcut }.map { ($0, prettyShortcut($0)) },
+                           selected: s.pasteSecondShortcut) { v in self.apply(rebuild: true) { $0.pasteSecondShortcut = v } }
         let keep = popup(keepDayChoices.map { (String($0), w("keep.\($0)")) }, selected: String(s.keepDays)) { v in
             self.apply { $0.keepDays = Int(v) ?? 0 }
         }
@@ -64,6 +69,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         let grid = NSGridView(views: [
             [label(w("settings.language")), lang],
             [label(w("settings.open")), shortcut],
+            [label(w("settings.pasteSecond")), second],
             [label(w("settings.keep")), keep],
             [label(w("settings.lock")), lock],
         ])
@@ -85,7 +91,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             retain: { self.actions.append($0) },
             changed: { self.rebuild() })
         let ocr = [heading(w("settings.ocr")), muted(view.ocr)]
-        let stack = NSStackView(views: [grid] + checks + excluded + ocr + [muted(view.speed)])
+        let taken = !s.pasteSecondShortcut.isEmpty && pasteSecondTaken() ? [muted(w("settings.shortcutTaken"))] : []
+        let stack = NSStackView(views: [grid] + taken + checks + excluded + ocr + [muted(view.speed)])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10

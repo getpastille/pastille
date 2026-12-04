@@ -83,6 +83,14 @@ export const host = {
         return JSON.stringify(rows(p, rowWindow(from, count) ?? {from: 0, count: 0}).rows);
     },
 
+    /**
+     * The global shortcut: pastes the history's second copy without the palette, or asks the native
+     * side to open it on that copy (`show_window`) when it is to be seen first (TASK-5).
+     */
+    pasteSecond(): void {
+        p.pasteSecond().catch(e => console.error('pastille: second copy', e));
+    },
+
     /** True when the key was the palette's; false lets the field it was typed in have it. */
     key(press: Press, where: Where): boolean {
         p.refresh();

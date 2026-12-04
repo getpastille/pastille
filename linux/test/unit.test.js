@@ -85,6 +85,24 @@ test('settings: out-of-range values take their default, duplicates go', () => {
     eq(S.parse('', ['en']).lang, 'en');
 });
 
+test('settings: the shortcut that pastes the second copy is off by default, never the opening one (TASK-5)', () => {
+    eq(S.defaults(['en']).pasteSecondShortcut, '');
+    eq(S.validated({pasteSecondShortcut: 'Ctrl+Shift+B'}, ['en']).pasteSecondShortcut, 'Ctrl+Shift+B');
+    eq(S.validated({pasteSecondShortcut: 'B'}, ['en']).pasteSecondShortcut, '');
+    eq(S.validated({openShortcut: 'Ctrl+Shift+B', pasteSecondShortcut: 'Ctrl+Shift+B'}, ['en']).pasteSecondShortcut, '');
+});
+
+test('settings: a shortcut GNOME already uses is found, whatever the order of its modifiers (TASK-5)', () => {
+    const lookups = [
+        {schema: 'org.gnome.desktop.wm.keybindings', keys: {'switch-applications': ['<Super>Tab', '<Alt>Tab'], close: ['<Alt>F4']}},
+        {schema: 'org.gnome.shell.keybindings', keys: {'toggle-message-tray': ['<Super>v', '<Super>m'], screenshot: []}},
+    ];
+    eq(S.takenBy('<Shift><Control>b', lookups), null);
+    eq(S.takenBy('<Super>V', lookups), 'org.gnome.shell.keybindings toggle-message-tray');
+    eq(S.takenBy('<Alt>F4', lookups), 'org.gnome.desktop.wm.keybindings close');
+    eq(S.takenBy('<Primary><Shift>b', [{schema: 'x', keys: {k: ['<Shift><Control>B']}}]), 'x k', 'Primary is Control');
+});
+
 test('settings: GNOME keeps no lock, so the palette never asks for what it cannot check (TASK-47)', () => {
     eq(S.validated({lockAfterMinutes: 5}, ['en']).lockAfterMinutes, undefined);
 });
