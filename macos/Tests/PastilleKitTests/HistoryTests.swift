@@ -382,6 +382,8 @@ let lowCostBackup = "UEFTVElMTEUtQkFDS1VQCgEKCAEfYmpqH6ATbY1GZPmrZGGorT51CKAh8Aw
     try restore(lowCostBackup, "correct horse")
     #expect(try settle(until: { try titles() == ["Lyon budget"] }), "\((try? host.view().status) ?? "")")
     #expect(try host.view().overlay == nil)
+    // As the app does after a key (release_memory): scrypt's 128 MB are not left to the tests that time the palette.
+    host.collectGarbage()
 }
 
 /// The words a search found are marked in the row and in the preview, a typo forgiven (TASK-59.5).
