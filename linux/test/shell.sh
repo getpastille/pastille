@@ -316,6 +316,9 @@ if [[ "$(cat "$OUT" 2>/dev/null)" == 'hello from a copy' ]]; then ok 'Enter past
 else fail 'nothing pasted into the app' "'$(cat "$OUT" 2>/dev/null)'"; fi
 if until_true "!$STATE._palette.isOpen" 20; then ok 'the palette closed after pasting'
 else fail 'the palette stayed open'; fi
+# The keyboard is the app's again: the window that had it before the palette opened (TASK-8).
+if until_true "global.display.focus_window?.get_wm_class() === 'pastille.testtarget'" 20; then ok 'the app in front has the focus back'
+else fail 'the focus did not go back to the app' "$(ev "global.display.focus_window?.get_wm_class() ?? 'none'" || true)"; fi
 
 # Copies pasted one by one: three copies made in order, a range picked in the palette, ⇧↵ pastes the
 # oldest; then each Ctrl+V typed in the app pastes the next, and once they are all in, Ctrl+V is the
@@ -336,6 +339,8 @@ press Shift_L Return
 for _ in $(seq 50); do [[ "$(cat "$OUT" 2>/dev/null)" == Martin ]] && break; sleep 0.1; done
 if [[ "$(cat "$OUT" 2>/dev/null)" == Martin ]]; then ok '⇧↵ pasted the oldest copy of the range first'
 else fail '⇧↵ did not paste the first copy' "'$(cat "$OUT" 2>/dev/null)'"; fi
+if until_true "!$STATE._palette.isOpen && global.display.focus_window?.get_wm_class() === 'pastille.testtarget'" 20
+then ok '⇧↵ closed the palette and gave the focus back to the app'; else fail '⇧↵ left the focus elsewhere'; fi
 if until_true "$QUEUE_LABEL.visible && $QUEUE_LABEL.text === '1/3'" 30; then ok 'the top bar shows 1/3'
 else fail 'no count in the top bar' "$(ev "$QUEUE_LABEL.text" || true)"; fi
 next_field; press Control_L v
