@@ -624,19 +624,20 @@ ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000
     $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null || fail 'the extension did not start again on 10,000 copies'
 if until_true "Boolean($STATE?._host) && JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600; then
     ev "(() => { const t = $STATE._thumbnails; const read = t._read; globalThis.__pastilleReads = []; t._read = path => { globalThis.__pastilleReads.push(Number(path.match(/img-(\\d+)/)[1])); return read(path); }; $STATE._palette.open(null); return true; })()" >/dev/null
-    until_true "$STATE._palette.isOpen && globalThis.__pastilleReads.length > 0" 50 || fail 'the first rows read no image'
+    until_true "$STATE._palette.isOpen && globalThis.__pastilleReads.length > 0" 50 || fail 'the first rows read no image' \
+        "$(ev "[$STATE._palette.isOpen, JSON.parse($STATE._host.view(0, 20)).rows.filter(r => r.imagePath).map(r => r.imagePath).slice(0, 2).join(','), $STATE._thumbnails.rows.size, $STATE._thumbnails._loading.size, $STATE._palette._list._canvas.get_children().length].join(' ')" || true)"
     sleep 0.5
     FAR="(() => { const list = $STATE._palette._list, adj = list.vadjustment;
         const [first, end] = list._geometry.visibleRange(adj.value, adj.value + adj.page_size);
         const reads = globalThis.__pastilleReads;
         const far = reads.filter(n => n < first - 30 || n > end + 30);
-        return JSON.stringify({first, end, reads: reads.length, far: far.slice(0, 5), farCount: far.length}); })()"
+        return ['reads', reads.length, 'far', far.length, 'rows', first, end, 'first far', far.slice(0, 5).join(',')].join(' '); })()"
     ev "(() => { globalThis.__pastilleReads.length = 0; const adj = $STATE._palette._list.vadjustment; adj.value = (adj.upper - adj.page_size) / 2; return true; })()" >/dev/null
     until_true "globalThis.__pastilleReads.length > 0" 50 || true
     sleep 1
-    far="$(ev "$FAR" | tr -d "'")"
+    far="$(ev "$FAR" | tr -d "'\"")"
     echo "# scrolled to the middle: $far"
-    if [[ "$far" =~ \"reads\":([1-9][0-9]*).*\"farCount\":0\} ]]; then ok "scrolled to the middle, it read ${BASH_REMATCH[1]} images, all near the screen"
+    if [[ "$far" =~ ^reads\ ([1-9][0-9]*)\ far\ 0\  ]]; then ok "scrolled to the middle, it read ${BASH_REMATCH[1]} images, all near the screen"
     else fail 'images of rows far from the screen were read' "$far"; fi
     ev "$STATE._palette.close(); true" >/dev/null
 else fail 'the history of 10,000 copies did not load'; fi
