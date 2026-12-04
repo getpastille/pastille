@@ -33,6 +33,4 @@ export function unpinFromBoard(state: State, boardId: string, itemId: string): S
 export function adoptKept(state: State, newId: () => string): State;
 export function unpinItems(state: State, boardId: string, itemIds: string[]): State;
 export function referencedImages(state: State): Set<string>;
-export function exportBoard(board: Board): {format: 'pastille-board'; version: 1; name: string; items: Omit<Item, 'id' | 'imagePath'>[]};
-export function importBoard(state: State, data: unknown, newId: () => string): State;
 export function loadState(json: string): State;

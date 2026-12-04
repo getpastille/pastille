@@ -18,6 +18,7 @@
     "./shield": "./src/shield.js",
     "./aitidy": "./src/aitidy.js",
     "./autotitle": "./src/autotitle.js",
-    "./highlight": "./src/highlight.js"
+    "./highlight": "./src/highlight.js",
+    "./boardfolder": "./src/boardfolder.js"
   }
 }

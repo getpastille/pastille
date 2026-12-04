@@ -7,7 +7,6 @@
 import {findItems} from './query.js';
 import {looksOneTime} from './secrets.js';
 
-const KINDS = ['text', 'link', 'code', 'image', 'file'];
 export const DEFAULT_BOARD_ID = 'favoris';
 /** The copies the history keeps (favourites aside): the oldest is forgotten beyond. */
 export const HISTORY_SIZE = 1000;
@@ -261,39 +260,10 @@ export function unpinItems(state, boardId, itemIds) {
     };
 }
 
-/** The format of an exported board. */
-const BOARD_FORMAT = 'pastille-board';
-
 /** Ensemble des chemins d'images encore utilisés (pour le ménage disque). */
 export function referencedImages(state) {
     const all = [...state.items, ...state.boards.flatMap(b => b.items)];
     return new Set(all.map(i => i.imagePath).filter(Boolean));
-}
-
-export function exportBoard(board) {
-    const items = board.items.map(({id: _id, imagePath: _p, ...rest}) => rest);
-    return {format: BOARD_FORMAT, version: 1, name: board.name, items};
-}
-
-function validateItem(raw) {
-    if (!raw || typeof raw !== 'object' || !KINDS.includes(raw.kind) ||
-        typeof (raw.text ?? '') !== 'string' || typeof raw.hash !== 'string')
-        throw new Error('Tableau invalide : élément mal formé');
-    return raw;
-}
-
-/**
- * @param {object} state
- * @param {unknown} data contenu JSON importé (non fiable)
- * @param {() => string} newId générateur d'identifiants
- */
-export function importBoard(state, data, newId) {
-    if (!data || data.format !== BOARD_FORMAT || data.version !== 1)
-        throw new Error('Format de tableau inconnu');
-    if (typeof data.name !== 'string' || !Array.isArray(data.items))
-        throw new Error('Tableau invalide : nom ou éléments manquants');
-    const items = data.items.map(validateItem).map(i => ({...i, id: newId()}));
-    return {...state, boards: [...state.boards, {id: newId(), name: data.name, items}]};
 }
 
 /** Relit un état sauvegardé ; un fichier abîmé donne un état vide. */

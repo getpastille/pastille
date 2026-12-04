@@ -456,6 +456,31 @@ async function weekByWeek() {
     palette.dispose();
 }
 
+/** A board exported as a folder (board.md, board.json, images) and imported back (TASK-37). */
+async function boardExportedAndImported() {
+    let exported = null;
+    const palette = await freshPalette([{kind: 'text', text: 'Bonjour Acme', hash: 'h-x1', copiedAt: Date.now()}], {
+        export_board: args => { exported = args; return '/home/me/Pastille/Favorites'; },
+        import_board: () => ({json: exported.files.find(f => f.name === 'board.json').text, images: {}}),
+    });
+    const board = () => JSON.parse(palette.host.view()).board;
+    palette.host.key(press('s', {meta: true}), where);
+    palette.host.setTab('boards');
+    runAction(palette, 'export the board');
+    await wait(50);
+    const md = exported?.files.find(f => f.name === 'board.md')?.text ?? '';
+    check('Ctrl+K "Export the board" hands the folder over: board.md and board.json',
+        exported?.folder.startsWith('Favorites ') && md.includes('Bonjour Acme') && exported.files.length === 2, JSON.stringify(exported));
+    runAction(palette, 'import a board');
+    await wait(50);
+    check('Ctrl+K "Import a board" adds it, with its copies, and shows it',
+        board().boards.length === 2 && board().active !== board().boards[0].id && palette.rows().map(r => r.title).join() === 'Bonjour Acme',
+        `${JSON.stringify(board())}: ${palette.rows().map(r => r.title)}`);
+    palette.host.key(press('z', {meta: true}), where);
+    check('Ctrl+Z takes the imported board away', board().boards.length === 1);
+    palette.dispose();
+}
+
 const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
@@ -475,6 +500,7 @@ const run = async () => {
     await recentSearches();
     await rankedByUse();
     await weekByWeek();
+    await boardExportedAndImported();
     check('no error was logged', !logs.some(l => l.startsWith('error')), logs.join('\n'));
 };
 

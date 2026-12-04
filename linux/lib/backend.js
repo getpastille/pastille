@@ -7,6 +7,7 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
+import {readBoardFolder, writeBoardFolder} from './boardfolder.js';
 import {isOwn, refusal, sha256Hex, withOrigin} from './clips.js';
 import {isPaused, parse as parseSettings, togglePause, validated} from './settings.js';
 
@@ -146,6 +147,8 @@ export class Backend {
             this.platform.pressPaste();
             return null;
         case 'open_source': return this.openSource(args.url, args.bundle);
+        case 'export_board': return this.exportBoard(args);
+        case 'import_board': return this.importBoard();
         case 'report_open':
             this.log('info', `slow opening: ${Number(args.ms) || '?'} ms`);
             return null;
@@ -204,6 +207,18 @@ export class Backend {
         } catch {
             return '';
         }
+    }
+
+    /** A board's folder, written where the person picks (TASK-37); null when no folder was picked. */
+    async exportBoard(args) {
+        const parent = await this.platform.pickFolder('export');
+        return parent ? writeBoardFolder(parent, args, this.store) : null;
+    }
+
+    /** The folder of an exported board, read back: board.json and its images, stored again. */
+    async importBoard() {
+        const dir = await this.platform.pickFolder('import');
+        return dir ? readBoardFolder(dir, this.store) : null;
     }
 
     openSource(url, bundle) {

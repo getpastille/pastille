@@ -2,6 +2,7 @@
 // The palette's state and every operation on it; the keyboard, ⌘K and the mouse all come here.
 
 import {invoke} from './native';
+import {boardFolder} from '@pastille/core/boardfolder';
 import {shiftPeriod} from '@pastille/core/query';
 import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
@@ -469,6 +470,34 @@ export class Palette {
         this.store.moveBoard(this.store.activeBoard.id, step);
     }
 
+    /** ⌘K → Export the board: board.md, board.json and its images, in a folder the native side picks (TASK-37). */
+    async exportBoard(): Promise<void> {
+        const board = this.store.activeBoard;
+        if (typeof board.query === 'string') return;
+        try {
+            const where = await invoke<string | null>('export_board', {...boardFolder({...board, name: this.boardName(board)})});
+            if (where) this.flash(this.w('flash.exported', {where}));
+        } catch (e) {
+            console.error('pastille: export failed', e);
+            this.flash(this.w('flash.exportFailed'));
+        }
+    }
+
+    /** ⌘K → Import a board: the folder of an exported board comes back as a new board, ⌘Z takes it away. */
+    async importBoard(): Promise<void> {
+        try {
+            const got = await invoke<{json: string, images: Record<string, string>} | null>('import_board');
+            if (!got) return;
+            const id = this.store.importBoard(got.json, got.images ?? {});
+            this.store.activeBoardId = id;
+            this.setTab('boards');
+            this.flash(this.w('flash.imported', {mod: MOD}));
+        } catch (e) {
+            console.error('pastille: import failed', e);
+            this.flash(this.w('flash.importFailed'));
+        }
+    }
+
     /** ⌥↑ ⌥↓ on a board: the focused copy moves one place, and the focus with it. */
     moveCopy(step: 1 | -1): void {
         const board = this.store.activeBoard;
@@ -697,7 +726,7 @@ export class Palette {
         case 'edit': return this.w('gesture.edit');
         case 'rename': return this.w('gesture.rename');
         case 'toTop': case 'pinFor': case 'unpinFor': return plural(this.w, `gesture.${gesture.kind}`, gesture.n);
-        case 'renameBoard': case 'moveBoard': case 'moveCopy':
+        case 'renameBoard': case 'moveBoard': case 'moveCopy': case 'importBoard':
             return this.w(`gesture.${gesture.kind}`, {board: this.boardName(gesture.board)});
         default: {
             const never: never = gesture;

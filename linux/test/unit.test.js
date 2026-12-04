@@ -22,6 +22,7 @@ const {Backend, pasteContent, queueProgress} = await load('lib/backend.js');
 const {cleanLines} = await load('lib/ocr.js');
 const {compactPng} = await load('lib/png.js');
 const {parseLink} = await load('lib/dbus.js');
+const {pickFolder} = await load('lib/picker.js');
 const {RowGeometry, ROW_HEIGHT, SECTION_HEIGHT} = await load('ui/rowgeometry.js');
 const P = await load('ui/preview.js');
 
@@ -563,6 +564,55 @@ test('backend: the target is the app in front; sources open only web pages and k
         await throwsAsync(() => backend.invoke('no_such_command'), 'unknown command');
         eq(calls, [['uri', 'https://example.org/a'], ['app', 'firefox']]);
         eq(pasteContent({text: 1, files: ['/a', 'relative', 3], imagePath: ''}), {text: '', files: ['/a']});
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test('backend: a board exports to a folder picked, and its folder imports back, images sealed again (TASK-37)', async () => {
+    const dir = tmp('boardfolder');
+    try {
+        let picked = `${dir}/out`;
+        GLib.mkdir_with_parents(picked, 0o700);
+        const {backend, store} = fakeBackend(`${dir}/store`, {pickFolder: async () => picked});
+        const png = noisePng(255);
+        const hash = '0123456789abcdef0123';
+        const path = await store.savePng(hash, png);
+        const files = [{name: 'board.md', text: '# Work\n'}, {name: 'board.json', text: '{"format":"pastille-board"}'}];
+        const images = [{name: `images/${hash}.png`, path}];
+        const where = await backend.invoke('export_board', {folder: 'Work 2026-12-04', files, images});
+        eq(where, `${picked}/Work 2026-12-04`);
+        const read = name => GLib.file_get_contents(`${where}/${name}`)[1];
+        eq(new TextDecoder().decode(read('board.md')), '# Work\n');
+        eq(Array.from(read(`images/${hash}.png`)), Array.from(png), 'the image is written in clear, as it was copied');
+        eq(await backend.invoke('export_board', {folder: 'Work 2026-12-04', files, images}), `${picked}/Work 2026-12-04 2`,
+            'a second export never overwrites the first');
+        await throwsAsync(() => backend.invoke('export_board', {folder: '../escape', files, images}), 'invalid');
+        await throwsAsync(() => backend.invoke('export_board', {folder: 'x', files: [{name: '../a', text: ''}], images: []}), 'invalid');
+        await throwsAsync(() => backend.invoke('export_board', {folder: 'y', files: [], images: [{name: 'images/a.png', path: '/etc/passwd'}]}), 'refused');
+
+        picked = where;
+        const back = await backend.invoke('import_board');
+        eq(back.json, '{"format":"pastille-board"}');
+        const stored = back.images[`images/${hash}.png`];
+        eq(store.ownsImage(stored), true);
+        eq(Array.from(await store.readPng(stored)), Array.from(png));
+        picked = null;
+        eq(await backend.invoke('import_board'), null, 'no folder picked, nothing imported');
+        eq(await backend.invoke('export_board', {folder: 'z', files, images}), null);
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test('picker: the folder a picker process prints, null when it prints none or fails', async () => {
+    const dir = tmp('picker');
+    try {
+        const script = `${dir}/fake.js`;
+        GLib.file_set_contents(script, 'if (ARGV[0] === "Export the board to" && ARGV[1] === "Export") print("/home/me/Exports");');
+        eq(await pickFolder('export', 'en', ['gjs', '-m', script]), '/home/me/Exports');
+        eq(await pickFolder('import', 'fr', ['gjs', '-m', script]), null);
+        eq(await pickFolder('export', 'en', ['false']), null);
     } finally {
         rmrf(dir);
     }

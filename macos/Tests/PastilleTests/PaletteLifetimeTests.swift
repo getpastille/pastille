@@ -75,3 +75,24 @@ func spin(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval
     #expect(list == nil, "list")
     #expect(panel == nil, "panel")
 }
+
+/// ⌘K → Export the board and Import a board go through the folder the person picks; cancelled,
+/// nothing is written or read (TASK-37).
+@MainActor @Test func theBackendExportsAndImportsABoardThroughTheFolderPicked() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pastille-export-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let backend = try Backend(store: Store(dir: dir.appendingPathComponent("store"), key: nil))
+    var picked: URL? = dir
+    backend.pickFolder = { _, _, done in done(picked) }
+    var answer: Any??
+    let files: [[String: Any]] = [["name": "board.json", "text": "{}"]]
+    backend.invoke("export_board", args: ["folder": "Work", "files": files, "images": [[String: Any]]()]) { answer = try? $0.get() }
+    #expect(answer as? String == dir.appendingPathComponent("Work").path)
+    picked = dir.appendingPathComponent("Work")
+    backend.invoke("import_board", args: [:]) { answer = try? $0.get() }
+    #expect((answer as? [String: Any])?["json"] as? String == "{}")
+    picked = nil
+    backend.invoke("export_board", args: ["folder": "Other", "files": files, "images": [[String: Any]]()]) { answer = try? $0.get() }
+    #expect(answer! == nil)
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("Other").path))
+}

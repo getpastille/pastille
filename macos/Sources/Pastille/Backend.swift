@@ -24,6 +24,9 @@ final class Backend: HostBackend {
     private(set) var skipsNextCopy = false
     private let ocrQueue = DispatchQueue(label: "pastille.ocr", qos: .utility)
     private let thumbnails = NSCache<NSString, NSImage>()
+    /// The folder a board is exported to, or imported from (TASK-37): the person picks it, nil when
+    /// cancelled. A panel of the system by default; the tests answer for the person.
+    var pickFolder: (_ mode: String, _ lang: String, _ done: @escaping (URL?) -> Void) -> Void = Backend.folderPanel
 
     init(store: Store, clipboard: Clipboard = Clipboard()) throws {
         self.store = store
@@ -115,6 +118,8 @@ final class Backend: HostBackend {
             if args.keys.contains("queue") { onQueue(QueueProgress(json: args["queue"])) }
             reply(.success(nil))
         case "open_source": reply(openSource(url: args["url"] as? String, bundle: args["bundle"] as? String))
+        case "export_board": exportBoard(args, reply: reply)
+        case "import_board": importBoard(reply: reply)
         case "report_open":
             Log.info("slow opening: \(args["ms"] ?? "?") ms")
             reply(.success(nil))
@@ -124,6 +129,40 @@ final class Backend: HostBackend {
             Log.error("unknown command \(command)")
             reply(.failure(BackendError("unknown command \(command)")))
         }
+    }
+
+    /// A board's folder, written where the person picks; nil when no folder was picked.
+    private func exportBoard(_ args: [String: Any], reply: @escaping (Result<Any?, Error>) -> Void) {
+        pickFolder("export", settings.lang) { [store] parent in
+            guard let parent else { reply(.success(nil)); return }
+            reply(Result {
+                try BoardFolder.write(to: parent, folder: args["folder"] as? String ?? "", files: args["files"] as? [[String: Any]] ?? [],
+                                      images: args["images"] as? [[String: Any]] ?? [], store: store).path as Any?
+            })
+        }
+    }
+
+    /// The folder of an exported board, read back: board.json and its images, stored again.
+    private func importBoard(reply: @escaping (Result<Any?, Error>) -> Void) {
+        pickFolder("import", settings.lang) { [store] dir in
+            guard let dir else { reply(.success(nil)); return }
+            reply(Result { try BoardFolder.read(from: dir, store: store) as Any? })
+        }
+    }
+
+    static func folderPanel(_ mode: String, _ lang: String, _ done: @escaping (URL?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = mode == "export"
+        let french = lang == "fr"
+        panel.message = mode == "export"
+            ? (french ? "Exporter le tableau dans" : "Export the board to")
+            : (french ? "Importer le tableau d’un dossier" : "Import the board of a folder")
+        panel.prompt = mode == "export" ? (french ? "Exporter" : "Export") : (french ? "Importer" : "Import")
+        NSApp.activate(ignoringOtherApps: true)
+        panel.begin { response in done(response == .OK ? panel.url : nil) }
     }
 
     /// Touch ID or the password, for the palette's lock; macOS shows `reason` in its prompt.

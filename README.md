@@ -119,6 +119,11 @@ Favorites is your first board; make others for a project or a client (<kbd>⌘</
 `{{clipboard}}`. Any search can become a board too: save `app:figma type:colour` and every colour you
 copy in Figma shows up there by itself, for as long as it stays in the history.
 
+A board can leave Pastille: <kbd>⌘</kbd><kbd>K</kbd> → *Export the board…* writes a folder where you
+pick, with `board.md` to read it anywhere, `board.json` and its images beside them, unencrypted.
+*Import a board…* brings such a folder back as a new board. On GNOME the folder is picked in a
+small GTK window of its own, since GNOME Shell cannot show one itself.
+
 ## Private by design
 
 - Copies that password managers mark as concealed or transient (the

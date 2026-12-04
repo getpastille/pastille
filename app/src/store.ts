@@ -10,6 +10,7 @@ import {prune} from '@pastille/core/retention';
 import {applyChange} from '@pastille/core/change';
 
 import {imageFileOf} from './images';
+import {boardFromFolder} from '@pastille/core/boardfolder';
 import * as U from './undo';
 import type {Clip, Item, PasteContent, State} from './types';
 
@@ -248,8 +249,8 @@ export class Store {
     }
 
     /** The board a gesture is made on, as ⌘Z names it once the board may be gone. */
-    private boardOf(id: string): {id: string, name: string} {
-        const board = this.state.boards.find(b => b.id === id);
+    private boardOf(id: string, state: State = this.state): {id: string, name: string} {
+        const board = state.boards.find(b => b.id === id);
         if (!board) throw new Error(`pastille: no board ${id}`);
         return {id, name: board.name};
     }
@@ -351,6 +352,14 @@ export class Store {
     renameBoard(id: string, name: string): void {
         const renamed = M.renameBoard(this.state, id, name);
         if (renamed !== this.state) this.change(renamed, {kind: 'renameBoard', board: this.boardOf(id)});
+    }
+
+    /** Adds the board of an exported folder (TASK-37); throws, changing nothing, when it is not one. */
+    importBoard(json: string, images: Record<string, string>): string {
+        const next = boardFromFolder(this.state, json, images, () => crypto.randomUUID());
+        const board = next.boards[next.boards.length - 1];
+        this.change(next, {kind: 'importBoard', board: this.boardOf(board.id, next)});
+        return board.id;
     }
 
     /** Moves a board one place left or right in the order of the boards. */

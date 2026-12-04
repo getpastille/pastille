@@ -15,6 +15,9 @@ final class FakeBackend: HostBackend {
     var target: String?
     /// What Touch ID or the password answers.
     var authenticates = false
+    /// What the palette asked to export, and the folder an import reads (TASK-37).
+    var exported: [String: Any]?
+    var folderToImport: [String: Any]?
 
     func invoke(_ command: String, args: [String: Any], reply: @escaping (Result<Any?, Error>) -> Void) {
         asked.append((command, args))
@@ -30,6 +33,8 @@ final class FakeBackend: HostBackend {
         case "ocr", "ocr_file": reply(.success(ocrText))
         case "target_app": reply(.success(target))
         case "authenticate": reply(.success(authenticates))
+        case "export_board": exported = args; reply(.success("/Users/me/Pastille/Favorites"))
+        case "import_board": reply(.success(folderToImport))
         default: reply(.success(nil))
         }
     }

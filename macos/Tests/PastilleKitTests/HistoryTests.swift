@@ -284,6 +284,31 @@ func runAction(_ host: PaletteHost, _ words: String) throws -> String? {
     #expect(try names() == ["Favorites", "Customers"])
 }
 
+/// A board exported as a folder (board.md, board.json) and imported back as a new board (TASK-37).
+@MainActor @Test func aBoardIsExportedToAFolderAndImportedBack() throws {
+    let backend = FakeBackend()
+    backend.waiting = [copy("Bonjour Acme")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "s", meta: true)))
+    host.setTab("boards")
+    try runAction(host, "export the board")
+    settle()
+    let files = backend.exported?["files"] as? [[String: Any]] ?? []
+    #expect((backend.exported?["folder"] as? String)?.hasPrefix("Favorites ") == true)
+    #expect(files.map { $0["name"] as? String } == ["board.md", "board.json"])
+    #expect((files.first?["text"] as? String)?.contains("Bonjour Acme") == true)
+    backend.folderToImport = ["json": files.last?["text"] as? String ?? "", "images": [String: String]()]
+    try runAction(host, "import a board")
+    settle()
+    let board = try #require(try host.view().board)
+    #expect(board.boards.count == 2)
+    #expect(board.active == board.boards.last?.id)
+    #expect(items(try host.view()).map(\.title) == ["Bonjour Acme"])
+    #expect(host.key(Press(key: "z", meta: true)))
+    #expect(try host.view().board?.boards.count == 1)
+}
+
 /// Favourites put in order with ⌥↑ and ⌥↓, the focus following; ⌘2 pastes the second at once.
 @MainActor @Test func favouritesArePutInOrderAndPastedWithOneKey() throws {
     let backend = FakeBackend()
