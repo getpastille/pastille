@@ -294,6 +294,31 @@ PLACED="(() => { const p = $STATE._palette; const [x, y] = p.get_transformed_pos
     return y >= Main.panel.height && x >= a.x && y >= a.y && x + p.width <= a.x + a.width && y + p.height <= a.y + a.height; })()"
 if [[ "$(ev "$PLACED")" == true ]]; then ok 'the palette opens on the focused window monitor, under the top bar'
 else fail 'the palette is not inside the work area' "$(ev "JSON.stringify($STATE._palette.get_transformed_position())" || true)"; fi
+# A fade on opening, under 100 ms, the palette there and taking keys from the start (TASK-12).
+FADE="(() => { const p = $STATE._palette; const t = p.get_transition('opacity'); return JSON.stringify({open: p.isOpen, visible: p.visible, keys: p._search.contains(global.stage.key_focus), fade: t ? t.get_duration() : 0}); })()"
+ev "$STATE._palette.close(); true" >/dev/null
+sleep 0.3
+fade="$(ev "($STATE._palette.open(null), $FADE)" | tr -d "'")"
+echo "# opening: $fade"
+if [[ "$fade" =~ \"open\":true,\"visible\":true,\"keys\":true,\"fade\":([0-9]+)\} && "${BASH_REMATCH[1]}" -gt 0 && "${BASH_REMATCH[1]}" -lt 100 ]]
+then ok "it fades in over ${BASH_REMATCH[1]} ms, open and taking keys at once"; else fail 'no short fade on opening' "$fade"; fi
+fade="$(ev "($STATE._palette.close(), JSON.stringify({grab: Boolean($STATE._palette._grab), fade: $STATE._palette.get_transition('opacity')?.get_duration() ?? 0}))" | tr -d "'")"
+echo "# closing: $fade"
+if [[ "$fade" =~ \"grab\":false,\"fade\":([0-9]+)\} && "${BASH_REMATCH[1]}" -gt 0 && "${BASH_REMATCH[1]}" -lt 100 ]]
+then ok "it fades out over ${BASH_REMATCH[1]} ms, the keyboard given back at once"; else fail 'no short fade on closing' "$fade"; fi
+until_true "!$STATE._palette.visible" 20 || fail 'the palette stayed on screen after its fade'
+# Reduce motion (GNOME's Animations switch off): no fade at all.
+ev "new imports.gi.Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-animations', false); true" >/dev/null
+until_true "!imports.gi.St.Settings.get().enable_animations" 20 || true
+fade="$(ev "($STATE._palette.open(null), JSON.stringify({opacity: $STATE._palette.opacity, fade: $STATE._palette.get_transition('opacity')?.get_duration() ?? 0}))" | tr -d "'")"
+ev "$STATE._palette.close(); true" >/dev/null
+gone="$(ev "$STATE._palette.visible")"
+ev "new imports.gi.Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-animations', true); true" >/dev/null
+if [[ "$fade" == '{"opacity":255,"fade":0}' && "$gone" == false ]]; then ok 'with animations off, it opens and closes without a fade'
+else fail 'a fade is left with animations off' "$fade, visible after closing: $gone"; fi
+ev "$STATE._palette.open(null); true" >/dev/null
+until_true "$STATE._palette.isOpen && $STATE._palette.opacity === 255" 20 || true
+
 # A screen unplugged under the open palette: the shell says its monitors changed, and the palette,
 # left where that screen was, comes back inside a work area (TASK-11).
 ev "$STATE._palette.set_position(-5000, -5000); Main.layoutManager.emit('monitors-changed'); true" >/dev/null

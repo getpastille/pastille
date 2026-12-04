@@ -1,0 +1,39 @@
+import AppKit
+import Foundation
+import Testing
+@testable import Pastille
+@testable import PastilleKit
+
+// The palette fades in and out, under 100 ms, and nothing waits for the fade (TASK-12): opened, it is
+// on screen, drawn and taking the keys at once while its picture fades in; closed, the panel itself
+// goes at once (the keyboard back to the app in front, ⌘V pressed 50 ms later lands there) and only
+// a picture of it, which takes no keys and no clicks, fades out. The palette is opened for real here.
+
+/// The windows other than the panel, on screen, faded out of the way: the closing fade's picture.
+@MainActor private func fading(besides panel: NSWindow) -> [NSWindow] {
+    NSApp.windows.filter { $0 !== panel && $0.isVisible && $0.ignoresMouseEvents && !$0.canBecomeKey }
+}
+
+@MainActor @Test func thePaletteFadesInWithoutMakingAnythingWait() throws {
+    let (palette, _) = try hiddenPalette(count: 5)
+    defer { palette.close() }
+    palette.open(under: nil)
+    let panel = palette.debugPanel
+    #expect(panel.isVisible, "on screen at once")
+    #expect(panel.alphaValue < 1, "no fade in: the panel is opaque from the start")
+    spin(0.15)
+    #expect(panel.alphaValue == 1, "the fade in lasts more than 100 ms")
+}
+
+@MainActor @Test func thePaletteFadesOutAfterItIsGone() throws {
+    let (palette, _) = try hiddenPalette(count: 5)
+    palette.open(under: nil)
+    spin(0.15)
+    let panel = palette.debugPanel
+    palette.close()
+    #expect(!panel.isVisible, "the panel stays while it fades: it would keep the keys")
+    let pictures = fading(besides: panel)
+    #expect(pictures.count == 1, "no picture fading out")
+    spin(0.15)
+    #expect(fading(besides: panel).isEmpty, "the fade out lasts more than 100 ms")
+}
