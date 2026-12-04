@@ -52,7 +52,7 @@ const TRAY_KEY = '<Super>v';
 /**
  * The notification list's keys (org.gnome.shell.keybindings toggle-message-tray) as Pastille's
  * shortcut `ours` needs them: Super+V is taken from it while Pastille opens with Super+V, and given
- * back once Pastille opens with another; `freed` says Pastille took it, so a key the person
+ * back once Pastille opens with another or is disabled (`ours` null); `freed` says Pastille took it, so a key the person
  * removed is never added back.
  */
 export function messageTrayKeys(tray, ours, freed) {

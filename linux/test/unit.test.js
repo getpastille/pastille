@@ -171,6 +171,9 @@ test('shortcut: Super+V is taken from the notification list, which keeps Super+M
     // Never taken by Pastille: left as the person set it.
     eq(Prefs.messageTrayKeys(['<Super>m'], '<Control>p', false), {tray: ['<Super>m'], freed: false});
     eq(Prefs.messageTrayKeys(tray, '<Control>p', false), {tray, freed: false});
+    // Disabled (no shortcut of its own): given back once, then nothing more.
+    eq(Prefs.messageTrayKeys(['<Super>m'], null, true), {tray: ['<Super>m', '<Super>v'], freed: false});
+    eq(Prefs.messageTrayKeys(['<Super>m', '<Super>v'], null, false), {tray: ['<Super>m', '<Super>v'], freed: false});
 });
 
 test('settings: GNOME keeps no lock, so the palette never asks for what it cannot check (TASK-47)', () => {

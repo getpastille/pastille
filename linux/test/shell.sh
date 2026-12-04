@@ -480,12 +480,19 @@ if [[ -f "$state" ]] && head -c 10 "$state" | grep -q PASTILLE1 && ! grep -q 'he
 else fail 'the history is not sealed' "$(head -c 40 "$state" 2>/dev/null)"; fi
 
 # The extension stops cleanly and starts again with the same history.
+# Disabled (from the Extensions app, or by the lock screen), it gives Super+V back to GNOME's
+# notification list; enabled again, it takes it again (TASK-23).
+TRAY="new imports.gi.Gio.Settings({schema_id: 'org.gnome.shell.keybindings'}).get_strv('toggle-message-tray')"
 ev "Main.extensionManager.disableExtension('$UUID'); true" >/dev/null
+if until_true "$TRAY.includes('<Super>v')" 30; then ok 'disabled, it gives Super+V back to the notification list'
+else fail 'disabled, it kept Super+V from the notification list' "$(ev "$TRAY.join()" || true)"; fi
 sleep 0.5
 ev "Main.extensionManager.enableExtension('$UUID'); true" >/dev/null
 if until_true "Boolean($STATE?._host) && JSON.parse($STATE._host.view()).rows.some(r => r.title === 'hello from a copy')" 100; then
     ok 'disabled then enabled, it finds its history again'
 else fail 'the history did not come back after a restart'; fi
+if until_true "!$TRAY.includes('<Super>v') && global.display.get_keybinding_action($V_KEYCODE, imports.gi.Clutter.ModifierType.MOD4_MASK) === $STATE._shortcutAction" 30
+then ok 'enabled again, Super+V is Pastille'"'"'s again'; else fail 'enabled again, Super+V is not Pastille'"'"'s' "$(ev "$TRAY.join()" || true)"; fi
 
 # The palette's views, driven by the keyboard as a person would (the palette holds the keyboard
 # while it is open, so typed keys reach it).

@@ -39,6 +39,8 @@ const TRAY_SETTING = 'toggle-message-tray';
 const MAX_THUMBNAILS = 120;
 /** An image copied as a file is shown where it lies, up to this size. */
 const MAX_IMAGE_FILE = 40 * 1024 * 1024;
+/** Keys the Extensions app writes within this many ms of each other are taken in one save. */
+const PREFS_SETTLE_MS = 150;
 
 const log = (level, message) => {
     const line = `pastille: ${message}`;
@@ -63,6 +65,9 @@ export default class PastilleExtension extends Extension {
     disable() {
         this._generation = (this._generation ?? 0) + 1;
         this._stop();
+        // Disabled from the Extensions app or by the lock screen, Pastille gives Super+V back to the
+        // notification list; enabled again (unlocked), it takes it again. Nothing to do if never taken.
+        this._shareTrayKey(null);
     }
 
     async _start(generation) {
@@ -193,6 +198,8 @@ export default class PastilleExtension extends Extension {
         this._clipboard = null;
         if (this._prefsId) this._settings?.disconnect(this._prefsId);
         this._prefsId = 0;
+        if (this._prefsTimer) GLib.source_remove(this._prefsTimer);
+        this._prefsTimer = 0;
         if (this._keybound) Main.wm.removeKeybinding(SHORTCUT_KEY);
         this._keybound = false;
         this._shortcutAction = 0;
@@ -257,12 +264,23 @@ export default class PastilleExtension extends Extension {
         });
     }
 
-    /** A key the Extensions app changed: given to the palette, as if changed in its own settings. */
+    /**
+     * A key the Extensions app changed: given to the palette, as if changed in its own settings. The
+     * app writes keys one by one: they are read together a moment later, in one save, so a save still
+     * on its way cannot carry an older value of a key written just after it.
+     */
     _prefsChanged() {
-        if (this._writing || !this._host || !this._backend) return;
+        if (this._writing || this._prefsTimer) return;
+        this._prefsTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PREFS_SETTLE_MS, () => {
+            this._prefsTimer = 0;
+            this._takePrefs();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _takePrefs() {
+        if (!this._host || !this._backend) return;
         const settings = this._backend.settings;
-        // Every key is read, the shortcut too, whichever changed: the app writes them one by one, and
-        // a save still on its way must not carry an older value of one written just before.
         const change = changedFields(settings, k => this._settings.get_value(k).recursiveUnpack());
         const shortcut = shortcutOf(this._settings.get_strv(SHORTCUT_KEY)[0]);
         if (shortcut && shortcut !== settings.openShortcut) change.openShortcut = shortcut;
@@ -279,9 +297,10 @@ export default class PastilleExtension extends Extension {
         try {
             const shell = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
             const tray = shell.get_strv(TRAY_SETTING);
-            const next = messageTrayKeys(tray, binding, this._settings.get_boolean(FREED_KEY));
+            const settings = this._settings ?? this.getSettings();
+            const next = messageTrayKeys(tray, binding, settings.get_boolean(FREED_KEY));
             if (next.tray.join() !== tray.join()) shell.set_strv(TRAY_SETTING, next.tray);
-            if (next.freed !== this._settings.get_boolean(FREED_KEY)) this._settings.set_boolean(FREED_KEY, next.freed);
+            if (next.freed !== settings.get_boolean(FREED_KEY)) settings.set_boolean(FREED_KEY, next.freed);
         } catch (e) {
             log('warn', `the notification list's shortcut: ${e.message}`);
         }
