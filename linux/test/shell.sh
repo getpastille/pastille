@@ -628,10 +628,14 @@ ev "(() => { const now = Date.now(); const items = []; for (let i = 0; i < 10000
     const store = Object.getPrototypeOf($STATE._backend.store); store.loadState = async () => json; store.saveState = async () => {};
     $STATE.disable(); $STATE.enable(); return true; })()" >/dev/null || fail 'the extension did not start again on 10,000 copies'
 if until_true "Boolean($STATE?._host) && JSON.parse($STATE._host.view(0, 1)).rowCount >= 10000" 600; then
-    ev "(() => { const t = $STATE._thumbnails; const read = t._read; globalThis.__pastilleReads = []; t._read = path => { globalThis.__pastilleReads.push(Number(path.match(/img-(\\d+)/)[1])); return read(path); }; $STATE._palette.open(null); return true; })()" >/dev/null
+    ev "(() => { const t = $STATE._thumbnails; const read = t._read; globalThis.__pastilleReads = []; t._read = path => { globalThis.__pastilleReads.push(Number(path.match(/img-([0-9]+)/)[1])); return read(path); }; $STATE._palette.open(null); return true; })()" >/dev/null
     until_true "$STATE._palette.isOpen && globalThis.__pastilleReads.length > 0" 50 || fail 'the first rows read no image' \
         "$(ev "[$STATE._palette.isOpen, JSON.parse($STATE._host.view(0, 20)).rows.filter(r => r.imagePath).map(r => r.imagePath).slice(0, 2).join(','), $STATE._thumbnails.rows.size, $STATE._thumbnails._loading.size, $STATE._palette._list._canvas.get_children().length].join(' ')" || true)"
     sleep 0.5
+    # The first opening after a start draws the rows in sight, not a cell for each of the 10,000.
+    cells="$(ev "$STATE._palette._list._canvas.get_children().length")"
+    if [[ "$cells" =~ ^[0-9]+$ && "$cells" -le 60 ]]; then ok "the first opening on 10,000 copies draws $cells cells"
+    else fail 'the first opening drew a cell for rows out of sight' "$cells cells"; fi
     FAR="(() => { const list = $STATE._palette._list, adj = list.vadjustment;
         const [first, end] = list._geometry.visibleRange(adj.value, adj.value + adj.page_size);
         const reads = globalThis.__pastilleReads;
