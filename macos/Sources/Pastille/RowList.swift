@@ -140,6 +140,9 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
         }
     }
 
+    /// How many rows the list holds built, for the scroll test.
+    var debugRowsHeld: Int { rows.count }
+
     /// The height of the whole list, for tests that scroll it to its end.
     var debugContentHeight: CGFloat { table.frame.height }
 

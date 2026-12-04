@@ -8,9 +8,13 @@ import Testing
 // Scrolling a history of 10,000 copies from top to bottom (TASK-7), with a screenshot every 15
 // copies: the images arrive as their rows come into sight, and must not pile up. Checked at each
 // page: every row in sight is drawn complete (a cell, and an image row with its thumbnail), each
-// thumbnail decoded at the size a row shows it (budgets.json, rowThumbnailPixels). At the end: the
-// memory the second part of the scroll added (scrollMemoryGrowthMB), once the first pages have set
-// up what stays. The palette is drawn in memory, never shown.
+// thumbnail decoded at the size a row shows it (budgets.json, rowThumbnailPixels), and the rows the
+// list holds built stay a few pages, not the 10,000. The memory: the footprint is read at each tenth
+// of the scroll; past the first tenth, which sets up what stays, the verdict is the median of what
+// the nine others add, times nine (scrollMemoryGrowthMB). The footprint is the whole process's: the
+// system takes memory in steps (one 64 MB step was seen once on CI, in one tenth only), which moves
+// a single tenth, where images or rows kept by mistake add to every tenth (1024 px row images:
+// about 40 MB over the scroll). The palette is drawn in memory, never shown.
 
 private let benchmarks = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("benchmarks")
@@ -58,7 +62,8 @@ private func screenshotPNG(width: Int = 2880, height: Int = 1800) throws -> Data
     var incomplete: [CGFloat] = []
     var largest = 0
     var images = 0
-    var settled = -1.0
+    var mostRowsHeld = 0
+    var tenths: [Double] = []
     var y: CGFloat = 0
     while y < end {
         autoreleasepool {
@@ -71,16 +76,21 @@ private func screenshotPNG(width: Int = 2880, height: Int = 1800) throws -> Data
             images += 1
             largest = max(largest, pixels)
         }
-        // A tenth of the way down, what stays for good is set up: the rest must add little.
-        if settled < 0, y >= end / 10 { settled = footprintMB() }
+        mostRowsHeld = max(mostRowsHeld, palette.debugRowsHeld)
+        if y >= end * CGFloat(tenths.count + 1) / 10 { tenths.append(footprintMB()) }
         y += page
     }
-    let grown = footprintMB() - settled
-    print(String(format: "scroll: %.0f pt, %d image rows seen, largest thumbnail %d px, %.1f MB added after the first tenth",
-                 end, images, largest, grown))
+    tenths.append(footprintMB())
+    let added = Array(zip(tenths.dropFirst(), tenths).map { $0 - $1 }.prefix(9))
+    let grown = added.isEmpty ? .infinity : added.sorted()[added.count / 2] * 9
+    let each = added.map { String(format: "%.1f", $0) }.joined(separator: " ")
+    print(String(format: "scroll: %.0f pt, %d image rows seen, largest thumbnail %d px, at most %d rows held, %.1f MB added after the first tenth",
+                 end, images, largest, mostRowsHeld, grown) + " (median of the tenths, times nine; each tenth: \(each) MB)")
     #expect(end > 300_000, "the whole list is \(end) pt")
     #expect(images > 500, "only \(images) image rows were seen")
     #expect(incomplete.isEmpty, "rows drawn incomplete at \(incomplete.prefix(5)) (\(incomplete.count) pages)")
     #expect(Double(largest) <= maxPixels, "a row's thumbnail is decoded at \(largest) px")
+    #expect(added.count == 9, "the footprint was read at \(tenths.count) tenths")
+    #expect(mostRowsHeld <= 500, "the list held \(mostRowsHeld) rows built")
     #expect(grown <= maxGrowth, "scrolling added \(grown) MB after the first tenth")
 }
