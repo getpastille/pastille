@@ -7,7 +7,7 @@ import GLib from 'gi://GLib';
 
 /** Modifiers a shortcut may hold, each once: Super is the Windows key (Cmd in a Mac's file). */
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift', 'Cmd', 'Super'];
-const KEEP_DAYS = [0, 1, 7, 30, 90];
+export const KEEP_DAYS = [0, 1, 7, 30, 90];
 const LANGS = ['en', 'fr'];
 
 /** French when the session's first language is French, English otherwise. */
@@ -16,10 +16,19 @@ export function langFrom(preferred) {
     return first === 'fr' ? 'fr' : 'en';
 }
 
+/**
+ * Super+V opens Pastille, as Win+V opens Windows' clipboard history: Ctrl+P, the default before,
+ * took Print from every app. GNOME's own Super+V (the notification list) stays on Super+M.
+ */
+const DEFAULT_SHORTCUT = 'Super+V';
+/** The default before Super+V: kept only by someone who picked it. */
+const FORMER_SHORTCUT = 'Ctrl+P';
+
 export function defaults(preferred = GLib.get_language_names()) {
     return {
         lang: langFrom(preferred),
-        openShortcut: 'Ctrl+P',
+        openShortcut: DEFAULT_SHORTCUT,
+        shortcutChosen: false,
         pasteSecondShortcut: '',
         keepDays: 0,
         cleanLinks: true,
@@ -30,6 +39,9 @@ export function defaults(preferred = GLib.get_language_names()) {
         defaultAppsAdded: false,
         openAtLogin: true,
         pausedUntil: 0,
+        tips: true,
+        tipsSeen: [],
+        compact: false,
     };
 }
 
@@ -127,10 +139,13 @@ export function validated(raw, preferred) {
     const excludedApps = bool('defaultAppsAdded') ? ownApps
         : [...ownApps, ...PROTECTED_APPS.filter(a => !seen.has(a.bundle)).map(a => ({...a}))];
     const pausedUntil = Number.isFinite(s.pausedUntil) && s.pausedUntil > 0 ? Math.floor(s.pausedUntil) : 0;
-    const openShortcut = isShortcut(s.openShortcut) ? s.openShortcut : base.openShortcut;
+    // A Ctrl+P never picked was the former default: it moves to Super+V.
+    const openShortcut = isShortcut(s.openShortcut) && (s.openShortcut !== FORMER_SHORTCUT || s.shortcutChosen === true)
+        ? s.openShortcut : base.openShortcut;
     return {
         lang: LANGS.includes(s.lang) ? s.lang : base.lang,
         openShortcut,
+        shortcutChosen: bool('shortcutChosen'),
         // Off unless set (TASK-5), and never the opening shortcut's key.
         pasteSecondShortcut: isShortcut(s.pasteSecondShortcut) && s.pasteSecondShortcut !== openShortcut ? s.pasteSecondShortcut : '',
         keepDays: KEEP_DAYS.includes(s.keepDays) ? s.keepDays : base.keepDays,
@@ -142,6 +157,9 @@ export function validated(raw, preferred) {
         defaultAppsAdded: true,
         openAtLogin: bool('openAtLogin'),
         pausedUntil,
+        tips: bool('tips'),
+        tipsSeen: Array.isArray(s.tipsSeen) ? [...new Set(s.tipsSeen.filter(t => typeof t === 'string'))] : [],
+        compact: bool('compact'),
     };
 }
 
