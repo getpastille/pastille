@@ -11,6 +11,10 @@ import St from 'gi://St';
 import {foundMarkup} from './preview.js';
 import {ROW_HEIGHT, SECTION_HEIGHT} from './rowgeometry.js';
 
+/** The thumbnail's size, in a row and in a compact row. */
+const THUMB = 28;
+const COMPACT_THUMB = 22;
+
 const GLYPHS = {link: 'insert-link-symbolic', code: 'utilities-terminal-symbolic', image: 'image-x-generic-symbolic',
     file: 'text-x-generic-symbolic', text: 'format-justify-left-symbolic'};
 
@@ -26,8 +30,10 @@ export class SectionCell {
             y_align: Clutter.ActorAlign.END});
     }
 
-    update(row) {
+    /** @param {{sectionHeight: number}} [heights]  the list's geometry */
+    update(row, heights) {
         put(this.actor, 'text', row.title);
+        if (heights) put(this.actor, 'height', heights.sectionHeight);
     }
 }
 
@@ -37,6 +43,7 @@ export class ItemCell {
      * @param {object} hooks
      * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.enter
      * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.motion
+     * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.press
      * @param {(cell: ItemCell, event: Clutter.Event) => boolean} hooks.release
      * @param {(path: string, size: number) => Gio.Icon|null} hooks.thumbnail  null while it loads
      */
@@ -61,16 +68,26 @@ export class ItemCell {
             track_hover: true});
         this.actor.connect('enter-event', (_a, event) => hooks.enter(this, event));
         this.actor.connect('motion-event', (_a, event) => hooks.motion(this, event));
+        this.actor.connect('button-press-event', (_a, event) => hooks.press(this, event));
         this.actor.connect('button-release-event', (_a, event) => hooks.release(this, event));
         /** The glyph widgets, made when first needed. */
         this._icon = null;
         this._thumb = null;
+        this._compact = false;
         this._swatch = null;
     }
 
-    update(row) {
+    /**
+     * @param {{rowHeight: number, sectionHeight: number}} [heights]  the list's geometry: a compact
+     *   list's row is lower and shows its title alone
+     */
+    update(row, heights) {
         this.row = row;
-        put(this.actor, 'style_class', `pastille-row${row.focused ? ' focused' : ''}${row.marked ? ' marked' : ''}`);
+        const compact = Boolean(heights) && heights.rowHeight < ROW_HEIGHT;
+        this._compact = compact;
+        if (heights) put(this.actor, 'height', heights.rowHeight);
+        put(this.actor, 'style_class',
+            `pastille-row${compact ? ' compact' : ''}${row.focused ? ' focused' : ''}${row.marked ? ' marked' : ''}`);
         put(this._title, 'style_class', row.mono ? 'pastille-title mono' : 'pastille-title');
         // Always as markup: the places a search found are in bold (TASK-59.5), the rest escaped.
         const title = foundMarkup(row.title, row.found ?? []);
@@ -78,7 +95,7 @@ export class ItemCell {
             this._titleMarkup = title;
             this._title.clutter_text.set_markup(title);
         }
-        put(this._detail, 'visible', Boolean(row.detail));
+        put(this._detail, 'visible', Boolean(row.detail) && !compact);
         if (row.detail) put(this._detail, 'text', row.detail);
         put(this._number, 'visible', Boolean(row.number));
         if (row.number) put(this._number, 'text', row.number);
@@ -91,9 +108,10 @@ export class ItemCell {
 
     /** A thumbnail for an image once it is loaded, a colour's swatch, else the kind's symbol. */
     _glyph(row) {
-        const gicon = row.imagePath ? this._thumbnail(row.imagePath, 28) : null;
+        const gicon = row.imagePath ? this._thumbnail(row.imagePath, THUMB) : null;
         if (gicon) {
-            this._thumb ??= new St.Icon({style_class: 'pastille-thumb', icon_size: 28});
+            this._thumb ??= new St.Icon({style_class: 'pastille-thumb', icon_size: THUMB});
+            put(this._thumb, 'icon_size', this._compact ? COMPACT_THUMB : THUMB);
             put(this._thumb, 'gicon', gicon);
             return this._thumb;
         }

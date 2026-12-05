@@ -24,3 +24,4 @@ export function describeFilters(text: string, now?: number): FilterChip[];
 export function forgetSearches(): void;
 /** The search with its period (a day, a week, a month) stepped on, or null when it names none. */
 export function shiftPeriod(text: string, step: number, now?: number): string | null;
+export function toggleKind(text: string, kind: string): string;

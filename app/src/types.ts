@@ -42,4 +42,10 @@ export interface Settings {
     lockAfterMinutes: number;
     /** List the history by number of pastes instead of by day (off by default). */
     rankByUse: boolean;
+    /** The status line gives a tip when one applies (tips.ts). */
+    tips: boolean;
+    /** The tips already given, each given once. */
+    tipsSeen: string[];
+    /** Tighter rows, the title alone on one line: more copies in sight at once. */
+    compact: boolean;
 }

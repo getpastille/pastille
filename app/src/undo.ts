@@ -21,6 +21,7 @@ export type Gesture =
     | {kind: 'pin', n: number, board: BoardName}
     | {kind: 'removeBoard', board: BoardName}
     | {kind: 'edit'}
+    | {kind: 'move', board: BoardName}
     | {kind: 'rename'}
     | {kind: 'toTop', n: number}
     | {kind: 'pinFor', n: number}

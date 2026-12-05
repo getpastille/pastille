@@ -22,6 +22,12 @@ public struct Settings: Codable, Equatable {
     public var pausedUntil: Double
     /// Minutes without using the palette after which opening it asks for Touch ID or the password; 0 never.
     public var lockAfterMinutes: Int
+    /// The status line gives a tip when one applies (app/src/tips.ts).
+    public var tips: Bool
+    /// The tips already given, each given once.
+    public var tipsSeen: [String]
+    /// Tighter rows, the title alone on one line: more copies in sight at once.
+    public var compact: Bool
     /// List the history by number of pastes instead of by day; off by default.
     public var rankByUse: Bool
 
@@ -32,7 +38,7 @@ public struct Settings: Codable, Equatable {
     public static func defaults(lang: String) -> Settings {
         Settings(lang: lang, openShortcut: "Cmd+Shift+V", pasteSecondShortcut: "", keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
                  hideSecrets: true, excludedApps: protectedApps, defaultAppsAdded: true, openAtLogin: true, pausedUntil: 0,
-                 lockAfterMinutes: 0, rankByUse: false)
+                 lockAfterMinutes: 0, tips: true, tipsSeen: [], compact: false, rankByUse: false)
     }
 
     /// The settings on disk (empty or damaged: the defaults). A file from before the protected

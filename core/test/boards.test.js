@@ -27,9 +27,9 @@ test('a board moves one place left or right, and stays put at either end', () =>
 });
 
 test('a copy on a board moves one place up or down, and stays put at either end', () => {
-    assert.deepEqual(M.moveInBoard(state(), 'fav', 'c', -1).boards[0].items.map(i => i.id), ['a', 'c', 'b']);
-    assert.deepEqual(M.moveInBoard(state(), 'fav', 'a', 1).boards[0].items.map(i => i.id), ['b', 'a', 'c']);
+    assert.deepEqual(M.stepInBoard(state(), 'fav', 'c', -1).boards[0].items.map(i => i.id), ['a', 'c', 'b']);
+    assert.deepEqual(M.stepInBoard(state(), 'fav', 'a', 1).boards[0].items.map(i => i.id), ['b', 'a', 'c']);
     const s = state();
-    assert.equal(M.moveInBoard(s, 'fav', 'a', -1), s);
-    assert.equal(M.moveInBoard(s, 'fav', 'c', 1), s);
+    assert.equal(M.stepInBoard(s, 'fav', 'a', -1), s);
+    assert.equal(M.stepInBoard(s, 'fav', 'c', 1), s);
 });

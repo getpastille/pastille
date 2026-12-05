@@ -94,6 +94,9 @@ final class Backend: HostBackend {
         rowThumbnails.removeAllObjects()
     }
 
+    /// An image of the history, unsealed, for a copy dragged out of the palette.
+    func imageData(_ path: String) -> Data? { try? store.readPNG(path: path) }
+
     /// An image of the history, or an image file copied as a file (a capture), read where it lies, as
     /// the preview shows it.
     func thumbnail(_ path: String) -> NSImage? {

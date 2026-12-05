@@ -10,6 +10,8 @@
         "benchmarks/*.mjs",
         "benchmarks/test/*.test.js",
         "linux/extension.js",
+        "linux/prefs.js",
+        "linux/prefs-words.mjs",
         "linux/lib/*.js",
         "linux/ui/*.js",
         "linux/picker/*.js",
@@ -58,6 +60,7 @@
     "sandbox-exec"
   ],
   "ignoreUnresolved": [
-    "../vendor/noble.js"
+    "../vendor/noble.js",
+    "./prefs-words.js"
   ]
 }

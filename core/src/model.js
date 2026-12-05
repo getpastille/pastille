@@ -199,12 +199,10 @@ export function moveBoard(state, id, step) {
     return boards === state.boards ? state : {...state, boards};
 }
 
-/** Moves a copy one place up (-1) or down (1) on its board. */
-export function moveInBoard(state, boardId, itemId, step) {
-    const board = state.boards.find(b => b.id === boardId);
-    if (!board) return state;
-    const items = swapped(board.items, board.items.findIndex(i => i.id === itemId), step);
-    return items === board.items ? state : {...state, boards: state.boards.map(b => b === board ? {...b, items} : b)};
+/** Moves a copy one place up (-1) or down (1) on its board; at that end, nothing changes. */
+export function stepInBoard(state, boardId, itemId, step) {
+    const at = state.boards.find(b => b.id === boardId)?.items.findIndex(i => i.id === itemId) ?? -1;
+    return at < 0 || at + step < 0 ? state : moveInBoard(state, boardId, itemId, at + step);
 }
 
 export function removeBoard(state, id) {
@@ -244,6 +242,20 @@ export function adoptKept(state, newId) {
         return state;
     const pinned = kept.reduce((s, item) => pinToBoard(s, board.id, item, newId()), state);
     return {...pinned, items: pinned.items.map(i => i.starred ? {...i, starred: false} : i)};
+}
+
+/**
+ * A copy of a board dropped at another place in it (dragged there): it then stands at `to`, among
+ * the board's copies. A wrong board, copy or place changes nothing.
+ */
+export function moveInBoard(state, boardId, itemId, to) {
+    const board = state.boards.find(b => b.id === boardId);
+    const from = board ? board.items.findIndex(i => i.id === itemId) : -1;
+    const place = Math.max(0, Math.min(to, (board?.items.length ?? 1) - 1));
+    if (from < 0 || from === place) return state;
+    const items = board.items.filter(i => i.id !== itemId);
+    items.splice(place, 0, board.items[from]);
+    return {...state, boards: state.boards.map(b => b === board ? {...b, items} : b)};
 }
 
 export function unpinFromBoard(state, boardId, itemId) {
