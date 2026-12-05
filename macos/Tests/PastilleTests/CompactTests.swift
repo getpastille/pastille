@@ -12,7 +12,7 @@ import Testing
     let normalTitle = try #require(palette.debugCells.compactMap { $0 as? ItemCell }.first).debugTitleWidth
     #expect(try !host.view().compact)
 
-    var settings = Settings.defaults(lang: "en")
+    var settings = Settings.defaults(lang: "en", channel: .github)
     settings.compact = true
     host.saveSettings(settings)
     spin(0.3)

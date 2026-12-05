@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Mac App Store build (build-app.sh with its App Store option). The App Sandbox, files only where the person
+     picks them (backup, export, excluded apps), and JavaScriptCore's JIT as in Pastille.entitlements.
+     No network entitlement: the sandbox itself keeps every request from leaving. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key><true/>
+  <key>com.apple.security.files.user-selected.read-write</key><true/>
+  <key>com.apple.security.cs.allow-jit</key><true/>
+</dict>
+</plist>

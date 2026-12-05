@@ -9,7 +9,7 @@ import PastilleKit
 final class StatusItem: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let backend: Backend
-    private let updater: Updater?
+    private let updater: Updating?
     /// False when the keychain gave no key: the menu then says the history is not saved.
     private let persists: Bool
     var onOpen: () -> Void = {}
@@ -17,7 +17,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     /// The menu is about to show: the palette, which floats above menus, closes first.
     var onMenu: () -> Void = {}
 
-    init(backend: Backend, updater: Updater?, persists: Bool) {
+    init(backend: Backend, updater: Updating?, persists: Bool) {
         self.backend = backend
         self.updater = updater
         self.persists = persists

@@ -8,11 +8,16 @@
 # --bench: "Pastille Bench" (io.github.perloudo.pastille-bench), the released app (with its updates)
 # but with its own history, its key in a file and its own pasteboard: benchmarks/pastille.sh
 # measures it beside the installed Pastille without touching it or the person's clipboard.
+# --app-store: the Mac App Store build, sandboxed (Pastille-AppStore.entitlements), with no Sparkle
+# compiled in or bundled, macOS 13 or later, and its LaunchAgent inside the app for SMAppService.
+# With --dev it builds a sandboxed Pastille Dev, ad hoc, to try the sandbox beside the installed app.
 set -euo pipefail
 DEV=false
 [[ " $* " == *" --dev "* ]] && DEV=true
 BENCH=false
 [[ " $* " == *" --bench "* ]] && BENCH=true
+APP_STORE=false
+[[ " $* " == *" --app-store "* ]] && APP_STORE=true
 cd "$(dirname "$0")/.."
 ROOT=..
 BUILD=build
@@ -32,17 +37,31 @@ ED_KEY=$(cat scripts/sparkle-public-key.txt)
 SPARKLE=.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 
 scripts/bundle-engine.sh "$PWD/$BUILD/engine.js"
+# The App Store build compiles Sparkle out (-DAPP_STORE) and drops its unused load command, in its
+# own scratch folder so neither build undoes the other's.
+SWIFT=(swift build -c release --product Pastille -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
+SCRATCH=.build
+if $APP_STORE; then
+  SCRATCH=.build-app-store
+  SWIFT+=(--scratch-path "$SCRATCH" -Xswiftc -DAPP_STORE -Xlinker -dead_strip_dylibs)
+fi
 for arch in arm64 x86_64; do
-  swift build -c release --arch "$arch" --product Pastille \
-    -Xlinker -rpath -Xlinker @executable_path/../Frameworks >/dev/null
+  "${SWIFT[@]}" --arch "$arch" >/dev/null
 done
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
-lipo -create .build/arm64-apple-macosx/release/Pastille .build/x86_64-apple-macosx/release/Pastille \
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+lipo -create "$SCRATCH/arm64-apple-macosx/release/Pastille" "$SCRATCH/x86_64-apple-macosx/release/Pastille" \
   -output "$APP/Contents/MacOS/Pastille"
 cp "$BUILD/engine.js" "$APP/Contents/Resources/"
-# The framework's macOS slice is already universal; ditto keeps its symbolic links.
-ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
+if $APP_STORE; then
+  mkdir -p "$APP/Contents/Library/LaunchAgents"
+  sed "s/\$ID/$ID/g" Resources/login-agent.plist > "$APP/Contents/Library/LaunchAgents/$ID.plist"
+  plutil -lint "$APP/Contents/Library/LaunchAgents/$ID.plist" >/dev/null
+else
+  # The framework's macOS slice is already universal; ditto keeps its symbolic links.
+  mkdir -p "$APP/Contents/Frameworks"
+  ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
+fi
 cp Resources/AppIcon.icns Resources/tray.png Resources/tray-check.png "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -57,11 +76,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSMinimumSystemVersion</key><string>$($APP_STORE && echo 13.0 || echo 12.0)</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>MIT License</string>
-$($DEV || printf '  <key>SUFeedURL</key><string>%s</string>\n  <key>SUPublicEDKey</key><string>%s</string>' "$FEED" "$ED_KEY")
+$($DEV || $APP_STORE || printf '  <key>SUFeedURL</key><string>%s</string>\n  <key>SUPublicEDKey</key><string>%s</string>' "$FEED" "$ED_KEY")
   <key>CFBundleURLTypes</key>
   <array><dict>
     <key>CFBundleURLName</key><string>$ID</string>
@@ -76,6 +96,12 @@ PLIST
 # and the runtime's library validation would refuse Sparkle.
 SIGN=(codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}")
 $DEV || SIGN+=(--options runtime)
+if $APP_STORE; then
+  "${SIGN[@]}" --entitlements Pastille-AppStore.entitlements --identifier "$ID" "$APP"
+  scripts/check-app-store-build.sh "$APP" "$ID"
+  echo "$APP ($VERSION, $(lipo -archs "$APP/Contents/MacOS/Pastille"), Mac App Store)"
+  exit 0
+fi
 FW="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
 for part in "$FW/XPCServices/Installer.xpc" "$FW/Autoupdate" "$FW/Updater.app"; do
   "${SIGN[@]}" "$part"

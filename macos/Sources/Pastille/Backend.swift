@@ -45,7 +45,7 @@ final class Backend: HostBackend {
     init(store: Store, clipboard: Clipboard = Clipboard()) throws {
         self.store = store
         self.clipboard = clipboard
-        settings = Settings.restore(store.loadSettings(), lang: Backend.systemLang())
+        settings = Settings.restore(store.loadSettings(), lang: Backend.systemLang(), channel: .current)
         lastChange = clipboard.changeCount
     }
 
@@ -55,7 +55,7 @@ final class Backend: HostBackend {
     /// Fills the fields an older settings file lacks, so it decodes; the palette normalises the rest.
     static func complete(_ json: String) -> String {
         let raw = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
-        let full = Settings.defaults(lang: systemLang()).dictionary.merging(raw) { _, new in new }
+        let full = Settings.defaults(lang: systemLang(), channel: .current).dictionary.merging(raw) { _, new in new }
         return (try? JSONSerialization.data(withJSONObject: full)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
 
@@ -141,7 +141,7 @@ final class Backend: HostBackend {
         case "ocr_file": readImageFile(args["path"] as? String, reply: reply)
         case "target_app": reply(.success(targetApp()))
         case "accessibility_status": reply(.success(Accessibility.trusted))
-        case "open_accessibility_settings": Accessibility.request(); reply(.success(nil))
+        case "open_accessibility_settings": Accessibility.request(channel: .current); reply(.success(nil))
         case "paste": reply(paste(args["clip"], press: true))
         case "copy": reply(paste(args["clip"], press: false))
         case "press_paste": reply(pressPaste())
@@ -276,7 +276,7 @@ final class Backend: HostBackend {
             let data = try JSONSerialization.data(withJSONObject: raw ?? [:])
             let next = try Settings.decode(Backend.complete(String(decoding: data, as: UTF8.self)))
             try store.saveSettings(next.json())
-            try LoginAgent.apply(enabled: next.openAtLogin)
+            try LoginAgent.apply(enabled: next.openAtLogin, channel: .current)
             settings = next
             onSettings(next)
             return .success(next.dictionary)

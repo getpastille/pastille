@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": {"enabled": true, "clientKind": "git", "useIgnoreFile": true},
   "files": {
-    "includes": ["**", "!**/dist", "!linux/build", "!macos/build", "!macos/.build", "!app/src-tauri"]
+    "includes": ["**", "!**/dist", "!linux/build", "!macos/build", "!macos/.build", "!macos/.build-app-store", "!app/src-tauri"]
   },
   "formatter": {"enabled": false},
   "assist": {"enabled": false},

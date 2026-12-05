@@ -20,13 +20,13 @@ final class SettingsKeyWindow: NSWindow {
 
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private let host: PaletteHost
-    private let updater: Updater?
+    private let updater: Updating?
     private var window: NSWindow?
     var onChange: () -> Void = {}
     /// Whether the second copy's shortcut was refused by macOS: another app holds it (TASK-5).
     var pasteSecondTaken: () -> Bool = { false }
 
-    init(host: PaletteHost, updater: Updater? = nil) {
+    init(host: PaletteHost, updater: Updating? = nil) {
         self.host = host
         self.updater = updater
     }
