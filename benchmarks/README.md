@@ -61,8 +61,8 @@ such as a CI runner, as much more time as that work takes it there; a faster mac
 |---|---|---|
 | Search 10,000 copies ≤ 50 ms at p95, typos included | `app/test/performance.test.ts` | 1 to 10 ms |
 | Build the rows on screen of 10,000 copies ≤ 5 ms | `app/test/performance.test.ts` | under 1 ms |
-| Open the palette ≤ 75 ms at p95, warm and cold, 10,000 copies | `macos/Tests/PastilleTests/PaletteBudgetTests.swift` | 6 to 20 ms |
-| Type a key ≤ 50 ms at p95, the first after an opening included | same | 36 to 40 ms at worst |
+| Open the palette ≤ 75 ms at p95, warm and cold, 100 copies that each try an edge case | `macos/Tests/PastilleTests/PaletteBudgetTests.swift` | not yet measured on the M1 |
+| Type a key ≤ 50 ms at p95, the first after an opening included | same | not yet measured on the M1 |
 | No code reaches the network but the update check people agree to | `app/test/no-network.test.ts` | — |
 | Nothing the tests run reaches another machine, on macOS and on GNOME | `macos/scripts/no-network.sb`, `linux/test/run.sh` | — |
 | No dependency sends telemetry, analytics or crash reports, npm or Swift | `app/test/no-telemetry.test.ts` | — |
@@ -70,11 +70,13 @@ such as a CI runner, as much more time as that work takes it there; a faster mac
 | The history of the benchmark's 1,000 copies ≤ 80 KB on disk | `RestBudgetTests.swift`, `linux/test/unit.test.js` | 61 KB on macOS (LZFSE), 47 KB on GNOME (zlib) |
 | A clipboard check at rest ≤ 0.05 % of the CPU (macOS checks every 0.4 s) | `RestBudgetTests.swift` | 0.8 µs a check |
 | At rest, nothing wakes the palette more than once a minute | `linux/test/engine.test.js` | one timer, every 5 minutes |
+| Scroll 10,000 copies, a screenshot every 15: every row in sight drawn, its image decoded ≤ 64 px, ≤ 10 MB added after the first tenth | `macos/Tests/PastilleTests/ScrollBench.swift`, `linux/test/unit.test.js` | GNOME: 56 px, 0.01 MB added |
 
 The numbers of the resource budgets live in [`budgets.json`](budgets.json), read by these tests and by
 `pastille.sh`, which fails when the released app goes over one: memory at rest (22 MB) and after use
 (40 MB), CPU at rest (0.05 %), disk for 1,000 copies with their images (3.5 MB). Those four need the app
 itself running for minutes, so they are checked by hand with `pastille.sh`, not at every change.
+The scroll's two (`rowThumbnailPixels`, `scrollMemoryGrowthMB`) are checked at every change, in tests.
 
 Memory is measured in the app itself, not in a test process (which keeps what the app gives back):
 at rest under 22 MB with 10,000 copies (19 MB on the M1), and a palette let go gives its memory back
