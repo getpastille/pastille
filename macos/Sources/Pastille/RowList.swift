@@ -85,6 +85,7 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
         sent = from..<from + window.count
         pages = []
         if changedShape {
+            keepCellsForReload()
             table.reloadData()
         } else if !window.isEmpty {
             table.reloadData(forRowIndexes: IndexSet(integersIn: from..<from + window.count), columnIndexes: IndexSet(integer: 0))
@@ -230,6 +231,15 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
         }
     }
 
+    /// The rows in sight whose cell is not drawn in them, for tests: a cell given to two rows shows in one only.
+    var debugRowsWithoutTheirCell: [Int] {
+        let visible = table.rows(in: table.visibleRect)
+        return (visible.location..<visible.location + visible.length).filter { index in
+            guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) else { return true }
+            return cell.superview !== table.rowView(atRow: index, makeIfNecessary: false)
+        }
+    }
+
     /// How many rows the list holds built, for the scroll test.
     var debugRowsHeld: Int { rows.count }
 
@@ -241,12 +251,17 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
         (0..<table.numberOfRows).compactMap { table.view(atColumn: 0, row: $0, makeIfNecessary: false) }
     }
 
-    /// Cells of rows the table let go, used again: the table did not reuse its own, and making a
-    /// cell (its fields, layers and constraints) was most of what drawing a list cost.
+    /// Cells used again. Scrolling, the table's own queue gives back the cells of rows gone out of
+    /// sight. A reload gives back none, and making a cell (its fields, layers and constraints) was
+    /// most of what drawing a list cost: the cells in sight are taken just before it, since it asks
+    /// again for every row. Never from a row view the table lets go: it may put that row view back
+    /// with its cell, and a cell taken from it left that row empty (0.7.0).
+    private static let itemCell = NSUserInterfaceItemIdentifier("item")
     private var spareCells: [ItemCell] = []
 
-    func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
-        if let cell = rowView.view(atColumn: 0) as? ItemCell {
+    private func keepCellsForReload() {
+        table.enumerateAvailableRowViews { rowView, _ in
+            guard let cell = rowView.view(atColumn: 0) as? ItemCell else { return }
             cell.removeFromSuperview()
             spareCells.append(cell)
         }
@@ -271,7 +286,9 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
             cell.show(title)
             return cell
         case .item(let item)?:
-            let cell = spareCells.popLast() ?? ItemCell()
+            let cell = spareCells.popLast()
+                ?? tableView.makeView(withIdentifier: RowList.itemCell, owner: nil) as? ItemCell ?? ItemCell()
+            cell.identifier = RowList.itemCell
             cell.show(item, thumbnail: item.imagePath.flatMap(thumbnail), compact: compact)
             return cell
         }

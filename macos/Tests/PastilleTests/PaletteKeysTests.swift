@@ -256,3 +256,27 @@ func baseline(_ view: NSView) -> CGFloat {
     let again = Set(palette.debugCells.map(ObjectIdentifier.init))
     #expect(again.isSubset(of: first), "\(again.subtracting(first).count) new cells of \(again.count)")
 }
+
+@MainActor @Test func everyRowInSightKeepsItsOwnCellAfterScrollingAndTyping() throws {
+    // Cells let go are used again (aListDrawnAgainUsesTheSameCellsNotNewOnes): one given to two rows
+    // left the other row empty, gaps in the history (0.7.0).
+    let (palette, host) = try hiddenPalette(count: 300)
+    palette.debugDisplay()
+    var empty: [String] = []
+    func check(_ what: String) {
+        palette.debugRender()
+        palette.debugDisplay()
+        let rows = palette.debugRowsWithoutTheirCell
+        if !rows.isEmpty { empty.append("\(what): rows \(rows)") }
+    }
+    for (step, y) in [CGFloat(0), 600, 1200, 300, 2000, 0, 900].enumerated() {
+        palette.debugScrollY = y
+        palette.debugDisplay()
+        check("scrolled to \(y)")
+        for index in stride(from: 0, to: 40, by: 3) { palette.debugHover(index); check("hover \(index) at \(y)") }
+        for _ in 0..<12 { _ = palette.debugKey(Press(key: "ArrowDown")); check("down at \(y)") }
+        host.setQuery(step.isMultiple(of: 2) ? "e" : "")
+        check("typed at \(y)")
+    }
+    #expect(empty.isEmpty, "\(empty.prefix(5))")
+}
