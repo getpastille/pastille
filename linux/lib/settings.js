@@ -29,6 +29,7 @@ export function defaults(preferred = GLib.get_language_names()) {
         lang: langFrom(preferred),
         openShortcut: DEFAULT_SHORTCUT,
         shortcutChosen: false,
+        pasteSecondShortcut: '',
         keepDays: 0,
         cleanLinks: true,
         rejoinPdf: true,
@@ -81,6 +82,31 @@ export function accelerator(accel) {
     return `${mods}${name}`;
 }
 
+/** A GSettings accelerator as a comparable string: its modifiers sorted, its key in lower case. */
+function canonical(binding) {
+    const mods = [];
+    const key = binding.replace(/<([^>]+)>/g, (_, m) => {
+        const name = m.toLowerCase();
+        mods.push(name === 'primary' || name === 'ctrl' ? 'control' : name);
+        return '';
+    });
+    return [...new Set(mods)].sort().join('+') + '+' + key.toLowerCase();
+}
+
+/**
+ * Where GNOME already uses `binding` (a GSettings accelerator, "<Control><Shift>b"), among `lookups`:
+ * [{schema, keys: {name: [accelerators]}}], as "schema key"; null when nothing does. What a shortcut
+ * set in the settings would take from the system or another part of the desktop (TASK-5).
+ */
+export function takenBy(binding, lookups) {
+    const wanted = canonical(binding);
+    for (const {schema, keys} of lookups) {
+        for (const [name, bindings] of Object.entries(keys))
+            if (bindings.some(b => b && canonical(b) === wanted)) return `${schema} ${name}`;
+    }
+    return null;
+}
+
 /**
  * Apps whose copies are secrets more often than not, left out from the first launch as on the Mac
  * (protectedApps in macos/Sources/PastilleKit/Settings.swift). Each is named as frontApp names it:
@@ -113,12 +139,15 @@ export function validated(raw, preferred) {
     const excludedApps = bool('defaultAppsAdded') ? ownApps
         : [...ownApps, ...PROTECTED_APPS.filter(a => !seen.has(a.bundle)).map(a => ({...a}))];
     const pausedUntil = Number.isFinite(s.pausedUntil) && s.pausedUntil > 0 ? Math.floor(s.pausedUntil) : 0;
+    // A Ctrl+P never picked was the former default: it moves to Super+V.
+    const openShortcut = isShortcut(s.openShortcut) && (s.openShortcut !== FORMER_SHORTCUT || s.shortcutChosen === true)
+        ? s.openShortcut : base.openShortcut;
     return {
         lang: LANGS.includes(s.lang) ? s.lang : base.lang,
-        // A Ctrl+P never picked was the former default: it moves to Super+V.
-        openShortcut: isShortcut(s.openShortcut) && (s.openShortcut !== FORMER_SHORTCUT || s.shortcutChosen === true)
-            ? s.openShortcut : base.openShortcut,
+        openShortcut,
         shortcutChosen: bool('shortcutChosen'),
+        // Off unless set (TASK-5), and never the opening shortcut's key.
+        pasteSecondShortcut: isShortcut(s.pasteSecondShortcut) && s.pasteSecondShortcut !== openShortcut ? s.pasteSecondShortcut : '',
         keepDays: KEEP_DAYS.includes(s.keepDays) ? s.keepDays : base.keepDays,
         cleanLinks: bool('cleanLinks'),
         rejoinPdf: bool('rejoinPdf'),

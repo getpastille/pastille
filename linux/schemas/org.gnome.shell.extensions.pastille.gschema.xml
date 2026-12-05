@@ -42,5 +42,10 @@
       <default>0</default>
       <summary>How many days copies are kept (0: until deleted; else 1, 7, 30 or 90)</summary>
     </key>
+    <key name="paste-second-shortcut" type="as">
+      <default><![CDATA[[]]]></default>
+      <summary>Pastes the second copy without the palette</summary>
+      <description>Written by Pastille from its own settings (settings.json); empty, the shortcut is off.</description>
+    </key>
   </schema>
 </schemalist>

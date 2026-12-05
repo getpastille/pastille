@@ -93,6 +93,16 @@ final class ItemCell: NSTableCellView {
     private let number = NSTextField(labelWithString: "")
     private let dot = NSView()
 
+    /// For the tests: the pixels of the thumbnail decoded, on its longer side, nil when the row shows
+    /// its kind's symbol instead. Read from the CGImage itself: the rep's `pixelsWide` is scaled by the
+    /// screen's backing factor, so a 48 px thumbnail reads as 96 on a Retina screen.
+    var debugThumbnailPixels: Int? {
+        guard glyph.imageScaling == .scaleProportionallyUpOrDown,
+              let decoded = glyph.image?.representations.first?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        else { return nil }
+        return max(decoded.width, decoded.height)
+    }
+
     init() {
         super.init(frame: .zero)
         wantsLayer = true

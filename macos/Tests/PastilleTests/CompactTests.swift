@@ -8,7 +8,7 @@ import Testing
 @MainActor @Test func compactModeShowsAThirdMoreRowsTheTitleAloneAndAsWide() throws {
     let (palette, host) = try hiddenPalette(count: 300)
     palette.debugDisplay()
-    let normal = palette.debugRowsInSight
+    let normal = palette.debugRowCountInSight
     let normalTitle = try #require(palette.debugCells.compactMap { $0 as? ItemCell }.first).debugTitleWidth
     #expect(try !host.view().compact)
 
@@ -22,7 +22,7 @@ import Testing
     let cells = palette.debugCells.compactMap { $0 as? ItemCell }
     #expect(!cells.isEmpty)
     #expect(cells.allSatisfy { $0.frame.height == Style.compactRowHeight && !$0.debugShowsDetail })
-    #expect(palette.debugRowsInSight * 10 >= normal * 13, "\(palette.debugRowsInSight) rows in sight, \(normal) before")
+    #expect(palette.debugRowCountInSight * 10 >= normal * 13, "\(palette.debugRowCountInSight) rows in sight, \(normal) before")
     #expect(try #require(cells.first).debugTitleWidth >= normalTitle - 1, "the title is not cut shorter")
 
     settings.compact = false
