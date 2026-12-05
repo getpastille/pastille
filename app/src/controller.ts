@@ -7,12 +7,13 @@ import {boardFolder} from '@pastille/core/boardfolder';
 import {shiftPeriod} from '@pastille/core/query';
 import {prepareSearch} from '@pastille/core/search';
 import {needsWarning} from '@pastille/core/shield';
+import {looksSecret} from '@pastille/core/secrets';
 
 import {flatten, historySections, itemsOf, plainSection, type Entry, type Section} from './entries';
 import {TIPS, plural, words, type Words} from './i18n';
 import type {Command, Overlay} from './keys';
 import {MOD} from './platform';
-import {PasteQueue, queueLabel} from './queue';
+import {END_SHOWN_MS, PasteQueue, queueLabel} from './queue';
 import {NO_MARKS, extend, keepShown, queueOrder, selectAll, toggle, type Marks} from './selection';
 import {allowApp, excludeApp, isPaused, normalizeSettings, pauseEnd, type Pause} from './settings';
 import {remember} from './recent';
@@ -106,6 +107,9 @@ export class Palette {
     /** The paste a risk card holds back until the person confirms it. */
     private heldPaste: (() => Promise<void>) | null = null;
     private pauseTimer = 0;
+    private saidTimer = 0;
+    /** The copy the shortcut opened the palette on, to have the focus once it opens (TASK-5). */
+    private openOn: string | null = null;
     /** The app the copies pasted one by one were checked against when the queue started. */
     private queueTarget: string | undefined;
     /** When the palette was last used; null before its first use since Pastille started. */
@@ -247,6 +251,7 @@ export class Palette {
         this.reset();
         Object.assign(this.v, {tab: 'history', query: ''});
         this.checkLock();
+        this.focusOpenOn();
         this.v.tip += 1;
         this.redraw();
         this.prepareSearch();
@@ -258,6 +263,43 @@ export class Palette {
             if (ms > SLOW_OPEN_MS)
                 invoke('report_open', {ms}).catch(e => console.error('pastille: report', e));
         });
+    }
+
+    /**
+     * The global shortcut (TASK-5): the history's second copy, pasted without the palette. A copy that
+     * asks to be seen first is not pasted: the palette opens on it, and ↵ pastes it, with the card that
+     * holds it if any. So does a hidden one (a secret), one a terminal would run, a locked palette, and
+     * a paste the system does not allow yet.
+     */
+    async pasteSecond(): Promise<void> {
+        const item = this.store.state.items[1];
+        if (!item) return;
+        const hidden = this.settings.hideSecrets && looksSecret(item.text);
+        if (!this.v.locked && !hidden && await invoke<boolean>('accessibility_status')) {
+            const target = await this.target();
+            if (!needsWarning(item, target).length) {
+                try {
+                    await this.store.paste(item, this.pasteOptions(false, target, item));
+                    this.pastedTick();
+                } catch (e) {
+                    console.error('pastille: second copy not pasted', e);
+                }
+                return;
+            }
+        }
+        this.openOn = item.id;
+        await invoke('show_window');
+    }
+
+    /** Opened by the shortcut on a copy to see first: that copy has the focus. */
+    private focusOpenOn(): void {
+        if (!this.openOn || this.v.locked) return;
+        Object.assign(this.v, {tab: 'history', query: ''});
+        this.refresh();
+        const index = this.entries.findIndex(e => itemsOf(e).some(i => i.id === this.openOn));
+        if (index >= 0) this.v.focus = index;
+        this.openOn = null;
+        this.redraw();
     }
 
     showSearch(q: string): void {
@@ -626,16 +668,38 @@ export class Palette {
         if (item) await this.copy([item], this.v.pendingOriginal);
     }
 
+    /**
+     * ⌘C: the copy on the clipboard without pasting it; several go as one block, one per line, in the
+     * order of the block paste. The native palette closes on a copy: how many were copied is also said
+     * beside the menu bar icon for a moment, unless copies pasted one by one are counted there.
+     */
     async copy(items = this.targets(), original = false): Promise<void> {
         const item = items[0];
         if (!item) return;
         this.rememberSearch();
         try {
-            await this.store.copy(item, this.pasteOptions(original, undefined, item));
-            this.flash(this.w('flash.copied'));
+            if (items.length === 1) {
+                await this.store.copy(item, this.pasteOptions(original, undefined, item));
+                this.flash(this.w('flash.copied'));
+                return;
+            }
+            const n = await this.store.copyJoined(items, '\n', this.pasteOptions(original));
+            this.v.marks = NO_MARKS;
+            const said = this.w('flash.copiedMany', {n});
+            this.flash(said);
+            if (!this.queue.active) this.sayInMenuBar(said);
         } catch (e) {
             this.flash(this.w('flash.pasteFailed', {error: String(e)}));
         }
+    }
+
+    /** A few words beside the menu bar icon, as the end of a paste queue is said, gone after a moment. */
+    private sayInMenuBar(text: string): void {
+        const tray = (queue: string | null) =>
+            invoke('tray_state', {queue}).catch(e => console.error('pastille: tray state', e));
+        clearTimeout(this.saidTimer);
+        tray(text);
+        this.saidTimer = window.setTimeout(() => { if (!this.queue.active) tray(null); }, END_SHOWN_MS);
     }
 
     /** Several copies, in the order shown, pasted as one block. */
