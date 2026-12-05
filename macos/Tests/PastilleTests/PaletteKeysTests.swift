@@ -267,7 +267,7 @@ func baseline(_ view: NSView) -> CGFloat {
     func check(_ what: String) {
         palette.debugRender()
         palette.debugDisplay()
-        let rows = palette.debugRowsWithoutTheirCell
+        let rows = palette.debugEmptyRowsInSight
         if !rows.isEmpty { empty.append("\(what): rows \(rows)") }
     }
     for (step, y) in [CGFloat(0), 600, 1200, 300, 2000, 0, 900].enumerated() {

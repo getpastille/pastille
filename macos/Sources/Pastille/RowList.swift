@@ -76,20 +76,26 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
 
     /// The rows the palette needs drawn: a window of them, from `from`, in a list of `count` rows.
     func show(_ window: [ViewRow], from: Int, count: Int, sections: [Int], focusRow: Int, compact: Bool = false) {
-        let changedShape = count != rowCount || Set(sections) != sectionRows || compact != self.compact
+        let changedHeights = Set(sections) != sectionRows || compact != self.compact
+        let changedShape = count != rowCount || changedHeights
             || window.enumerated().contains { offset, next in rows[from + offset].map { !sameShape($0, next) } ?? true }
+        let built = builtRows()
         rowCount = count
         sectionRows = Set(sections)
         self.compact = compact
         rows = Dictionary(uniqueKeysWithValues: window.enumerated().map { (from + $0.offset, $0.element) })
         sent = from..<from + window.count
         pages = []
+        var redrawn = IndexSet(integersIn: from..<from + window.count)
         if changedShape {
-            keepCellsForReload()
-            table.reloadData()
-        } else if !window.isEmpty {
-            table.reloadData(forRowIndexes: IndexSet(integersIn: from..<from + window.count), columnIndexes: IndexSet(integer: 0))
+            // Not reloadData(): it makes every cell again. The rows built are drawn again in place,
+            // each in its own cell (see `tableView(_:viewFor:row:)`).
+            table.noteNumberOfRowsChanged()
+            if changedHeights { table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<count)) }
+            redrawn.formUnion(built)
         }
+        redrawn = redrawn.filteredIndexSet { $0 < count }
+        if !redrawn.isEmpty { table.reloadData(forRowIndexes: redrawn, columnIndexes: IndexSet(integer: 0)) }
         if followsFocus, focusRow >= 0, focusRow < rowCount { table.scrollRowToVisible(focusRow) }
     }
 
@@ -231,12 +237,12 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
         }
     }
 
-    /// The rows in sight whose cell is not drawn in them, for tests: a cell given to two rows shows in one only.
-    var debugRowsWithoutTheirCell: [Int] {
+    /// The rows in sight drawn empty, for tests: without a cell, or with one another row took.
+    var debugEmptyRowsInSight: [String] {
         let visible = table.rows(in: table.visibleRect)
-        return (visible.location..<visible.location + visible.length).filter { index in
-            guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) else { return true }
-            return cell.superview !== table.rowView(atRow: index, makeIfNecessary: false)
+        return (visible.location..<visible.location + visible.length).compactMap { index in
+            guard let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) else { return "\(index) without a cell" }
+            return cell.superview === table.rowView(atRow: index, makeIfNecessary: false) ? nil : "\(index) with a cell taken"
         }
     }
 
@@ -251,21 +257,14 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
         (0..<table.numberOfRows).compactMap { table.view(atColumn: 0, row: $0, makeIfNecessary: false) }
     }
 
-    /// Cells used again. Scrolling, the table's own queue gives back the cells of rows gone out of
-    /// sight. A reload gives back none, and making a cell (its fields, layers and constraints) was
-    /// most of what drawing a list cost: the cells in sight are taken just before it, since it asks
-    /// again for every row. Never from a row view the table lets go: it may put that row view back
-    /// with its cell, and a cell taken from it left that row empty (0.7.0).
-    private static let itemCell = NSUserInterfaceItemIdentifier("item")
-    private var spareCells: [ItemCell] = []
-
-    private func keepCellsForReload() {
-        table.enumerateAvailableRowViews { rowView, _ in
-            guard let cell = rowView.view(atColumn: 0) as? ItemCell else { return }
-            cell.removeFromSuperview()
-            spareCells.append(cell)
-        }
+    /// The rows the table holds a view for, in sight or kept ready around it.
+    private func builtRows() -> IndexSet {
+        var built = IndexSet()
+        table.enumerateAvailableRowViews { _, row in built.insert(row) }
+        return built
     }
+
+    private static let itemCell = NSUserInterfaceItemIdentifier("item")
 
     func numberOfRows(in tableView: NSTableView) -> Int { rowCount }
 
@@ -286,7 +285,11 @@ final class RowList: NSScrollView, NSTableViewDataSource, NSTableViewDelegate, N
             cell.show(title)
             return cell
         case .item(let item)?:
-            let cell = spareCells.popLast()
+            // Making a cell (its fields, layers and constraints) was most of what drawing a list cost
+            // (8de3bc0): a row drawn again keeps its own, a row scrolled into sight takes one the
+            // table let go. Never a cell taken from a row view: AppKit may put that row view back
+            // with it, and the row was drawn empty (0.7.0).
+            let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? ItemCell
                 ?? tableView.makeView(withIdentifier: RowList.itemCell, owner: nil) as? ItemCell ?? ItemCell()
             cell.identifier = RowList.itemCell
             cell.show(item, thumbnail: item.imagePath.flatMap(thumbnail), compact: compact)

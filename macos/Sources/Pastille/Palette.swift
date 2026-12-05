@@ -84,7 +84,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     var debugRowsInSight: [(complete: Bool, thumbnailPixels: Int?)] { list.debugRowsInSight }
     var debugListHeight: CGFloat { list.debugContentHeight }
     var debugRowsHeld: Int { list.debugRowsHeld }
-    var debugRowsWithoutTheirCell: [Int] { list.debugRowsWithoutTheirCell }
+    var debugEmptyRowsInSight: [String] { list.debugEmptyRowsInSight }
     var debugIdsInSight: [String] { list.debugIdsInSight }
     /// The panel itself, for the focus and screen tests.
     var debugPanel: NSPanel { panel }
