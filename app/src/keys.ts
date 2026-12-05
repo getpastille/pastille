@@ -149,6 +149,8 @@ function plain(key: string, mod: boolean, p: Press, c: Context): Command | null 
     if (key === 'Enter') return {kind: 'paste', original: p.alt};
     if (key === 'Tab') return {kind: 'tab', step: p.shift ? -1 : 1};
     if (key === 'Delete') return {kind: 'delete'};
-    if (key === 'Backspace' && (c.hasMarks || c.queryEmpty)) return {kind: 'delete'};
+    // ⌫ alone erases text; it deletes copies only once they are selected. With the search just
+    // emptied, one ⌫ too many took the focused copy: ⌘⌫ deletes it.
+    if (key === 'Backspace' && c.hasMarks) return {kind: 'delete'};
     return null;
 }

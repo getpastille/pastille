@@ -34,7 +34,7 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
     backend.waiting = [copy("a", ago: 20), copy("b", ago: 10)]
     let host = try startedHost(backend)
     settle()
-    #expect(host.key(Press(key: "Backspace")))
+    #expect(host.key(Press(key: "Backspace", meta: true)))
     backend.waiting = [copy("c")]
     host.emit("clips")
     settle()
@@ -72,7 +72,7 @@ func lastPasted(_ backend: FakeBackend) -> [String: Any]? {
     settle()
     #expect(host.key(Press(key: "t", meta: true)))
     host.setTab("boards")
-    #expect(host.key(Press(key: "Backspace")))
+    #expect(host.key(Press(key: "Backspace", meta: true)))
     #expect(items(try host.view()).isEmpty)
     #expect(host.key(Press(key: "z", meta: true)))
     let view = try host.view()

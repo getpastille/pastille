@@ -174,14 +174,15 @@ func hiddenPalette(count: Int) throws -> (Palette, PaletteHost) {
     #expect(p.debugPeeked != image)
 }
 
-/// ⌫ held down to clear the search: its repeats delete no copy; a new press deletes one.
-@MainActor @Test func aHeldBackspaceDeletesNoCopy() throws {
+/// ⌫ to clear the search, held or pressed once too often: no copy goes; ⌘⌫ deletes one.
+@MainActor @Test func backspaceAloneDeletesNoCopy() throws {
     let (_, host) = try hiddenPalette(count: 5)
     let count = { try host.view().rows.filter { if case .item = $0 { return true } else { return false } }.count }
     let before = try count()
-    for _ in 0..<10 { #expect(host.key(Press(key: "Backspace", isRepeat: true))) }
+    for _ in 0..<10 { host.key(Press(key: "Backspace", isRepeat: true)) }
+    host.key(Press(key: "Backspace"))
     #expect(try count() == before)
-    #expect(host.key(Press(key: "Backspace")))
+    #expect(host.key(Press(key: "Backspace", meta: true)))
     #expect(try count() == before - 1)
 }
 

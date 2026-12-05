@@ -98,7 +98,7 @@ const status = () => JSON.parse(host.view()).status;
 
 async function undoAndRedo() {
     await copy({kind: 'text', text: 'doomed', hash: 'h-doomed', copiedAt: Date.now()});
-    host.key(press('Backspace'), where);
+    host.key(press('Backspace', {meta: true}), where);
     await copy({kind: 'text', text: 'since', hash: 'h-since', copiedAt: Date.now()});
     host.key(press('z', {meta: true}), where);
     check('Ctrl+Z brings back a deleted copy and keeps the copy made since', titles() === 'since,doomed,Invoice 42,other', titles());
@@ -116,7 +116,7 @@ async function undoAndRedo() {
 
     host.key(press('t', {meta: true}), where);
     host.setTab('boards');
-    host.key(press('Backspace'), where);
+    host.key(press('Backspace', {meta: true}), where);
     host.key(press('z', {meta: true}), where);
     check('Ctrl+Z puts back a copy taken off Favorites', titles() === 'since' && status() === 'Undone: remove 1 copy from Favorites',
         `${titles()} ${status()}`);

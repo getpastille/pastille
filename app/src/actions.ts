@@ -124,7 +124,7 @@ const DECLARED: readonly Declared[] = [
     {on: 'copies', id: 'openSource', count: 'one', fits: c => Boolean(c.source?.url || c.app?.bundle),
         label: w => w('action.openSource'), keys: `${MOD}O`, run: (p, [c]) => p.openSource(c)},
     {on: 'copies', id: 'delete', count: 'some',
-        label: w => w('action.delete'), keys: '⌫', run: (p, cs) => p.remove(cs)},
+        label: w => w('action.delete'), keys: `${MOD}⌫`, run: (p, cs) => p.remove(cs)},
     {on: 'palette', id: 'undo', when: s => s.undo !== null,
         label: (w, s) => w('action.undo', {what: s.undo ?? ''}), keys: `${MOD}Z`, run: p => p.undo()},
     {on: 'palette', id: 'redo', when: s => s.redo !== null,
