@@ -14,6 +14,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {frontApp, openApp, openUri} from './lib/apps.js';
+import {pick} from './lib/picker.js';
 import {Backend} from './lib/backend.js';
 import {Clipboard} from './lib/clipboard.js';
 import {Bus} from './lib/dbus.js';
@@ -115,6 +116,7 @@ export default class PastilleExtension extends Extension {
                 openUri,
                 openApp,
                 applyShortcut: accel => this._applyShortcut(accel),
+                pick: (purpose, name) => pick(purpose, this._backend.settings.lang, ['gjs', '-m', `${this.path}/picker/pick.js`], name),
                 mirrorSettings: settings => this._mirrorPrefs(settings),
                 // The history is loaded: the images of the first opening can be made ready.
                 ready: () => this._schedulePreload(),

@@ -42,6 +42,7 @@ export function defaults(preferred = GLib.get_language_names()) {
         tips: true,
         tipsSeen: [],
         compact: false,
+        rankByUse: false,
     };
 }
 
@@ -160,6 +161,7 @@ export function validated(raw, preferred) {
         tips: bool('tips'),
         tipsSeen: Array.isArray(s.tipsSeen) ? [...new Set(s.tipsSeen.filter(t => typeof t === 'string'))] : [],
         compact: bool('compact'),
+        rankByUse: bool('rankByUse'),
     };
 }
 

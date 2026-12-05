@@ -40,6 +40,8 @@ export interface Settings {
     pausedUntil: number;
     /** Minutes without using the palette after which opening it asks who is there; 0 never asks. */
     lockAfterMinutes: number;
+    /** List the history by number of pastes instead of by day (off by default). */
+    rankByUse: boolean;
     /** The status line gives a tip when one applies (tips.ts). */
     tips: boolean;
     /** The tips already given, each given once. */
