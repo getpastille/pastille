@@ -61,8 +61,8 @@ such as a CI runner, as much more time as that work takes it there; a faster mac
 |---|---|---|
 | Search 10,000 copies ≤ 50 ms at p95, typos included | `app/test/performance.test.ts` | 1 to 10 ms |
 | Build the rows on screen of 10,000 copies ≤ 5 ms | `app/test/performance.test.ts` | under 1 ms |
-| Open the palette ≤ 75 ms at p95, warm and cold, 10,000 copies | `macos/Tests/PastilleTests/PaletteBudgetTests.swift` | 6 to 20 ms |
-| Type a key ≤ 50 ms at p95, the first after an opening included | same | 36 to 40 ms at worst |
+| Open the palette ≤ 75 ms at p95, warm and cold, 100 copies that each try an edge case | `macos/Tests/PastilleTests/PaletteBudgetTests.swift` | not yet measured on the M1 |
+| Type a key ≤ 50 ms at p95, the first after an opening included | same | not yet measured on the M1 |
 | No code reaches the network but the update check people agree to | `app/test/no-network.test.ts` | — |
 | Nothing the tests run reaches another machine, on macOS and on GNOME | `macos/scripts/no-network.sb`, `linux/test/run.sh` | — |
 | No dependency sends telemetry, analytics or crash reports, npm or Swift | `app/test/no-telemetry.test.ts` | — |
