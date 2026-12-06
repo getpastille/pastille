@@ -21,7 +21,10 @@ func realisticHistory(in dir: URL, count: Int = 300, image: Data? = nil) throws 
     try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
     let png = try image ?? Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("PastilleKitTests/Fixtures/ocr-text.png"))
-    let now = Date().timeIntervalSince1970 * 1000
+    // The newest copy is from yesterday noon, not from now: run just after midnight, the first rows
+    // would otherwise split into two days, and the section header between them changes the rows in sight.
+    let noonYesterday = Calendar.current.date(byAdding: .hour, value: -12, to: Calendar.current.startOfDay(for: Date()))!
+    let now = noonYesterday.timeIntervalSince1970 * 1000
     var items: [[String: Any]] = []
     for i in 0..<count {
         let app = ["name": "Mail", "bundle": "com.apple.mail"]
