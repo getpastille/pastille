@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Draws the README's pictures from the real native palette, in memory (never on screen), then frames
 # them on a soft background and turns the steps into GIFs: docs/media/*-light|dark.{png,gif}.
-# The demo also comes out as a 4K GIF (3840 × 2160) in docs/media/4k, kept out of git for its size.
+# The demo also comes out as a 4K GIF (3840 × 2160) in docs/media/4k, kept out of git for its size, with
+# the raw palettes at 4x in docs/media/4k/palette.
 # Needs ImageMagick and gifski (brew install imagemagick gifski).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -57,7 +58,14 @@ for theme in light dark; do
     loop "$theme" demo-4k history:00:14 search:01:3 search:02:3 search:03:16 favorite:01:14 favorite:02:12 favorite:03:16
     # ⌘T pins a reply, Tab opens the boards, the arrows walk through them.
     loop "$theme" boards favorite:00:8 favorite:01:10 favorite:02:12 favorite:03:12 favorite:04:8 favorite:05:14
+    # Typing l, ly, lyo: the list narrows at each key, a board's copy first.
+    loop "$theme" search search:00:10 search:01:3 search:02:3 search:03:20
+    # An invoice screenshot found by the words inside it, then shown with ⌘Y.
+    loop "$theme" ocr ocr:00:8 ocr:01:3 ocr:02:3 ocr:03:10 ocr:04:12 ocr:05:22
     # The keyboard alone: arrows down, ⌘K for the actions, Escape, arrow up.
     loop "$theme" keys keys:00:8 keys:01:5 keys:02:5 keys:03:8 keys:04:16 keys:05:6 keys:06:12
 done
+# The raw palettes at 4x, for the website's Open Graph image and App Store screenshots.
+mkdir -p "$out4k/palette"
+cp "$frames"/*.png "$out4k/palette/"
 ls -lh "$out" "$out4k"

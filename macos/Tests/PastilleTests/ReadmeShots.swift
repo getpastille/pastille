@@ -9,8 +9,34 @@ import Testing
 
 private let shotsDir = ProcessInfo.processInfo.environment["PASTILLE_SHOTS_DIR"] ?? ""
 
-/// A history that looks like a working day: code, a link, a colour, an address, a masked key.
-private func demoHistory(in dir: URL) throws {
+/// The invoice in the demo history: a screenshot whose text only the OCR can find.
+private let invoiceLines = ["Studio Nord", "Invoice 2026-118", "Design review, December", "Total 1,240.00 EUR"]
+
+/// An invoice drawn as a screenshot would be: dark text on white, 1200 × 680 pixels.
+private func invoicePNG() throws -> Data {
+    let size = NSSize(width: 1200, height: 680)
+    guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ), let context = NSGraphicsContext(bitmapImageRep: rep) else { throw ShotError.noImage }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    NSColor.white.setFill()
+    NSRect(origin: .zero, size: size).fill()
+    for (index, line) in invoiceLines.enumerated() {
+        let font = NSFont.systemFont(ofSize: index == 1 ? 72 : 48, weight: index == 1 ? .bold : .regular)
+        line.draw(at: NSPoint(x: 80, y: size.height - 140 - CGFloat(index) * 120),
+                  withAttributes: [.font: font, .foregroundColor: NSColor.black])
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    guard let png = rep.representation(using: .png, properties: [:]) else { throw ShotError.noImage }
+    return png
+}
+
+/// A history that looks like a working day: code, a link, a colour, an address, a masked key, and an
+/// invoice screenshot from three days ago, its text read by the app's own OCR.
+private func demoHistory(in dir: URL, invoice: (path: String, png: Data)) throws {
     let images = dir.appendingPathComponent("images")
     try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
     let now = Date().timeIntervalSince1970 * 1000
@@ -36,6 +62,8 @@ private func demoHistory(in dir: URL) throws {
         copy("reduce", "code", "const total = items.reduce((sum, item) => sum + item.price, 0);", ago: 25, app: xcode),
         copy("meeting", "text", "Design review moved to Thursday 10:00, room Alto.", ago: 60, app: notes),
         copy("train", "text", "Train to Lyon, Friday 18:04, coach 7, seat 42", ago: 140, app: mail),
+        copy("invoice", "image", "", ago: 4_300, app: ("Preview", "com.apple.Preview"),
+             extra: ["imagePath": invoice.path, "ocrText": OCR.text(png: invoice.png)]),
     ]
     let favorites: [[String: Any]] = [
         ["id": "f-address", "kind": "text", "text": "12 rue des Lilas, 69003 Lyon", "hash": "f-address", "createdAt": now - 9e8],
@@ -71,8 +99,11 @@ private enum ShotError: Error { case noView, noImage }
 @MainActor private func demoPalette(_ appearance: NSAppearance.Name) throws -> (Palette, PaletteHost) {
     _ = NSApplication.shared
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pastille-shots-\(UUID().uuidString)")
-    try demoHistory(in: dir)
-    let backend = try Backend(store: Store(dir: dir, key: nil))
+    let store = try Store(dir: dir, key: nil)
+    let png = try invoicePNG()
+    let path = try store.savePNG(hash: "invoice", png: png)
+    try demoHistory(in: dir, invoice: (path, png))
+    let backend = try Backend(store: store)
     let host = try PaletteHost(script: paletteScript(), backend: backend)
     backend.host = host
     host.start()
@@ -107,6 +138,12 @@ func drawTheReadmePictures() throws {
         try scene("actions", suffix, palette, steps: [{ key(Press(key: "k", meta: true)) }])
         key(Press(key: "Escape"))
         try scene("filter", suffix, palette, steps: [{ host.setQuery("app:terminal") }])
+        host.setQuery("")
+        try scene("ocr", suffix, palette, steps: [
+            {}, { host.setQuery("i") }, { host.setQuery("inv") }, { host.setQuery("invoice") },
+            { host.setQuery("invoice total") }, { key(Press(key: "y", meta: true)) },
+        ])
+        key(Press(key: "Escape"))
         host.setQuery("")
         try scene("keys", suffix, palette, steps: [
             {},
