@@ -122,13 +122,13 @@ public final class Clipboard {
         return s
     }
 
-    /// The copy the pasteboard holds: files, else text, else an image saved by `saveImage`.
     /// A text over `maxText` with no files: refused, rather than lost or read as the image some apps add.
     public func holdsTooLongText(_ s: Snapshot) -> Bool {
         guard s.files.isEmpty, let text = board.string(forType: .string) else { return false }
         return text.utf8.count > maxText
     }
 
+    /// The copy the pasteboard holds: files, else text, else an image saved by `saveImage`.
     public func read(_ s: Snapshot, saveImage: (_ hash: String, _ png: Data) -> String?) -> Clip? {
         var clip = filesClip(s.files)
             ?? board.string(forType: .string).flatMap(textClip).map { c in
