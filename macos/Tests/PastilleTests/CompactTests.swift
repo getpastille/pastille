@@ -32,3 +32,16 @@ import Testing
     palette.debugDisplay()
     #expect(palette.debugCells.compactMap { $0 as? ItemCell }.allSatisfy { $0.frame.height == Style.rowHeight })
 }
+
+/// A search sets the title in bold where it found the words: the title must stay on one line, cut at
+/// its end, rather than wrap into a row one line high and lose its first line.
+@MainActor @Test func aTitleWithFoundWordsInBoldStaysOnOneLine() throws {
+    let (palette, host) = try hiddenPalette(count: 20)
+    host.setQuery("historique")
+    spin(0.3)
+    palette.debugRender()
+    palette.debugDisplay()
+    let cells = palette.debugCells.compactMap { $0 as? ItemCell }
+    #expect(!cells.isEmpty)
+    #expect(cells.allSatisfy { $0.debugTitleLines == 1 }, "\(cells.map(\.debugTitleLines))")
+}
