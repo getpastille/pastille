@@ -47,9 +47,7 @@ loop() {
 }
 
 for theme in light dark; do
-    for still in actions filter; do
-        readme "$theme" "$frames/$still-$theme-00.png" "$out/$still-$theme.png"
-    done
+    readme "$theme" "$frames/filter-$theme-00.png" "$out/filter-$theme.png"
     readme "$theme" "$frames/search-$theme-03.png" "$out/search-$theme.png"
     # Each loop is a list of steps, scene:index:hold. A step is framed once per size, then held for its
     # number of frames (8 per second).

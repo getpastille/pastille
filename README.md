@@ -75,6 +75,17 @@ or the error a trace ends with; otherwise it shows its first words. <kbd>⌘</kb
 names it yourself. Pastille also remembers where you copied from, the web
 page or the window, and <kbd>⌘</kbd><kbd>O</kbd> takes you back there.
 
+Screenshots are searchable too. The text inside an image is read on your Mac (Apple Vision; Tesseract
+on GNOME), so `invoice total` finds the invoice you captured three days ago, and <kbd>⌘</kbd><kbd>Y</kbd>
+shows it in full.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/ocr-dark.gif">
+    <img src="docs/media/ocr-light.gif" width="440" alt="Typing invoice total finds a screenshot of an invoice by the words inside it, then ⌘Y shows the picture">
+  </picture>
+</p>
+
 ## Paste it clean
 
 What you paste is what you meant to copy.
@@ -114,8 +125,8 @@ by number of pastes* puts the copies you paste most on top (the history stays by
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/search-dark.png">
-    <img src="docs/media/search-light.png" width="440" alt="Typing lyo: the favorite address in Lyon comes first, then a train ticket to Lyon from the history">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/boards-dark.gif">
+    <img src="docs/media/boards-light.gif" width="440" alt="⌘T pins a reply to Favorites, Tab opens the Boards tab, and the arrows walk through the address, the email and the signature kept there">
   </picture>
 </p>
 
@@ -233,9 +244,11 @@ macOS 12 or later), open it and drag Pastille to Applications.
 It lives in the menu bar, as a small badge: a clip holding a round pastille.
 
 > [!IMPORTANT]
-> The build is not notarised, so the first time macOS refuses to open it. Open System Settings →
-> Privacy & Security and click **Open Anyway**, or run
+> The build is not notarised by Apple yet; that is coming soon. Until then, the first time macOS
+> refuses to open it. Open System Settings → Privacy & Security and click **Open Anyway**, or run
 > `xattr -dr com.apple.quarantine /Applications/Pastille.app`.
+
+A Homebrew cask and the Mac App Store version are coming too.
 
 Pastille pastes by pressing <kbd>⌘</kbd><kbd>V</kbd> in the app you were using, which needs the
 Accessibility permission: on the first paste it explains why and opens the right setting. Every
@@ -308,8 +321,8 @@ with an example. The status line also gives a tip when one fits what you are doi
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/actions-dark.png">
-    <img src="docs/media/actions-light.png" width="440" alt="⌘K: the list of actions, each with its shortcut">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/keys-dark.gif">
+    <img src="docs/media/keys-light.gif" width="440" alt="The keyboard alone: the arrows move through the history, ⌘K opens the list of actions with their keys, Escape closes it">
   </picture>
 </p>
 
