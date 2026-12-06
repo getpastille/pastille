@@ -65,6 +65,20 @@ test('addItem: les éléments marqués favoris survivent à la troncature', () =
     assert.deepEqual(s.items.map(i => i.id).sort(), ['keep', 'x']);
 });
 
+test('a new copy forgets at most one older copy, even in a history far above the cap', () => {
+    const imported = {...M.emptyState(), items: ['e', 'd', 'c', 'b', 'a'].map(id => item(id))};
+    const s = M.addItem(imported, item('new'), 2);
+    assert.deepEqual(s.items.map(i => i.id), ['new', 'e', 'd', 'c', 'b']);
+});
+
+test('the history keeps the last 10,000 copies', () => {
+    // As many as the other clipboard managers are given in the benchmark (benchmarks/README.md).
+    let s = M.emptyState();
+    for (let n = 0; n < 10_001; n++) s = M.addItem(s, item(`c${n}`));
+    assert.equal(s.items.length, 10_000);
+    assert.equal(s.items.at(-1).id, 'c1', 'the oldest copy is the one forgotten');
+});
+
 test('boards: créer, épingler (copie), retirer, supprimer', () => {
     let s = M.emptyState();
     assert.equal(s.boards.length, 1, 'un tableau par défaut');
@@ -174,12 +188,3 @@ test('adoptKept: kept copies become favourites, once, and the history row is no 
     assert.equal(M.adoptKept(next, () => 'x'), next, 'nothing left to adopt: the same state');
 });
 
-test('the history keeps the last 1,000 copies by default', () => {
-    // As many as the other clipboard managers are given in the benchmark: the comparison is fair,
-    // and a search finds copies from further back.
-    assert.equal(M.HISTORY_SIZE, 1000);
-    let s = M.emptyState();
-    for (let i = 0; i < 1001; i++) s = M.addItem(s, item(`c${i}`));
-    assert.equal(s.items.length, 1000);
-    assert.equal(s.items.at(-1).hash, 'c1', 'the oldest copy is the one forgotten');
-});
