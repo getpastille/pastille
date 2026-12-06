@@ -234,14 +234,14 @@ export class Palette {
         return until.toLocaleString(this.settings.lang, sameDay ? {hour: '2-digit', minute: '2-digit'} : {weekday: 'long', hour: '2-digit', minute: '2-digit'});
     }
 
-    // ── Events from the Rust side ───────────────────────────────────────────
-
     /** ⌘N on a board: the keyboard goes to its new snippet field (a saved search has none). */
     askNewSnippet(): void {
         if (this.v.tab !== 'boards' || typeof this.store.activeBoard.query === 'string') return;
         this.v.snippetAsked += 1;
         this.redraw();
     }
+
+    // ── Events from the Rust side ───────────────────────────────────────────
 
     countIgnored(reason: IgnoredReason): void {
         const {ignored} = this.v;
