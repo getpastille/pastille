@@ -100,6 +100,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     var debugPeeked: String? { peeked }
     func debugKey(_ press: Press) -> Bool { send(press) }
     var debugSnippetHasKeys: Bool { boardBar.isTyping(in: panel) }
+    var debugBackend: Backend { backend }
     func debugEdit(_ event: NSEvent) -> Bool { edit(event) }
     /// The search field holding `text`, with the keyboard in it, as after typing.
     func debugType(_ text: String) -> NSText? {

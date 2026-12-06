@@ -59,3 +59,19 @@ import Testing
     palette.debugRender()
     #expect(palette.debugSnippetHasKeys)
 }
+
+/// A palette made again (the closed one goes after a moment) does not answer a ⌘N made in the one before:
+/// the keyboard stays in the search.
+@MainActor @Test func aPaletteMadeAgainLeavesTheSnippetFieldAlone() throws {
+    let (palette, host) = try hiddenPalette(count: 5)
+    host.setTab("boards")
+    palette.debugRender()
+    #expect(host.key(Press(key: "n", meta: true)))
+    spin(0.2)
+    palette.debugRender()
+    #expect(palette.debugSnippetHasKeys)
+    let again = Palette(host: host, backend: palette.debugBackend)
+    again.debugRender()
+    again.debugRender()
+    #expect(!again.debugSnippetHasKeys)
+}
