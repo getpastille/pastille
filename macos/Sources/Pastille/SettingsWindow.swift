@@ -39,10 +39,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     /// For the layout test: the content, built but shown nowhere.
     var debugContent: NSView { content() }
 
+    /// The settings take the keyboard: an app with no Dock icon (.accessory) is not activated from
+    /// macOS 14 on while another app is in front, so Pastille is a regular app while they are open.
     func show() {
         let w = makeWindow()
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
     }
 
     /// For the keyboard test: the window as `show` makes it, shown nowhere.
