@@ -91,10 +91,13 @@ test('actions: clearing the history is found by the words people use for it, in 
         copies: [copy('a')], tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
         savedSearch: false, boardName: 'Favorites', favouritesShown: true, boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
     };
-    for (const typed of ['erase', 'wipe', 'delete everything'])
+    for (const typed of ['erase', 'wipe'])
         assert.deepEqual(filterActions(actionsFor(s, words('en')), typed).map(a => a.id), ['clear'], typed);
-    for (const typed of ['effacer', 'vider', 'tout supprimer'])
+    for (const typed of ['effacer', 'vider'])
         assert.deepEqual(filterActions(actionsFor(s, words('fr')), typed).map(a => a.id), ['clear'], typed);
+    // Deleting one copy must never offer to clear them all.
+    assert.ok(!filterActions(actionsFor(s, words('en')), 'delete').some(a => a.id === 'clear'));
+    assert.ok(!filterActions(actionsFor(s, words('fr')), 'supprimer').some(a => a.id === 'clear'));
 });
 
 test('actions: pasting as plain text is found by those words, in English and in French, with ⌥↵', () => {
