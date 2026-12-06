@@ -298,6 +298,23 @@ func items(_ view: ViewModel) -> [ViewRow.Item] {
     #expect(backend.pasted().isEmpty)
 }
 
+/// The card offers Copy only; ⌘C takes it from the keyboard, as ⌘C copies without pasting elsewhere.
+@MainActor @Test func withoutTheAccessibilityPermissionCommandCCopiesInstead() throws {
+    let backend = FakeBackend()
+    backend.trusted = false
+    backend.waiting = [copy("needs permission")]
+    let host = try startedHost(backend)
+    settle()
+    #expect(host.key(Press(key: "Enter")))
+    settle()
+    guard case .access = try host.view().overlay else { Issue.record("no permission card"); return }
+    #expect(host.key(Press(key: "c", meta: true)))
+    settle()
+    #expect(backend.asked.contains { $0.0 == "copy" && ($0.1["clip"] as? [String: Any])?["text"] as? String == "needs permission" })
+    #expect(try host.view().overlay == nil)
+    #expect(backend.pasted().isEmpty)
+}
+
 @MainActor @Test func aSnippetOnABoardIsATemplateFilledWhenPasted() throws {
     let backend = FakeBackend()
     backend.waiting = [copy("ACME-42")]

@@ -160,7 +160,7 @@ function overlay(p: Palette): ViewOverlay | null {
         return {kind: 'edit', title: w('rename.title'), hint: w('rename.hint'), text: v.overlayQuery};
     case 'access':
         return {kind: 'access', title: w('access.title'), text: w('access.text'), open: w('access.open'),
-            copy: w('access.copy'), waiting: w('access.waiting')};
+            copy: `${w('access.copy')}  ${MOD}C`, waiting: w('access.waiting')};
     case 'risky':
         return {kind: 'warn', ...riskWords(v.risks, w)};
     case 'settings':
