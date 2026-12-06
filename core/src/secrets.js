@@ -98,8 +98,10 @@ export function looksSecret(text) {
 
 /** A text message is at most this long: a longer text holding a code is not the message that sent it. */
 const MESSAGE_LENGTH = 200;
-const CODE_WORDS = /\b(?:code|codes|verification|validation|otp|passcode|2fa|login|log in|sign in|connexion|connecter|securite|security)\b/;
-const NOT_A_CODE_WORDS = /\b(?:postal|zip)\b/;
+// What only a one-time code's message says: "code" alone is a door or wifi code a person keeps, and a
+// copy taken for a one-time code is forgotten two minutes later.
+const CODE_WORDS = /\b(?:verification|validation|otp|one-time|passcode|2fa|authentication|authentification|security code|code de securite|login code|code de connexion|log in|sign in|se connecter|don't share|do not share|ne le partagez|ne partagez)\b/;
+const NOT_A_CODE_WORDS = /\b(?:postal|zip|wifi|wi-fi|porte|door)\b/;
 
 /**
  * A one-time code: six digits on their own, possibly cut in two by a space or a dash; or the text
@@ -114,7 +116,7 @@ export function looksOneTime(text) {
         return true;
     if (trimmed.length > MESSAGE_LENGTH)
         return false;
-    const words = trimmed.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const words = trimmed.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('’', "'");
     if (!CODE_WORDS.test(words) || NOT_A_CODE_WORDS.test(words))
         return false;
     const numbers = trimmed.match(/\d+(?:[ -]\d+)*/g) ?? [];
