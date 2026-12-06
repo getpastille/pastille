@@ -202,7 +202,10 @@ export function stepInBoard(state, boardId, itemId, step) {
     return at < 0 || at + step < 0 ? state : moveInBoard(state, boardId, itemId, at + step);
 }
 
+/** Removes a board; Favoris stays, since ⌘T puts copies there. */
 export function removeBoard(state, id) {
+    if (id === DEFAULT_BOARD_ID)
+        return state;
     const boards = state.boards.filter(b => b.id !== id);
     return {...state, boards: boards.length ? boards : emptyState().boards};
 }

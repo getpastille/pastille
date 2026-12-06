@@ -3,6 +3,7 @@
 // ⌘K lists only the actions that apply to the copies selected now, those made for their type right after Paste.
 // One list to recognise, nothing to remember.
 
+import {DEFAULT_BOARD_ID} from '@pastille/core/model';
 import {parseQuery} from '@pastille/core/query';
 import {normalize} from '@pastille/core/search';
 
@@ -18,6 +19,8 @@ import type {Item, Kind, Tab} from './types';
 export interface Action {
     id: string;
     label: string;
+    /** Other words that find it when typed, never shown. */
+    findBy: string;
     keys: string;
     /** Listed only once typed: rare, or destructive. */
     rare?: boolean;
@@ -34,6 +37,8 @@ export interface Situation {
     /** The board shown is a saved search, which fills itself. */
     savedSearch: boolean;
     boardName: string;
+    /** The board shown is Favoris, which cannot be removed. */
+    favouritesShown: boolean;
     boardCount: number;
     /** How many copies the list shows, and the history holds. */
     listed: number;
@@ -70,6 +75,8 @@ interface PaletteAction {
     id: string;
     when?: (s: Situation) => boolean;
     label: (w: Words, s: Situation) => string;
+    /** Other words that find it, for an action people name in more than one way. */
+    findBy?: (w: Words) => string;
     keys: string;
     rare?: boolean;
     run: (p: Palette) => void;
@@ -168,8 +175,8 @@ const DECLARED: readonly Declared[] = [
     {on: 'copies', id: 'forgetDay', count: 'one', when: s => s.tab === 'history', rare: true,
         label: w => w('action.forgetDay'), keys: '', run: (p, [c]) => p.forgetDay(c)},
     {on: 'palette', id: 'clear', when: s => s.tab === 'history' && s.historySize > 0, rare: true,
-        label: w => w('action.clearHistory'), keys: '', run: p => p.clearHistory()},
-    {on: 'palette', id: 'removeBoard', when: s => s.tab === 'boards' && s.boardCount > 1, rare: true,
+        label: w => w('action.clearHistory'), findBy: w => w('action.clearHistory.findBy'), keys: '', run: p => p.clearHistory()},
+    {on: 'palette', id: 'removeBoard', when: s => s.tab === 'boards' && s.boardCount > 1 && !s.favouritesShown, rare: true,
         label: (w, s) => w('action.removeBoard', {board: s.boardName}), keys: '', run: p => p.store.removeBoard(p.store.activeBoard.id)},
 ];
 
@@ -200,8 +207,8 @@ export function actionsFor(s: Situation, w: Words): Action[] {
     const after = rest.findIndex(d => d.id === 'paste') + 1;
     const copies = [...s.copies];
     return [...rest.slice(0, after), ...own, ...rest.slice(after)].map((d): Action => d.on === 'copies'
-        ? {id: d.id, label: d.label(w, copies), keys: d.keys, rare: d.rare, run: p => d.run(p, copies)}
-        : {id: d.id, label: d.label(w, s), keys: d.keys, rare: d.rare, run: d.run});
+        ? {id: d.id, label: d.label(w, copies), findBy: '', keys: d.keys, rare: d.rare, run: p => d.run(p, copies)}
+        : {id: d.id, label: d.label(w, s), findBy: d.findBy?.(w) ?? '', keys: d.keys, rare: d.rare, run: d.run});
 }
 
 /** The palette now, as the actions see it: the marked copies, or else the focused one. */
@@ -212,7 +219,8 @@ export function situationOf(p: Palette): Situation {
         isFavourite: copy => store.isFavourite(copy),
         isExcluded: bundle => p.settings.excludedApps.some(a => a.bundle === bundle),
         savedSearch: typeof store.activeBoard.query === 'string',
-        boardName: p.boardName(store.activeBoard), boardCount: store.state.boards.length,
+        boardName: p.boardName(store.activeBoard), favouritesShown: store.activeBoard.id === DEFAULT_BOARD_ID,
+        boardCount: store.state.boards.length,
         listed: p.entries.length, historySize: store.state.items.length,
         undo: store.toUndo && p.gestureText(store.toUndo), redo: store.toRedo && p.gestureText(store.toRedo),
         paused: p.paused,
@@ -223,5 +231,5 @@ export function situationOf(p: Palette): Situation {
 export function filterActions(actions: Action[], query: string): Action[] {
     const words = normalize(query).split(/\s+/).filter(Boolean);
     if (!words.length) return actions.filter(a => !a.rare);
-    return actions.filter(a => words.every(word => normalize(a.label).includes(word)));
+    return actions.filter(a => words.every(word => normalize(`${a.label} ${a.findBy}`).includes(word)));
 }

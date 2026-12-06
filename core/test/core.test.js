@@ -79,6 +79,12 @@ test('the history keeps the last 10,000 copies', () => {
     assert.equal(s.items.at(-1).id, 'c1', 'the oldest copy is the one forgotten');
 });
 
+test('the Favoris board, where ⌘T puts copies, cannot be removed', () => {
+    const s = M.addBoard(M.emptyState(), 'work', 'Work');
+    assert.deepEqual(M.removeBoard(s, M.DEFAULT_BOARD_ID).boards.map(b => b.id), [M.DEFAULT_BOARD_ID, 'work']);
+    assert.deepEqual(M.removeBoard(s, 'work').boards.map(b => b.id), [M.DEFAULT_BOARD_ID]);
+});
+
 test('boards: créer, épingler (copie), retirer, supprimer', () => {
     let s = M.emptyState();
     assert.equal(s.boards.length, 1, 'un tableau par défaut');

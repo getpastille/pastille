@@ -13,7 +13,7 @@ const copy = (id: string, over: Partial<Item> = {}): Item =>
 function shown(copies: Item[], over: Partial<Situation> = {}): string[] {
     const s: Situation = {
         copies, tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
-        savedSearch: false, boardName: 'Favorites', boardCount: 1, listed: copies.length, historySize: copies.length,
+        savedSearch: false, boardName: 'Favorites', favouritesShown: true, boardCount: 1, listed: copies.length, historySize: copies.length,
         undo: null, redo: null, paused: false, ...over,
     };
     return filterActions(actionsFor(s, words('en')), '').map(a => a.id);
@@ -66,17 +66,41 @@ test('actions: with no copy, only what concerns the palette', () => {
 test('actions: the rare and destructive ones wait to be typed', () => {
     const s: Situation = {
         copies: [copy('a')], tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
-        savedSearch: false, boardName: 'Favorites', boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
+        savedSearch: false, boardName: 'Favorites', favouritesShown: true, boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
     };
     const all = actionsFor(s, words('en'));
     assert.deepEqual(filterActions(all, 'forget').map(a => a.id), ['forgetDay']);
     assert.deepEqual(filterActions(all, 'clear hist').map(a => a.id), ['clear']);
 });
 
+test('actions: a board can be removed, except Favorites', () => {
+    const on = (favouritesShown: boolean): string[] => {
+        const s: Situation = {
+            copies: [], tab: 'boards', query: '', isFavourite: () => false, isExcluded: () => false, savedSearch: false,
+            boardName: favouritesShown ? 'Favorites' : 'Work', favouritesShown, boardCount: 2, listed: 0, historySize: 0,
+            undo: null, redo: null, paused: false,
+        };
+        return filterActions(actionsFor(s, words('en')), 'delete the board').map(a => a.id);
+    };
+    assert.deepEqual(on(false), ['removeBoard']);
+    assert.deepEqual(on(true), []);
+});
+
+test('actions: clearing the history is found by the words people use for it, in English and in French', () => {
+    const s: Situation = {
+        copies: [copy('a')], tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
+        savedSearch: false, boardName: 'Favorites', favouritesShown: true, boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
+    };
+    for (const typed of ['erase', 'wipe', 'delete everything'])
+        assert.deepEqual(filterActions(actionsFor(s, words('en')), typed).map(a => a.id), ['clear'], typed);
+    for (const typed of ['effacer', 'vider', 'tout supprimer'])
+        assert.deepEqual(filterActions(actionsFor(s, words('fr')), typed).map(a => a.id), ['clear'], typed);
+});
+
 test('actions: pasting as plain text is found by those words, in English and in French, with ⌥↵', () => {
     const s: Situation = {
         copies: [copy('a', {html: '<b>a</b>'})], tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
-        savedSearch: false, boardName: 'Favorites', boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
+        savedSearch: false, boardName: 'Favorites', favouritesShown: true, boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
     };
     const en = filterActions(actionsFor(s, words('en')), 'plain text');
     assert.deepEqual(en.map(a => [a.id, a.keys]), [['original', `${ALT}↵`]]);
@@ -87,7 +111,7 @@ test('actions: pasting as plain text is found by those words, in English and in 
 test('actions: each quick filter is found by its type, with its shortcut, and offers to come off once set', () => {
     const s: Situation = {
         copies: [copy('a')], tab: 'history', query: '', isFavourite: () => false, isExcluded: () => false,
-        savedSearch: false, boardName: 'Favorites', boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
+        savedSearch: false, boardName: 'Favorites', favouritesShown: true, boardCount: 1, listed: 1, historySize: 1, undo: null, redo: null, paused: false,
     };
     const mod = IS_MAC ? '⌥⌘' : 'Ctrl+Alt+';
     const found = (query: string, situation = s) => filterActions(actionsFor(situation, words('en')), query).map(a => [a.id, a.label, a.keys]);
