@@ -236,6 +236,35 @@ only one whose history cannot be read from the disk. CopyQ shows a search's resu
 the most mature, CopyQ by far the most scriptable. Pastille's author ran this comparison: if a cell is
 wrong, please open an issue.
 
+## Tested by hand
+
+A clipboard manager that loses a copy has failed at its one job, so before 1.0 we tried to break
+Pastille on purpose. On 6 December 2026, 27 checks were run by hand on macOS: 13 on the 0.7.1
+release, 14 on a build of `main` holding histories of 10,000 and 50,000 copies.
+
+They covered the first launch and the keychain, pastes into TextEdit (text, links, images, code with
+tabs, accents and emoji, a 150,000-character text, an 8000 × 6000 image), search with typos and
+filters, boards, the OCR of a screenshot, a forced quit (`kill -9`) a split second after a copy, the
+encryption on disk, the absence of any network socket, copies from password managers, API keys and
+one-time codes, the keyboard alone, and an upgrade then a downgrade.
+
+They found 3 ways to lose copies and about 10 smaller defects. Two of the three, and the smaller
+defects, are fixed in [#72](https://github.com/getpastille/pastille/pull/72), each with a test that
+fails if it comes back. The third cannot be fixed: version 0.6.3, already released, empties a history
+written by a newer version if you go back to it. Do not downgrade below 0.7.
+
+Still open: the memory held after copying a very large image, two apps set on the same shortcut
+(macOS does not say), and whether the keychain asks again after an update.
+
+| With 10,000 copies in the history | Measured |
+|---|---|
+| Palette opening | 62 to 91 ms (222 ms the very first time) |
+| Memory at rest | 23 MB |
+| CPU at rest | 0 % |
+| Search in the engine, p95 | under 9 ms |
+
+GNOME was checked by its automated tests (`npm run linux:check`), not by hand.
+
 ## Install
 
 Download `Pastille_<version>_universal.dmg` from the
