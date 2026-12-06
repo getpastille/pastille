@@ -31,27 +31,33 @@ frame() {
 readme() { frame "$1" "$2" "$3" 768 880x940 60x24+0+18; }
 uhd() { frame "$1" "$2" "$3" 1800 3840x2160 60x60+0+45; }
 
+#   loop <theme> <name> <scene:index:hold>...   writes docs/media/<name>-<theme>.gif; demo-4k goes to docs/media/4k.
+loop() {
+    local theme="$1" name="$2" size=readme width=880 quality=88 dest="$out/$2-$1.gif" seq_dir n=0 step scene index hold i
+    shift 2
+    if [[ "$name" == demo-4k ]]; then size=uhd width=3840 quality=90 dest="$out4k/demo-$theme.gif"; fi
+    seq_dir="$(mktemp -d)"
+    for step in "$@"; do
+        IFS=: read -r scene index hold <<<"$step"
+        "$size" "$theme" "$frames/$scene-$theme-$index.png" "$seq_dir/base.png"
+        for ((i = 0; i < hold; i++)); do cp "$seq_dir/base.png" "$(printf '%s/f%03d.png' "$seq_dir" "$n")"; n=$((n + 1)); done
+    done
+    gifski --fps 8 --width "$width" --quality "$quality" -o "$dest" "$seq_dir"/f*.png
+}
+
 for theme in light dark; do
     for still in actions filter; do
         readme "$theme" "$frames/$still-$theme-00.png" "$out/$still-$theme.png"
     done
     readme "$theme" "$frames/search-$theme-03.png" "$out/search-$theme.png"
+    # Each loop is a list of steps, scene:index:hold. A step is framed once per size, then held for its
+    # number of frames (8 per second).
     # The hero: the history, a search that finds a favourite first, then ⌘T on a reply pasted three times.
-    # Each step is framed once per size, then held for its number of frames (8 per second).
-    steps=(history:00:14 search:01:3 search:02:3 search:03:16 favorite:01:14 favorite:02:12 favorite:03:16)
-    for size in readme uhd; do
-        seq_dir="$(mktemp -d)"
-        n=0
-        for step in "${steps[@]}"; do
-            IFS=: read -r scene index hold <<<"$step"
-            "$size" "$theme" "$frames/$scene-$theme-$index.png" "$seq_dir/base.png"
-            for ((i = 0; i < hold; i++)); do cp "$seq_dir/base.png" "$(printf '%s/f%03d.png' "$seq_dir" "$n")"; n=$((n + 1)); done
-        done
-        if [[ "$size" == readme ]]; then
-            gifski --fps 8 --width 880 --quality 88 -o "$out/demo-$theme.gif" "$seq_dir"/f*.png
-        else
-            gifski --fps 8 --width 3840 --quality 90 -o "$out4k/demo-$theme.gif" "$seq_dir"/f*.png
-        fi
-    done
+    loop "$theme" demo history:00:14 search:01:3 search:02:3 search:03:16 favorite:01:14 favorite:02:12 favorite:03:16
+    loop "$theme" demo-4k history:00:14 search:01:3 search:02:3 search:03:16 favorite:01:14 favorite:02:12 favorite:03:16
+    # ⌘T pins a reply, Tab opens the boards, the arrows walk through them.
+    loop "$theme" boards favorite:00:8 favorite:01:10 favorite:02:12 favorite:03:12 favorite:04:8 favorite:05:14
+    # The keyboard alone: arrows down, ⌘K for the actions, Escape, arrow up.
+    loop "$theme" keys keys:00:8 keys:01:5 keys:02:5 keys:03:8 keys:04:16 keys:05:6 keys:06:12
 done
 ls -lh "$out" "$out4k"

@@ -108,11 +108,24 @@ func drawTheReadmePictures() throws {
         key(Press(key: "Escape"))
         try scene("filter", suffix, palette, steps: [{ host.setQuery("app:terminal") }])
         host.setQuery("")
+        try scene("keys", suffix, palette, steps: [
+            {},
+            { key(Press(key: "ArrowDown")) },
+            { key(Press(key: "ArrowDown")) },
+            { key(Press(key: "ArrowDown")) },
+            { key(Press(key: "k", meta: true)) },
+            { key(Press(key: "Escape")) },
+            { key(Press(key: "ArrowUp")) },
+        ])
+        key(Press(key: "ArrowUp"))
+        key(Press(key: "ArrowUp"))
         try scene("favorite", suffix, palette, steps: [
             {},
             { key(Press(key: "ArrowDown")); key(Press(key: "ArrowDown")); key(Press(key: "ArrowDown")) },
             { key(Press(key: "t", meta: true)) },
             { key(Press(key: "Tab")) },
+            { key(Press(key: "ArrowDown")) },
+            { key(Press(key: "ArrowDown")) },
         ])
     }
 }
