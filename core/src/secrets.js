@@ -96,14 +96,29 @@ export function looksSecret(text) {
         (/[=:]/.test(token) && token.split('\n').some(line => isKey(SETTING.exec(line.trim())?.[2])));
 }
 
+/** A text message is at most this long: a longer text holding a code is not the message that sent it. */
+const MESSAGE_LENGTH = 200;
+const CODE_WORDS = /\b(?:code|codes|verification|validation|otp|passcode|2fa|login|log in|sign in|connexion|connecter|securite|security)\b/;
+const NOT_A_CODE_WORDS = /\b(?:postal|zip)\b/;
+
 /**
- * A one-time code on its own: six digits, possibly cut in two by a space or a dash. Shorter
- * numbers (a PIN, a year, a postal code) and longer ones are left alone.
+ * A one-time code: six digits on their own, possibly cut in two by a space or a dash; or the text
+ * message that brings one, short, saying it is a code, with a single number of four to eight digits
+ * in it. Shorter numbers (a PIN, a year, a postal code) and texts with several numbers are left alone.
  */
 export function looksOneTime(text) {
     if (typeof text !== 'string')
         return false;
-    return /^\d{3}[ -]?\d{3}$/.test(text.trim());
+    const trimmed = text.trim();
+    if (/^\d{3}[ -]?\d{3}$/.test(trimmed))
+        return true;
+    if (trimmed.length > MESSAGE_LENGTH)
+        return false;
+    const words = trimmed.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    if (!CODE_WORDS.test(words) || NOT_A_CODE_WORDS.test(words))
+        return false;
+    const numbers = trimmed.match(/\d+(?:[ -]\d+)*/g) ?? [];
+    return numbers.length === 1 && /^\d{4,8}$/.test(numbers[0].replace(/[ -]/g, ''));
 }
 
 /** What the list shows instead of a secret: its first four characters. */
