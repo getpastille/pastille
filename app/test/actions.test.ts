@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {actionsFor, filterActions, type Situation} from '../src/actions.ts';
 import {words} from '../src/i18n.ts';
-import {ALT, IS_MAC} from '../src/platform.ts';
+import {ALT, IS_MAC, MOD} from '../src/platform.ts';
 import type {Item} from '../src/types';
 
 const copy = (id: string, over: Partial<Item> = {}): Item =>
@@ -71,6 +71,18 @@ test('actions: the rare and destructive ones wait to be typed', () => {
     const all = actionsFor(s, words('en'));
     assert.deepEqual(filterActions(all, 'forget').map(a => a.id), ['forgetDay']);
     assert.deepEqual(filterActions(all, 'clear hist').map(a => a.id), ['clear']);
+});
+
+test('actions: on a board, a new snippet is offered with ⌘N, not on a saved search', () => {
+    const on = (savedSearch: boolean): Array<[string, string]> => {
+        const s: Situation = {
+            copies: [], tab: 'boards', query: '', isFavourite: () => false, isExcluded: () => false, savedSearch,
+            boardName: 'Work', favouritesShown: false, boardCount: 2, listed: 0, historySize: 0, undo: null, redo: null, paused: false,
+        };
+        return filterActions(actionsFor(s, words('en')), 'snippet').map(a => [a.id, a.keys]);
+    };
+    assert.deepEqual(on(false), [['newSnippet', `${MOD}N`]]);
+    assert.deepEqual(on(true), []);
 });
 
 test('actions: a board can be removed, except Favorites', () => {

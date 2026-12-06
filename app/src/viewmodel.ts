@@ -40,7 +40,7 @@ export interface ViewModel {
     tabs: Array<{id: Tab, label: string}>;
     board: null | {
         boards: Array<{id: string, label: string}>, active: string, newLabel: string,
-        keys: string, saved: string | null, snippetPlaceholder: string,
+        keys: string, saved: string | null, snippetPlaceholder: string, snippetAsked: number,
     };
     /** The rows from `rowsFrom` on: every row, or only a window of them when the drawing asked for one. */
     rows: ViewRow[];
@@ -105,6 +105,7 @@ function board(p: Palette): ViewModel['board'] {
         keys: p.store.state.boards.length > 1 ? '← →' : '',
         saved: typeof active.query === 'string' ? w('board.saved', {q: active.query}) : null,
         snippetPlaceholder: w('board.snippet'),
+        snippetAsked: p.v.snippetAsked,
     };
 }
 

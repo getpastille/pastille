@@ -12,6 +12,8 @@ final class BoardBar: NSStackView, NSTextFieldDelegate {
     private let keys = NSTextField(labelWithString: "")
     private let saved = NSTextField(labelWithString: "")
     private let snippet = NSTextField()
+    /// The ⌘N already answered (ViewModel.Board.snippetAsked).
+    private var snippetAsked = 0
     private var boards: [ViewModel.Board.Choice] = []
     var onPick: (String) -> Void = { _ in }
     var onNew: () -> Void = {}
@@ -58,6 +60,10 @@ final class BoardBar: NSStackView, NSTextFieldDelegate {
         saved.stringValue = board.saved ?? ""
         snippet.isHidden = board.saved != nil
         snippet.placeholderString = board.snippetPlaceholder
+        if board.snippetAsked != snippetAsked {
+            snippetAsked = board.snippetAsked
+            if !snippet.isHidden { snippet.window?.makeFirstResponder(snippet) }
+        }
     }
 
     /// The snippet field has the keyboard: only Escape is the palette's there.

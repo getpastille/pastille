@@ -41,6 +41,8 @@ public struct ViewModel: Decodable {
         public let boards: [Choice]
         public let active, newLabel, keys, snippetPlaceholder: String
         public let saved: String?
+        /// Grows at each ⌘N: the keyboard then goes to the new snippet field.
+        public let snippetAsked: Int
         public struct Choice: Decodable, Equatable { public let id, label: String }
     }
 }

@@ -45,3 +45,17 @@ import Testing
     #expect(!cells.isEmpty)
     #expect(cells.allSatisfy { $0.debugTitleLines == 1 }, "\(cells.map(\.debugTitleLines))")
 }
+
+/// ⌘N on a board puts the keyboard in its new snippet field, and the next drawing leaves it there.
+@MainActor @Test func commandNOnABoardTypesANewSnippet() throws {
+    let (palette, host) = try hiddenPalette(count: 5)
+    host.setTab("boards")
+    spin(0.2)
+    palette.debugRender()
+    #expect(!palette.debugSnippetHasKeys)
+    #expect(host.key(Press(key: "n", meta: true)))
+    spin(0.2)
+    palette.debugRender()
+    palette.debugRender()
+    #expect(palette.debugSnippetHasKeys)
+}

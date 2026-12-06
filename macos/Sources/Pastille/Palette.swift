@@ -99,6 +99,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
     func debugHover(_ index: Int) { pointed(at: index) }
     var debugPeeked: String? { peeked }
     func debugKey(_ press: Press) -> Bool { send(press) }
+    var debugSnippetHasKeys: Bool { boardBar.isTyping(in: panel) }
     func debugEdit(_ event: NSEvent) -> Bool { edit(event) }
     /// The search field holding `text`, with the keyboard in it, as after typing.
     func debugType(_ text: String) -> NSText? {
@@ -550,7 +551,7 @@ final class Palette: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTextView
         drawnOverlay = next
         overlay.isHidden = next == nil
         guard let next else {
-            if panel.firstResponder !== search.currentEditor() { panel.makeFirstResponder(search) }
+            if panel.firstResponder !== search.currentEditor(), !boardBar.isTyping(in: panel) { panel.makeFirstResponder(search) }
             return
         }
         overlay.show(next)

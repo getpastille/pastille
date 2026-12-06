@@ -424,6 +424,8 @@ async function boardsFromTheKeyboard() {
     palette.host.setOverlayQuery('Customers');
     palette.host.key(press('Enter'), where);
     check('Enter renames it', names() === 'Favorites,Customers', names());
+    palette.host.key(press('n', {meta: true}), where);
+    check('Ctrl+N asks for the new snippet field of the board', board().snippetAsked === 1, String(board().snippetAsked));
     palette.host.key(press('ArrowLeft', {alt: true}), where);
     check('Alt+Left moves it left', names() === 'Customers,Favorites', names());
     palette.host.key(press('z', {meta: true}), where);

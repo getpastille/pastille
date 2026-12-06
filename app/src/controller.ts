@@ -71,6 +71,8 @@ export interface ViewState {
     flash: string | null;
     /** The tip given at this opening, if one applies and was never given (tips.ts). */
     tip: TipId | null;
+    /** How many times ⌘N asked for the new snippet field: the native side moves the keyboard there when it grows. */
+    snippetAsked: number;
     ignored: {day: string} & Record<IgnoredReason, number>;
     openTimes: number[];
     /** The shortcut that opens the palette. */
@@ -96,7 +98,7 @@ export class Palette {
     v: ViewState = {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, renaming: null, secret: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
-        flash: null, tip: null, ignored: {day: today(), secret: 0, excluded: 0, tooLong: 0},
+        flash: null, tip: null, snippetAsked: 0, ignored: {day: today(), secret: 0, excluded: 0, tooLong: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision', locked: false,
     };
     sections: Section[] = [];
@@ -233,6 +235,13 @@ export class Palette {
     }
 
     // ── Events from the Rust side ───────────────────────────────────────────
+
+    /** ⌘N on a board: the keyboard goes to its new snippet field (a saved search has none). */
+    askNewSnippet(): void {
+        if (this.v.tab !== 'boards' || typeof this.store.activeBoard.query === 'string') return;
+        this.v.snippetAsked += 1;
+        this.redraw();
+    }
 
     countIgnored(reason: IgnoredReason): void {
         const {ignored} = this.v;
@@ -1011,6 +1020,7 @@ export class Palette {
         case 'copy': this.copy(); break;
         case 'open': this.open(c.overlay); break;
         case 'tab': this.setTab(TABS[(TABS.indexOf(this.v.tab) + c.step + TABS.length) % TABS.length]); break;
+        case 'newSnippet': this.askNewSnippet(); break;
         case 'focusSearch': {
             const input = document.getElementById('q') as HTMLInputElement | null;
             input?.focus();

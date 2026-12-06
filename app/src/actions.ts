@@ -176,6 +176,8 @@ const DECLARED: readonly Declared[] = [
         label: w => w('action.forgetDay'), keys: '', run: (p, [c]) => p.forgetDay(c)},
     {on: 'palette', id: 'clear', when: s => s.tab === 'history' && s.historySize > 0, rare: true,
         label: w => w('action.clearHistory'), findBy: w => w('action.clearHistory.findBy'), keys: '', run: p => p.clearHistory()},
+    {on: 'palette', id: 'newSnippet', when: s => s.tab === 'boards' && !s.savedSearch,
+        label: w => w('action.newSnippet'), keys: `${MOD}N`, run: p => p.askNewSnippet()},
     {on: 'palette', id: 'removeBoard', when: s => s.tab === 'boards' && s.boardCount > 1 && !s.favouritesShown, rare: true,
         label: (w, s) => w('action.removeBoard', {board: s.boardName}), keys: '', run: p => p.store.removeBoard(p.store.activeBoard.id)},
 ];

@@ -86,6 +86,8 @@ export const Palette = GObject.registerClass({
         this._tabs = new St.BoxLayout({style_class: 'pastille-tabs'});
         this._boardBar = new St.BoxLayout({style_class: 'pastille-board-bar', x_expand: true});
         this._snippet = new St.Entry({style_class: 'pastille-snippet', can_focus: true, x_expand: true});
+        /** The Ctrl+N already answered (the board's snippetAsked). */
+        this._snippetAsked = 0;
         this._snippet.clutter_text.connect('activate', () => {
             const text = this._snippet.get_text();
             if (!text.trim()) return;
@@ -390,7 +392,9 @@ export const Palette = GObject.registerClass({
         } else {
             this._snippet.hint_text = board.snippetPlaceholder;
             row.add_child(this._snippet);
-            if (snippetHadFocus) this._snippet.grab_key_focus();
+            // Ctrl+N asked for the field since the last drawing.
+            if (snippetHadFocus || board.snippetAsked !== this._snippetAsked) this._snippet.grab_key_focus();
+            this._snippetAsked = board.snippetAsked;
         }
         this._boardBar.add_child(row);
         if (board.keys) this._boardBar.add_child(new St.Label({text: board.keys, style_class: 'pastille-keys',

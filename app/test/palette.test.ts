@@ -259,6 +259,11 @@ test('keys: on Boards, ← and → switch boards; in History they do nothing', (
     assert.equal(command(press('ArrowRight'), ctx()), null);
 });
 
+test('keys: on Boards, ⌘N goes to the new snippet field; in History it does nothing', () => {
+    assert.deepEqual(command(press('n', {meta: true}), ctx({onBoards: true})), {kind: 'newSnippet'});
+    assert.equal(command(press('n', {meta: true}), ctx()), null);
+});
+
 test('an image is named after its first meaningful line of text', () => {
     assert.equal(imageTitle('Facture n° 2026-118\nRéglée le 28 novembre'), 'Facture n° 2026-118');
     assert.equal(imageTitle('•\n  |  \n  Order   summary \nTotal'), 'Order summary');
