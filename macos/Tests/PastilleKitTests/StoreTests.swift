@@ -25,6 +25,17 @@ func tempDir(_ name: String) -> URL {
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("state.json.unreadable").path))
 }
 
+@Test func theImagesOfAHistorySetAsideStayOnDisk() throws {
+    let dir = tempDir("aside-images")
+    let first = try Store(dir: dir, key: Data(repeating: 3, count: 32))
+    let path = try first.savePNG(hash: "abc", png: Data("PNGDATA".utf8))
+    try first.saveState("{}")
+    let other = try Store(dir: dir, key: Data(repeating: 4, count: 32))
+    #expect(other.loadState() == "")
+    _ = other.gcImages(keep: [])
+    #expect(FileManager.default.fileExists(atPath: path))
+}
+
 @Test func withoutAKeyTheHistoryAndItsImagesNeverReachTheDisk() throws {
     let dir = tempDir("nokey")
     let store = try Store(dir: dir, key: nil)

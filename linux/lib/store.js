@@ -35,6 +35,8 @@ export class Store {
         this.log = log;
         /** The images of a history that cannot be sealed: kept in memory, never written in clear. */
         this.unsealedImages = new Map();
+        /** A history was set aside this session: its images stay on disk with it, for the day it opens again. */
+        this.historySetAside = false;
         GLib.mkdir_with_parents(this.imagesDir, 0o700);
     }
 
@@ -79,6 +81,7 @@ export class Store {
             return utf8.decode(expand(this.sealer.open(bytes)));
         } catch (e) {
             const aside = this.setAside('state.json');
+            this.historySetAside = true;
             this.log('error', `history unreadable (${e.message}), kept aside as ${aside ?? 'nothing'}`);
             return '';
         }
@@ -184,7 +187,7 @@ export class Store {
         this.unsealedImages = new Map([...this.unsealedImages].filter(([path]) => kept.has(path)));
         let removed = forgotten.length;
         // Without a key the history on disk was never loaded: its sealed images wait for the key.
-        if (!this.persists) return removed;
+        if (!this.persists || this.historySetAside) return removed;
         for (const path of await this.imagePaths()) {
             if (kept.has(path)) continue;
             try {
