@@ -3,7 +3,6 @@ import type {Board, Item, Kind, Origin, PasteContent, Source, SourceApp, State} 
 
 export type {Board, Item, Kind, Origin, PasteContent, Source, SourceApp, State};
 export const DEFAULT_BOARD_ID: string;
-export const HISTORY_SIZE: number;
 export const ORIGINS_KEPT: number;
 export function emptyState(): State;
 /** When a copy was made: a paste moves it up without making it a newer copy. */

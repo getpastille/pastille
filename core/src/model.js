@@ -9,7 +9,7 @@ import {looksOneTime} from './secrets.js';
 
 export const DEFAULT_BOARD_ID = 'favoris';
 /** The copies the history keeps (favourites aside): the oldest is forgotten beyond. */
-export const HISTORY_SIZE = 10_000;
+const HISTORY_SIZE = 10_000;
 
 /** @returns {{items: object[], boards: object[]}} */
 export function emptyState() {
