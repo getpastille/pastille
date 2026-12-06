@@ -123,6 +123,7 @@ final class ItemCell: NSTableCellView {
         dot.layer?.cornerRadius = 3
         title.font = .systemFont(ofSize: 13)
         title.lineBreakMode = .byTruncatingTail
+        title.maximumNumberOfLines = 1
         detail.font = .systemFont(ofSize: 11)
         detail.textColor = .secondaryLabelColor
         detail.lineBreakMode = .byTruncatingTail
@@ -157,6 +158,12 @@ final class ItemCell: NSTableCellView {
     private lazy var titleAlone = title.centerYAnchor.constraint(equalTo: centerYAnchor)
     private var compact = false
     var debugTitleWidth: CGFloat { title.frame.width }
+    /// The lines the title takes at its width, as its cell lays it out.
+    var debugTitleLines: Int {
+        guard let cell = title.cell, let font = title.font else { return 0 }
+        let height = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: title.frame.width, height: 10_000)).height
+        return Int((height / NSLayoutManager().defaultLineHeight(for: font)).rounded())
+    }
     var debugShowsDetail: Bool { !detail.isHidden }
 
     private func setCompact(_ on: Bool) {
@@ -171,6 +178,11 @@ final class ItemCell: NSTableCellView {
     /// The places of the title shown in bold, to set the title again only when they change.
     private var shownFound: [Found] = []
     private static let textFont = NSFont.systemFont(ofSize: 13)
+    private static let oneLine: NSParagraphStyle = {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        return style
+    }()
     /// One symbol image per kind of copy, made once rather than for every row at every key.
     private static var symbols: [String: NSImage] = [:]
     private static func symbol(for kind: String) -> NSImage? {
@@ -192,8 +204,9 @@ final class ItemCell: NSTableCellView {
             if title.stringValue != row.title || shownFound != found || title.font != font {
                 let bold = row.mono ? NSFont.monospacedSystemFont(ofSize: 12, weight: .bold) : NSFont.boldSystemFont(ofSize: 13)
                 title.font = font
+                // A string with attributes ignores the field's line break mode: it carries its own.
                 title.attributedStringValue = OverlayView.bold(found, in: NSAttributedString(string: row.title, attributes: [
-                    .font: font, .foregroundColor: title.textColor ?? .labelColor]), font: bold)
+                    .font: font, .foregroundColor: title.textColor ?? .labelColor, .paragraphStyle: ItemCell.oneLine]), font: bold)
             }
         } else if title.stringValue != row.title || !shownFound.isEmpty || title.font != font {
             title.stringValue = row.title

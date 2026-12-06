@@ -32,3 +32,46 @@ import Testing
     palette.debugDisplay()
     #expect(palette.debugCells.compactMap { $0 as? ItemCell }.allSatisfy { $0.frame.height == Style.rowHeight })
 }
+
+/// A search sets the title in bold where it found the words: the title must stay on one line, cut at
+/// its end, rather than wrap into a row one line high and lose its first line.
+@MainActor @Test func aTitleWithFoundWordsInBoldStaysOnOneLine() throws {
+    let (palette, host) = try hiddenPalette(count: 20)
+    host.setQuery("historique")
+    spin(0.3)
+    palette.debugRender()
+    palette.debugDisplay()
+    let cells = palette.debugCells.compactMap { $0 as? ItemCell }
+    #expect(!cells.isEmpty)
+    #expect(cells.allSatisfy { $0.debugTitleLines == 1 }, "\(cells.map(\.debugTitleLines))")
+}
+
+/// ⌘N on a board puts the keyboard in its new snippet field, and the next drawing leaves it there.
+@MainActor @Test func commandNOnABoardTypesANewSnippet() throws {
+    let (palette, host) = try hiddenPalette(count: 5)
+    host.setTab("boards")
+    spin(0.2)
+    palette.debugRender()
+    #expect(!palette.debugSnippetHasKeys)
+    #expect(host.key(Press(key: "n", meta: true)))
+    spin(0.2)
+    palette.debugRender()
+    palette.debugRender()
+    #expect(palette.debugSnippetHasKeys)
+}
+
+/// A palette made again (the closed one goes after a moment) does not answer a ⌘N made in the one before:
+/// the keyboard stays in the search.
+@MainActor @Test func aPaletteMadeAgainLeavesTheSnippetFieldAlone() throws {
+    let (palette, host) = try hiddenPalette(count: 5)
+    host.setTab("boards")
+    palette.debugRender()
+    #expect(host.key(Press(key: "n", meta: true)))
+    spin(0.2)
+    palette.debugRender()
+    #expect(palette.debugSnippetHasKeys)
+    let again = Palette(host: host, backend: palette.debugBackend)
+    again.debugRender()
+    again.debugRender()
+    #expect(!again.debugSnippetHasKeys)
+}

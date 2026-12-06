@@ -158,6 +158,8 @@ test('i18n: English by default, plural forms, templates left as written', () => 
     assert.equal(en('board.snippet'), 'New snippet… {{date}} {{clipboard}}');
     assert.equal(plural(en, 'status.ignored', 1), '1 password ignored today');
     assert.equal(plural(fr, 'status.ignored', 3), '3 mots de passe ignorés aujourd’hui');
+    assert.equal(plural(en, 'status.tooLong', 1), '1 copy too long to keep, skipped today');
+    assert.equal(plural(fr, 'status.tooLong', 2), '2 copies trop longues pour être gardées, ignorées aujourd’hui');
     assert.ok(isLang('fr') && !isLang('de'));
     assert.ok(TIPS.every(key => en(key, {mod: '⌘'}).length > 0 && fr(key).length > 0));
 });
@@ -255,6 +257,11 @@ test('keys: on Boards, ← and → switch boards; in History they do nothing', (
     assert.deepEqual(command(press('ArrowLeft'), ctx({onBoards: true})), {kind: 'board', step: -1});
     assert.equal(command(press('ArrowRight'), ctx({onBoards: true, queryEmpty: false})), null, 'the caret moves in the search');
     assert.equal(command(press('ArrowRight'), ctx()), null);
+});
+
+test('keys: on Boards, ⌘N goes to the new snippet field; in History it does nothing', () => {
+    assert.deepEqual(command(press('n', {meta: true}), ctx({onBoards: true})), {kind: 'newSnippet'});
+    assert.equal(command(press('n', {meta: true}), ctx()), null);
 });
 
 test('an image is named after its first meaningful line of text', () => {

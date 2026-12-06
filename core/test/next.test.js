@@ -102,6 +102,16 @@ test('PAS-52: a one-time code is forgotten two minutes after it was copied', () 
     assert.ok(!looksOneTime('75011'), 'a postal code is not a code');
     assert.ok(!looksOneTime('12345678'));
     assert.ok(!looksOneTime('total 4829 €'));
+    for (const message of ['Votre code de vérification est 482913', 'Your verification code is 482913',
+        'G-482913 est votre code de validation Google', '739201 is your Instagram code. Don\'t share it.',
+        'Use 739201 to log in to Slack', '520194 is your code. Don’t share it.', 'Votre code de connexion : 58 21 93', 'Code de sécurité : 4829, ne le partagez pas'])
+        assert.ok(looksOneTime(message), `a code in a message: ${message}`);
+    for (const text of ['Code postal : 75011', 'Postal code 75011', 'Code review at 14:30 in room 2026',
+        'Invoice code 2026, total 4829 €', 'Le code est dans le fichier main.swift',
+        // Codes a person keeps: forgetting them after two minutes would lose them.
+        'Le code du wifi est 12345678', 'Code de la porte : 4829', 'Door code 4829', 'Code : 4829', 'Last login 2026',
+        `Your verification code is 482913. ${'This message is far longer than a text message. '.repeat(5)}`])
+        assert.ok(!looksOneTime(text), `not a one-time code: ${text}`);
     const now = 10 * DAY;
     const s = {items: [item('code', {text: '482913', createdAt: now - ONE_TIME_TTL_MS - 1}), item('fresh', {text: '771204', createdAt: now})]};
     assert.deepEqual(prune(s, {now, keepDays: 0, hideSecrets: true}).items.map(i => i.id), ['fresh']);

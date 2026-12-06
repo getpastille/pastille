@@ -63,6 +63,8 @@ else
   ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
 fi
 cp Resources/AppIcon.icns Resources/tray.png Resources/tray-check.png "$APP/Contents/Resources/"
+# CFBundleLocalizations: with none declared, macOS gives the app English, and Sparkle's update window
+# stayed in English on a Mac in French.
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -73,6 +75,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>$NAME</string>
   <key>CFBundleExecutable</key><string>Pastille</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>

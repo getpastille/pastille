@@ -4,7 +4,7 @@
 
 import {invoke, listen} from './native';
 
-import type {OcrEngine, Palette} from './controller';
+import type {IgnoredReason, OcrEngine, Palette} from './controller';
 import type {Clip} from './types';
 
 const RETENTION_EVERY_MS = 5 * 60_000;
@@ -35,7 +35,7 @@ export async function start(p: Palette, draw: () => void, schedule: () => void, 
     loaded();
     await listen('clips', () => takeClips(p).catch(e => console.error('pastille: copies not taken', e)));
     await listen<{at: number}>('opened', e => p.opened(e.payload?.at ?? Date.now()));
-    await listen<{reason: 'secret' | 'excluded'}>('ignored', e => p.countIgnored(e.payload.reason));
+    await listen<{reason: IgnoredReason}>('ignored', e => p.countIgnored(e.payload.reason));
     await listen<{q: string}>('search', e => p.showSearch(e.payload.q));
     await listen('open-settings', () => p.open('settings'));
     // The paste key, pressed in any app while copies wait to be pasted one by one.

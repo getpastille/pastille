@@ -441,6 +441,21 @@ test('budget: the history of a thousand copies stays within its disk budget', as
     }
 });
 
+test('store: the images of a history set aside stay on disk', async () => {
+    const dir = tmp('aside-images');
+    try {
+        const first = new Store(dir, new Sealer(new Uint8Array(32).fill(7)));
+        const path = await first.savePng('b'.repeat(64), Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 2]));
+        await first.saveState('{}');
+        const other = new Store(dir, new Sealer(new Uint8Array(32).fill(8)));
+        eq(await other.loadState(), '');
+        await other.gcImages([]);
+        ok(GLib.file_test(path, GLib.FileTest.EXISTS), 'the image of the history set aside is kept');
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('store: without a key the history and its images stay in memory, never on disk', async () => {
     const dir = tmp('nokey');
     try {
@@ -965,6 +980,22 @@ test('round trip: text, files and images come back out byte for byte (TASK-32)',
             eq(type, offered, 'format');
             eq([...bytes], [...sent], `bytes of ${offered}`);
         }
+    }
+});
+
+test('clips: a text too long to keep is refused, with why, and the backend says so', async () => {
+    const long = new TextEncoder().encode('x'.repeat(C.MAX_TEXT + 1));
+    const read = await C.readClip(['text/plain;charset=utf-8'], async () => long, async () => '/never.png');
+    eq(read, {refusal: 'tooLong'});
+    const dir = tmp('too-long');
+    try {
+        const {backend, events} = fakeBackend(dir);
+        await backend.load();
+        await backend.copied({types: ['text/plain;charset=utf-8']}, async () => read);
+        eq(events, [['ignored', {reason: 'tooLong'}]]);
+        eq(await backend.invoke('take_clips'), []);
+    } finally {
+        rmrf(dir);
     }
 });
 

@@ -24,6 +24,16 @@ func privateBoard() -> Clipboard { Clipboard(NSPasteboard(name: .init("pastille-
     #expect(textClip("hello")?.hash == sha256Hex(Data("hello".utf8)))
 }
 
+@Test func aTextTooLongToKeepIsRefusedNotTakenForAnImage() {
+    let pb = privateBoard()
+    pb.board.clearContents()
+    pb.board.setString(String(repeating: "a", count: maxText + 1), forType: .string)
+    #expect(pb.holdsTooLongText(pb.snapshot(front: nil)))
+    pb.board.clearContents()
+    pb.board.setString("short", forType: .string)
+    #expect(!pb.holdsTooLongText(pb.snapshot(front: nil)))
+}
+
 @Test func filesCopiedInTheFinderAreOneCopyNamedAfterThem() {
     let clip = filesClip(["/Users/me/a.pdf", "/Users/me/b.png"])
     #expect(clip?.text == "a.pdf, b.png" && clip?.files?.count == 2)

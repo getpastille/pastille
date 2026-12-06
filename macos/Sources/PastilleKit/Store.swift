@@ -15,6 +15,8 @@ public final class Store {
     private let sealer: Sealer
     /// The images of a history that cannot be sealed: kept in memory, never written in clear.
     private var unsealedImages: [String: Data] = [:]
+    /// A history was set aside this session: its images stay on disk with it, for the day it opens again.
+    private var historySetAside = false
 
     /// ~/Library/Application Support/<bundle id>; a development build has its own folder.
     public static func defaultDir(bundle: String) -> URL {
@@ -59,6 +61,7 @@ public final class Store {
             return String(decoding: try Store.expand(try sealer.open(data)), as: UTF8.self)
         } catch {
             let aside = setAside(statePath)
+            historySetAside = true
             Log.error("history unreadable (\(error)), kept aside as \(aside?.lastPathComponent ?? "nothing")")
             return ""
         }
@@ -135,7 +138,7 @@ public final class Store {
         let forgotten = unsealedImages.keys.filter { !kept.contains($0) }
         unsealedImages = unsealedImages.filter { kept.contains($0.key) }
         // Without a key the history on disk was never loaded: its sealed images wait for the key.
-        guard persists else { return forgotten.count }
+        guard persists, !historySetAside else { return forgotten.count }
         let files = (try? FileManager.default.contentsOfDirectory(at: imagesDir, includingPropertiesForKeys: nil)) ?? []
         return files.filter { $0.pathExtension == "png" && !kept.contains($0.standardizedFileURL.path) }
             .filter { (try? FileManager.default.removeItem(at: $0)) != nil }

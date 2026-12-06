@@ -72,7 +72,7 @@ final class Backend: HostBackend {
         let snapshot = clipboard.snapshot()
         if isOwn(snapshot) || settings.captureRules.paused(at: Date()) { return }
         if skipsNextCopy { skipsNextCopy = false; return }
-        if let reason = refusal(snapshot, settings.captureRules) {
+        if let reason = refusal(snapshot, settings.captureRules) ?? (clipboard.holdsTooLongText(snapshot) ? .tooLong : nil) {
             host?.emit("ignored", ["reason": reason.rawValue])
             return
         }

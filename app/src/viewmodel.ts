@@ -40,7 +40,7 @@ export interface ViewModel {
     tabs: Array<{id: Tab, label: string}>;
     board: null | {
         boards: Array<{id: string, label: string}>, active: string, newLabel: string,
-        keys: string, saved: string | null, snippetPlaceholder: string,
+        keys: string, saved: string | null, snippetPlaceholder: string, snippetAsked: number,
     };
     /** The rows from `rowsFrom` on: every row, or only a window of them when the drawing asked for one. */
     rows: ViewRow[];
@@ -82,6 +82,7 @@ export function statusText(p: Palette): string {
     if (v.ignored.day === new Date().toDateString()) {
         if (v.ignored.secret) return plural(w, 'status.ignored', v.ignored.secret);
         if (v.ignored.excluded) return plural(w, 'status.excluded', v.ignored.excluded);
+        if (v.ignored.tooLong) return plural(w, 'status.tooLong', v.ignored.tooLong);
     }
     if (!v.tip) return '';
     if (v.tip === 'favourite') {
@@ -104,6 +105,7 @@ function board(p: Palette): ViewModel['board'] {
         keys: p.store.state.boards.length > 1 ? '← →' : '',
         saved: typeof active.query === 'string' ? w('board.saved', {q: active.query}) : null,
         snippetPlaceholder: w('board.snippet'),
+        snippetAsked: p.v.snippetAsked,
     };
 }
 
@@ -159,7 +161,7 @@ function overlay(p: Palette): ViewOverlay | null {
         return {kind: 'edit', title: w('rename.title'), hint: w('rename.hint'), text: v.overlayQuery};
     case 'access':
         return {kind: 'access', title: w('access.title'), text: w('access.text'), open: w('access.open'),
-            copy: w('access.copy'), waiting: w('access.waiting')};
+            copy: `${w('access.copy')}  ${MOD}C`, waiting: w('access.waiting')};
     case 'risky':
         return {kind: 'warn', ...riskWords(v.risks, w)};
     case 'settings':

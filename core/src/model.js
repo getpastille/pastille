@@ -9,7 +9,7 @@ import {looksOneTime} from './secrets.js';
 
 export const DEFAULT_BOARD_ID = 'favoris';
 /** The copies the history keeps (favourites aside): the oldest is forgotten beyond. */
-export const HISTORY_SIZE = 1000;
+const HISTORY_SIZE = 10_000;
 
 /** @returns {{items: object[], boards: object[]}} */
 export function emptyState() {
@@ -52,20 +52,17 @@ function copiedAgain(existing, item) {
 
 /**
  * Ajoute en tête ; un hash déjà connu remonte en tête (id conservé, sans rien perdre).
- * Les éléments `starred` ne sont jamais tronqués.
+ * Les éléments `starred` ne sont jamais tronqués. A copy makes at most one older copy go: a history
+ * already above the cap (imported, or kept by an earlier cap) shrinks one copy at a time, never in bulk.
  */
 export function addItem(state, item, maxSize = HISTORY_SIZE) {
     const existing = state.items.find(i => i.hash === item.hash);
     const head = existing ? copiedAgain(existing, item) : item;
     const rest = state.items.filter(i => i.hash !== item.hash);
-    let kept = 1;
-    const items = [head, ...rest.filter(i => {
-        if (i.starred)
-            return true;
-        kept += 1;
-        return kept <= maxSize;
-    })];
-    return {...state, items};
+    const unstarred = rest.filter(i => !i.starred);
+    // Not findLast: JavaScriptCore has it only from macOS 12.3.
+    const forgotten = unstarred.length + 1 > maxSize ? unstarred[unstarred.length - 1] : undefined;
+    return {...state, items: [head, ...rest.filter(i => i !== forgotten)]};
 }
 
 /**
@@ -205,7 +202,10 @@ export function stepInBoard(state, boardId, itemId, step) {
     return at < 0 || at + step < 0 ? state : moveInBoard(state, boardId, itemId, at + step);
 }
 
+/** Removes a board; Favoris stays, since ⌘T puts copies there. */
 export function removeBoard(state, id) {
+    if (id === DEFAULT_BOARD_ID)
+        return state;
     const boards = state.boards.filter(b => b.id !== id);
     return {...state, boards: boards.length ? boards : emptyState().boards};
 }

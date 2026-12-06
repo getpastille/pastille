@@ -53,6 +53,10 @@ function overlayKey(p: Palette, press: Press): boolean {
     if (p.v.overlay === 'actions') return listKey(p, press, actionRows(p));
     if (p.v.overlay === 'boards') return listKey(p, press, boardRows(p));
     if (p.v.overlay === 'help') return listKey(p, press, helpRows(p));
+    if (p.v.overlay === 'access' && mod && press.key.toLowerCase() === 'c') {
+        void p.copyInstead();
+        return true;
+    }
     if (p.v.overlay === 'rename' && press.key === 'Enter' && !press.shift) {
         p.saveRename(p.v.overlayQuery);
         return true;

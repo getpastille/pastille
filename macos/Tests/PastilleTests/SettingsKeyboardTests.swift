@@ -35,3 +35,15 @@ import Testing
     #expect(next === all.first, "the loop does not come back to the first control")
     #expect(all.allSatisfy { $0.focusRingType != .none }, "a control hides its focus")
 }
+
+/// Opened from the palette while another app is in front, the settings take the keyboard: Pastille,
+/// which has no Dock icon, is a regular app while they are open, and goes back out of the Dock after.
+@MainActor @Test func theSettingsTakeTheKeyboardAndPastilleLeavesTheDockWhenTheyClose() throws {
+    let (_, host) = try hiddenPalette(count: 1)
+    NSApp.setActivationPolicy(.accessory)
+    let settings = SettingsWindow(host: host)
+    settings.show()
+    #expect(NSApp.activationPolicy() == .regular)
+    try #require(NSApp.windows.last { $0 is SettingsKeyWindow && $0.isVisible }).close()
+    #expect(NSApp.activationPolicy() == .accessory)
+}

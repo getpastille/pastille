@@ -9,7 +9,7 @@ export type Command =
     | {kind: 'paste', original: boolean} | {kind: 'pasteOneByOne'} | {kind: 'pasteNth', index: number} | {kind: 'openSource'}
     | {kind: 'selectAll'} | {kind: 'delete'} | {kind: 'held'} | {kind: 'undo'} | {kind: 'redo'}
     | {kind: 'favourite'} | {kind: 'copy'} | {kind: 'open', overlay: Overlay}
-    | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'}
+    | {kind: 'tab', step: 1 | -1} | {kind: 'focusSearch'} | {kind: 'newSnippet'}
     | {kind: 'board', step: 1 | -1} | {kind: 'moveBoard', step: 1 | -1} | {kind: 'moveCopy', step: 1 | -1}
     | {kind: 'recall'} | {kind: 'shiftPeriod', step: 1 | -1}
     | {kind: 'filter', type: QuickFilter}
@@ -131,6 +131,7 @@ function withMod(key: string, mod: boolean, p: Press, c: Context): Command | nul
     // ⌘S was Keep: a kept copy is now a favourite, so the old key does the same.
     case 's': case 't': return {kind: 'favourite'};
     case 'f': return {kind: 'focusSearch'};
+    case 'n': return c.onBoards ? {kind: 'newSnippet'} : null;
     case 'o': return {kind: 'openSource'};
     case 'Backspace': case 'Delete': return {kind: 'delete'};
     default: return null;
