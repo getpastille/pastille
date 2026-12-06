@@ -84,10 +84,12 @@ export function filesClip(files) {
 
 /**
  * What a copy is, read from the formats the clipboard offers: files, else text (with its HTML), else
- * an image, kept without an alpha channel that says nothing (png.js).
+ * an image, kept without an alpha channel that says nothing (png.js). A text over MAX_TEXT is
+ * refused with why, so the person is told rather than the copy vanishing.
  * @param {string[]} types  the formats offered
  * @param {(mimetype: string) => Promise<Uint8Array>} transfer  reads one of them
  * @param {(png: Uint8Array) => Promise<string>} saveImage  keeps an image, says where
+ * @returns {Promise<object | {refusal: 'tooLong'} | null>}  the clip, the refusal, or null for nothing to keep
  */
 export async function readClip(types, transfer, saveImage) {
     const fileType = firstOf(types, FILE_TYPES);
@@ -97,7 +99,9 @@ export async function readClip(types, transfer, saveImage) {
     }
     const textType = firstOf(types, TEXT_TYPES);
     if (textType) {
-        const clip = textClip(decodeText(await transfer(textType)));
+        const text = decodeText(await transfer(textType));
+        if (enc.encode(text).length > MAX_TEXT) return {refusal: 'tooLong'};
+        const clip = textClip(text);
         if (clip) {
             if (types.includes(HTML_TYPE)) {
                 const html = decodeText(await transfer(HTML_TYPE).catch(() => new Uint8Array()));

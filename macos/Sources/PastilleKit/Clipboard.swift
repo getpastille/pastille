@@ -64,7 +64,7 @@ public struct CaptureRules: Equatable {
     public func paused(at now: Date) -> Bool { pausedUntil > now.timeIntervalSince1970 * 1000 }
 }
 
-public enum Refusal: String { case secret, excluded }
+public enum Refusal: String { case secret, excluded, tooLong }
 
 /// Content Pastille wrote itself, or copied while its own palette was in front.
 public func isOwn(_ s: Snapshot) -> Bool { s.own || s.app?.bundle == ownBundle }
@@ -123,6 +123,12 @@ public final class Clipboard {
     }
 
     /// The copy the pasteboard holds: files, else text, else an image saved by `saveImage`.
+    /// A text over `maxText` with no files: refused, rather than lost or read as the image some apps add.
+    public func holdsTooLongText(_ s: Snapshot) -> Bool {
+        guard s.files.isEmpty, let text = board.string(forType: .string) else { return false }
+        return text.utf8.count > maxText
+    }
+
     public func read(_ s: Snapshot, saveImage: (_ hash: String, _ png: Data) -> String?) -> Clip? {
         var clip = filesClip(s.files)
             ?? board.string(forType: .string).flatMap(textClip).map { c in

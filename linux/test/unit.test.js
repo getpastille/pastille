@@ -983,6 +983,22 @@ test('round trip: text, files and images come back out byte for byte (TASK-32)',
     }
 });
 
+test('clips: a text too long to keep is refused, with why, and the backend says so', async () => {
+    const long = new TextEncoder().encode('x'.repeat(C.MAX_TEXT + 1));
+    const read = await C.readClip(['text/plain;charset=utf-8'], async () => long, async () => '/never.png');
+    eq(read, {refusal: 'tooLong'});
+    const dir = tmp('too-long');
+    try {
+        const {backend, events} = fakeBackend(dir);
+        await backend.load();
+        await backend.copied({types: ['text/plain;charset=utf-8']}, async () => read);
+        eq(events, [['ignored', {reason: 'tooLong'}]]);
+        eq(await backend.invoke('take_clips'), []);
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test('ocr: one line per line, without blank lines or the form feed', () => {
     eq(cleanLines('  Hello \n\n world\n\f'), 'Hello\nworld');
 });

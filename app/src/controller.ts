@@ -26,6 +26,9 @@ import {TUTORIALS} from './tutorials';
 import type {Gesture} from './undo';
 import type {Item, PasteContent, Settings, SourceApp, Tab} from './types';
 
+/** Why a copy was not kept: counted for the day and said in the status line. */
+export type IgnoredReason = 'secret' | 'excluded' | 'tooLong';
+
 /** The modifier of every shortcut, as the palette writes it. */
 export {MOD};
 
@@ -68,7 +71,7 @@ export interface ViewState {
     flash: string | null;
     /** The tip given at this opening, if one applies and was never given (tips.ts). */
     tip: TipId | null;
-    ignored: {day: string, secret: number, excluded: number};
+    ignored: {day: string} & Record<IgnoredReason, number>;
     openTimes: number[];
     /** The shortcut that opens the palette. */
     shortcut: string;
@@ -93,7 +96,7 @@ export class Palette {
     v: ViewState = {
         tab: 'history', query: '', focus: 0, marks: NO_MARKS,
         overlay: null, overlayQuery: '', overlayIndex: 0, subject: null, renaming: null, secret: null, pendingOriginal: false, risks: [], boardOnly: false, boardGoto: false, tutorial: null,
-        flash: null, tip: null, ignored: {day: today(), secret: 0, excluded: 0},
+        flash: null, tip: null, ignored: {day: today(), secret: 0, excluded: 0, tooLong: 0},
         openTimes: [], shortcut: '', ocrEngine: 'vision', locked: false,
     };
     sections: Section[] = [];
@@ -231,9 +234,9 @@ export class Palette {
 
     // ── Events from the Rust side ───────────────────────────────────────────
 
-    countIgnored(reason: 'secret' | 'excluded'): void {
+    countIgnored(reason: IgnoredReason): void {
         const {ignored} = this.v;
-        const base = ignored.day === today() ? ignored : {day: today(), secret: 0, excluded: 0};
+        const base = ignored.day === today() ? ignored : {day: today(), secret: 0, excluded: 0, tooLong: 0};
         this.v.ignored = {...base, [reason]: base[reason] + 1};
         this.redraw();
     }

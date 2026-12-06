@@ -96,6 +96,12 @@ async function copiedAgain() {
 const titles = () => rows().map(r => r.title).join();
 const status = () => JSON.parse(host.view()).status;
 
+async function tooLongCopySaid() {
+    host.emit('ignored', JSON.stringify({reason: 'tooLong'}));
+    await wait(20);
+    check('a copy too long to keep is said in the status line', status() === '1 copy too long to keep, skipped today', status());
+}
+
 async function undoAndRedo() {
     await copy({kind: 'text', text: 'doomed', hash: 'h-doomed', copiedAt: Date.now()});
     host.key(press('Backspace', {meta: true}), where);
@@ -673,6 +679,7 @@ const run = async () => {
     host.start();
     for (let i = 0; i < 100 && !called.some(c => c.command === 'ready'); i++) await wait(10);
     await copiedAgain();
+    await tooLongCopySaid();
     await undoAndRedo();
     await universalSearch();
     await secretsMasked();

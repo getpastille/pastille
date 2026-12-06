@@ -158,6 +158,8 @@ test('i18n: English by default, plural forms, templates left as written', () => 
     assert.equal(en('board.snippet'), 'New snippet… {{date}} {{clipboard}}');
     assert.equal(plural(en, 'status.ignored', 1), '1 password ignored today');
     assert.equal(plural(fr, 'status.ignored', 3), '3 mots de passe ignorés aujourd’hui');
+    assert.equal(plural(en, 'status.tooLong', 1), '1 copy too long to keep, skipped today');
+    assert.equal(plural(fr, 'status.tooLong', 2), '2 copies trop longues pour être gardées, ignorées aujourd’hui');
     assert.ok(isLang('fr') && !isLang('de'));
     assert.ok(TIPS.every(key => en(key, {mod: '⌘'}).length > 0 && fr(key).length > 0));
 });

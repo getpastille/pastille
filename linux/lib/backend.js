@@ -101,6 +101,10 @@ export class Backend {
             return;
         }
         const clip = await read({saveImage: png => this.store.savePng(sha256Hex(png), png)});
+        if (clip && 'refusal' in clip) {
+            this.emit('ignored', {reason: clip.refusal});
+            return;
+        }
         if (!clip || clip.hash === this.lastHash) return;
         this.lastHash = clip.hash;
         this.waiting.push(withOrigin(clip, snapshot));

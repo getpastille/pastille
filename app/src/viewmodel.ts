@@ -82,6 +82,7 @@ export function statusText(p: Palette): string {
     if (v.ignored.day === new Date().toDateString()) {
         if (v.ignored.secret) return plural(w, 'status.ignored', v.ignored.secret);
         if (v.ignored.excluded) return plural(w, 'status.excluded', v.ignored.excluded);
+        if (v.ignored.tooLong) return plural(w, 'status.tooLong', v.ignored.tooLong);
     }
     if (!v.tip) return '';
     if (v.tip === 'favourite') {
