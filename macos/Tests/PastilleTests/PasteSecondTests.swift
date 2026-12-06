@@ -8,9 +8,9 @@ import Testing
 // settings, each hot key running its own action, and a copy to be seen first opening the palette on it.
 
 @Test func theSecondCopyShortcutIsOffUntilSet() throws {
-    #expect(Settings.defaults(lang: "en").pasteSecondShortcut == "")
-    #expect(Settings.restore("{}", lang: "en").pasteSecondShortcut == "")
-    #expect(Settings.restore(#"{"pasteSecondShortcut":"Cmd+Alt+2"}"#, lang: "en").pasteSecondShortcut == "Cmd+Alt+2")
+    #expect(Settings.defaults(lang: "en", channel: .github).pasteSecondShortcut == "")
+    #expect(Settings.restore("{}", lang: "en", channel: .github).pasteSecondShortcut == "")
+    #expect(Settings.restore(#"{"pasteSecondShortcut":"Cmd+Alt+2"}"#, lang: "en", channel: .github).pasteSecondShortcut == "Cmd+Alt+2")
     #expect(!pasteSecondShortcuts.contains { openShortcuts.contains($0) }, "an opening shortcut offered twice")
 }
 

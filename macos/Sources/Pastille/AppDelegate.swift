@@ -22,7 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var secondTaken = false
     private var poller: Timer?
     private var pasteKey: PasteKeyTap!
-    private let updater = Updater.make()
+    #if APP_STORE
+    private let updater: Updating? = nil
+    #else
+    private let updater: Updating? = Updater.make()
+    #endif
 
     /// The history key is read away from the main thread: macOS may ask for the keychain, and the
     /// app must not freeze while the question waits for an answer.
@@ -84,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         poller = Timer.scheduledTimer(withTimeInterval: Backend.pollInterval, repeats: true) { [weak self] _ in self?.backend.poll() }
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openURL(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
-        try? LoginAgent.apply(enabled: backend.settings.openAtLogin)
+        try? LoginAgent.apply(enabled: backend.settings.openAtLogin, channel: .current)
         if !store.persists { warnUnsealed() }
         // A pastille:// link or the shortcut may have opened the palette during the wait.
         if !CommandLine.arguments.contains("--hidden") {

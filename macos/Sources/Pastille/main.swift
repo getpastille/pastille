@@ -7,7 +7,7 @@ import PastilleKit
 
 if CommandLine.arguments.contains("--register-login") {
     do {
-        try LoginAgent.apply(enabled: true)
+        try LoginAgent.apply(enabled: true, channel: .current)
         exit(0)
     } catch {
         Log.error("open at login: \(error)")

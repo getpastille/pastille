@@ -510,7 +510,7 @@ let lowCostBackup = "UEFTVElMTEUtQkFDS1VQCgEKCAEfYmpqH6ATbY1GZPmrZGGorT51CKAh8Aw
 /// With the setting on, the history lists the copies pasted most first; off by default, and a
 /// settings file from before the setting reads it off.
 @MainActor @Test func theHistoryCanBeRankedByNumberOfPastes() throws {
-    #expect(Settings.restore(#"{"lang":"en"}"#, lang: "en").rankByUse == false)
+    #expect(Settings.restore(#"{"lang":"en"}"#, lang: "en", channel: .github).rankByUse == false)
     for rankByUse in [false, true] {
         let backend = FakeBackend()
         backend.settings = ["lang": "en", "rankByUse": rankByUse]

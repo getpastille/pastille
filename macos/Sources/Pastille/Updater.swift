@@ -2,12 +2,21 @@
 // Updates, by Sparkle: the feed is the latest GitHub release's appcast.xml, and an update is
 // installed only if its EdDSA signature matches the key in Info.plist. Sparkle asks, on the second
 // launch, whether to look for updates on its own; the settings window can change that answer.
+// The App Store build (-DAPP_STORE) carries no Sparkle: the App Store updates it.
 
 import AppKit
+
+/// What the menu and the settings window ask of updates.
+protocol Updating: AnyObject {
+    func checkNow()
+    var automaticChecks: Bool { get set }
+}
+
+#if !APP_STORE
 import PastilleKit
 import Sparkle
 
-final class Updater: NSObject, SPUStandardUserDriverDelegate {
+final class Updater: NSObject, Updating, SPUStandardUserDriverDelegate {
     private var controller: SPUStandardUpdaterController?
 
     /// nil when this build does not update (the dev app, `swift run`).
@@ -38,3 +47,4 @@ final class Updater: NSObject, SPUStandardUserDriverDelegate {
         if handleShowingUpdate { NSApp.activate(ignoringOtherApps: true) }
     }
 }
+#endif

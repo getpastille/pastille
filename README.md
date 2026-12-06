@@ -290,6 +290,11 @@ remove the old entry once:
 tccutil reset Accessibility io.github.perloudo.pastille
 ```
 
+`--app-store` builds the Mac App Store version: sandboxed, with no Sparkle and no network
+entitlement, for macOS 13 or later. Opening at login is off until you turn it on, and then goes
+through SMAppService. With `--dev` as well, you get a sandboxed Pastille Dev signed ad hoc, which
+runs beside the installed app. `macos/scripts/check-app-store-build.sh` checks the result.
+
 </details>
 
 ## Every shortcut

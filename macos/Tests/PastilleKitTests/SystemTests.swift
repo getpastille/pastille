@@ -32,10 +32,10 @@ import Testing
 @Test func onlyTheReleasedAppTouchesTheLoginAgent() {
     // The agent has one name: a development or benchmark build that wrote or removed it would
     // take the place of the installed Pastille at login, or take it away.
-    #expect(LoginAgent.manages(bundle: "io.github.perloudo.pastille"))
-    #expect(!LoginAgent.manages(bundle: "io.github.perloudo.pastille-dev"))
-    #expect(!LoginAgent.manages(bundle: "io.github.perloudo.pastille-bench"))
-    #expect(!LoginAgent.manages(bundle: nil))
+    #expect(LoginAgent.manages(bundle: "io.github.perloudo.pastille", channel: .github))
+    #expect(!LoginAgent.manages(bundle: "io.github.perloudo.pastille-dev", channel: .github))
+    #expect(!LoginAgent.manages(bundle: "io.github.perloudo.pastille-bench", channel: .github))
+    #expect(!LoginAgent.manages(bundle: nil, channel: .github))
 }
 
 @MainActor @Test func settingsAreNormalisedByThePaletteBeforeTheyAreSaved() throws {
@@ -69,22 +69,22 @@ import Testing
 
 @Test func passwordAppsAreProtectedFromTheStartAndOnlyOnce() {
     let bitwarden = "com.bitwarden.desktop"
-    let fresh = Settings.restore("", lang: "fr")
+    let fresh = Settings.restore("", lang: "fr", channel: .github)
     #expect(fresh.defaultAppsAdded && fresh.lang == "fr")
     #expect(Set(protectedApps.map(\.bundle)).isSubset(of: fresh.captureRules.excluded))
 
-    let older = Settings.restore(#"{"lang":"en","excludedApps":[{"name":"Bank","bundle":"com.bank"}]}"#, lang: "fr")
+    let older = Settings.restore(#"{"lang":"en","excludedApps":[{"name":"Bank","bundle":"com.bank"}]}"#, lang: "fr", channel: .github)
     #expect(older.excludedApps.first?.bundle == "com.bank", "the person's own apps come first")
     #expect(older.captureRules.excluded.contains(bitwarden) && older.defaultAppsAdded)
     #expect(older.excludedApps.count == protectedApps.count + 1)
 
     var letGo = older
     letGo.excludedApps.removeAll { $0.bundle == bitwarden }
-    #expect(!Settings.restore(letGo.json(), lang: "fr").captureRules.excluded.contains(bitwarden), "an app let go is not added back")
+    #expect(!Settings.restore(letGo.json(), lang: "fr", channel: .github).captureRules.excluded.contains(bitwarden), "an app let go is not added back")
 }
 
 @Test func tipsAreOnForAnOlderFileAndWhatWasSeenIsKeptOnSave() throws {
-    let older = Settings.restore(#"{"lang":"en"}"#, lang: "en")
+    let older = Settings.restore(#"{"lang":"en"}"#, lang: "en", channel: .github)
     #expect(older.tips && older.tipsSeen.isEmpty)
     var seen = older
     seen.tips = false
@@ -94,7 +94,7 @@ import Testing
 }
 
 @Test func compactModeIsOffForAnOlderFileAndKeptOnSave() throws {
-    let older = Settings.restore(#"{"lang":"en"}"#, lang: "en")
+    let older = Settings.restore(#"{"lang":"en"}"#, lang: "en", channel: .github)
     #expect(!older.compact)
     var compact = older
     compact.compact = true

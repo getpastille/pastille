@@ -35,18 +35,18 @@ public struct Settings: Codable, Equatable {
         CaptureRules(pausedUntil: pausedUntil, excluded: Set(excludedApps.map(\.bundle)))
     }
 
-    public static func defaults(lang: String) -> Settings {
+    public static func defaults(lang: String, channel: Channel) -> Settings {
         Settings(lang: lang, openShortcut: "Cmd+Shift+V", pasteSecondShortcut: "", keepDays: 0, cleanLinks: true, rejoinPdf: true, tidyAi: true,
-                 hideSecrets: true, excludedApps: protectedApps, defaultAppsAdded: true, openAtLogin: true, pausedUntil: 0,
+                 hideSecrets: true, excludedApps: protectedApps, defaultAppsAdded: true, openAtLogin: channel.opensAtLoginByDefault, pausedUntil: 0,
                  lockAfterMinutes: 0, tips: true, tipsSeen: [], compact: false, rankByUse: false)
     }
 
     /// The settings on disk (empty or damaged: the defaults). A file from before the protected
     /// apps gets them, after the apps the person excluded.
-    public static func restore(_ json: String, lang: String) -> Settings {
+    public static func restore(_ json: String, lang: String, channel: Channel) -> Settings {
         var raw = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
         if raw["defaultAppsAdded"] == nil { raw["defaultAppsAdded"] = false }
-        let base = defaults(lang: lang)
+        let base = defaults(lang: lang, channel: channel)
         let full = base.dictionary.merging(raw) { _, new in new }
         let decoded = (try? JSONSerialization.data(withJSONObject: full)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
         return (decoded ?? base).addingProtectedApps()

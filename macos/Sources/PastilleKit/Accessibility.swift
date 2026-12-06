@@ -13,11 +13,20 @@ public enum Accessibility {
     /// signed differently, still shows as allowed there but no longer applies, and turning it on
     /// changes nothing: while Pastille is not allowed, its entry is removed first, so the one the
     /// person turns on is this build's. Nothing is lost: an entry that worked would have allowed it.
-    public static func request(bundle: String? = Bundle.main.bundleIdentifier) {
-        if !trusted, let bundle { forget(bundle) }
+    public static func request(channel: Channel, bundle: String? = Bundle.main.bundleIdentifier) {
+        if !trusted, forgetsStaleEntry(on: channel), let bundle { forget(bundle) }
         let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(prompt)
         openSettings()
+    }
+
+    /// Only outside the sandbox: tccutil is another program, and the sandbox keeps it from the
+    /// privacy database. There a stale entry is removed by the person, in System Settings.
+    public static func forgetsStaleEntry(on channel: Channel) -> Bool {
+        switch channel {
+        case .github: true
+        case .appStore: false
+        }
     }
 
     /// `tccutil reset Accessibility <bundle>`: removes this app's entry, and only its own.
